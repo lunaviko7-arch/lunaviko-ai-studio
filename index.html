@@ -1,25 +1,26 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LUNAVIKO AI STUDIO</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080d1c;color:#fff;font-family:Arial,sans-serif}
-header{text-align:center;padding:30px 15px}
+body{margin:0;background:#080d1c;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:28px 15px}
 h1{color:#e9bd62;letter-spacing:3px}
 header p{color:#b9c2d5}
-main{max-width:650px;margin:auto;padding:15px}
+main{max-width:700px;margin:auto;padding:15px}
 .panel{background:#111a2d;border:1px solid #293650;border-radius:18px;padding:20px;margin-bottom:18px}
-h2{color:#e9bd62;font-size:20px}
-label{display:block;margin:14px 0 8px}
+h2,h3{color:#e9bd62}
+label{display:block;margin:15px 0 8px}
 input,select,textarea{width:100%;padding:14px;border-radius:10px;border:1px solid #45536e;background:#091225;color:white;font-size:16px}
-textarea{min-height:100px;resize:vertical}
+textarea{min-height:100px}
 button{width:100%;padding:15px;margin-top:15px;border:0;border-radius:10px;background:#e9bd62;color:#101525;font-weight:bold;font-size:16px}
-button:active{opacity:.8}
-.result{white-space:pre-wrap;line-height:1.7;color:#e2e8f0}
+.result{white-space:pre-wrap;line-height:1.65;color:#e2e8f0}
+.scene{background:#091225;border-radius:12px;padding:14px;margin:14px 0}
 .small{font-size:12px;color:#9caac0;text-align:center}
 </style>
 </head>
@@ -27,13 +28,13 @@ button:active{opacity:.8}
 <header>
 <h1>✦ LUNAVIKO ✦</h1>
 <p>Stories Beyond Imagination</p>
-<p>AI STORY STUDIO</p>
+<p>AI VIDEO STORY STUDIO</p>
 </header>
 
 <main>
 <section class="panel">
-<h2>🎬 Create your story</h2>
-<label for="idea">What should your video be about?</label>
+<h2>🎬 Create your video</h2>
+<label for="idea">Your story idea</label>
 <textarea id="idea" placeholder="Example: A little robot who wants a friend..."></textarea>
 
 <label for="style">Story style</label>
@@ -47,86 +48,151 @@ button:active{opacity:.8}
 
 <label for="duration">Video duration</label>
 <select id="duration">
-<option>35 seconds</option>
-<option>45 seconds</option>
-<option>60 seconds</option>
+<option value="35">35 seconds</option>
+<option value="45">45 seconds</option>
+<option value="60">60 seconds</option>
 </select>
 
-<button onclick="generate()">✨ Generate Story Plan</button>
+<button onclick="generate()">✨ Generate Complete Storyboard</button>
 </section>
 
 <section class="panel" id="output" hidden>
-<h2>📖 Your Story Plan</h2>
-<div class="result" id="result"></div>
-<button onclick="downloadPlan()">⬇ Download Story Plan</button>
+<h2>📖 Story and Storyboard</h2>
+<div id="story" class="result"></div>
+<div id="scenes"></div>
+<button onclick="downloadPlan()">⬇ Download Complete Storyboard</button>
 </section>
 
 <p class="small">LUNAVIKO AI STUDIO • Stories Beyond Imagination</p>
 </main>
 
 <script>
-let currentPlan = "";
+let currentPlan="";
 
 function generate(){
- const idea=document.getElementById("idea").value.trim();
- const style=document.getElementById("style").value;
- const duration=document.getElementById("duration").value;
+const idea=document.getElementById("idea").value.trim();
+const style=document.getElementById("style").value;
+const duration=Number(document.getElementById("duration").value);
 
- if(!idea){
-  alert("Please enter a story idea first!");
-  return;
- }
+if(!idea){alert("Please enter a story idea!");return;}
 
- const scenes=[
-  "Opening: Introduce the main character and setting.",
-  "Problem: Something unexpected changes the character's day.",
-  "Discovery: The character finds a possible solution.",
-  "Challenge: The character faces one final obstacle.",
-  "Ending: Finish with a memorable emotional moment."
- ];
+const sceneData=[
+{
+name:"Opening",
+time:"0–20%",
+visual:"Introduce the main character in a beautiful cinematic environment.",
+camera:"Wide establishing shot, slowly moving towards the character.",
+action:"The character looks around and reacts naturally to the environment.",
+subtitle:"Every story begins somewhere..."
+},
+{
+name:"The Problem",
+time:"20–40%",
+visual:"Show the character discovering an unexpected problem.",
+camera:"Medium shot followed by a close-up of the character's expression.",
+action:"The character notices something unusual and responds.",
+subtitle:"But something unexpected was about to happen..."
+},
+{
+name:"Discovery",
+time:"40–60%",
+visual:"Introduce an important object, location or supporting character.",
+camera:"Slow camera pan revealing the discovery.",
+action:"The character approaches and investigates the discovery.",
+subtitle:"Then a new possibility appeared..."
+},
+{
+name:"Challenge",
+time:"60–80%",
+visual:"Show the character facing the biggest challenge in the story.",
+camera:"Dynamic tracking shot with expressive character movement.",
+action:"The character makes a brave choice and takes action.",
+subtitle:"One choice could change everything..."
+},
+{
+name:"Ending",
+time:"80–100%",
+visual:"Show a satisfying, memorable ending that fits the story.",
+camera:"Beautiful wide shot followed by a gentle close-up.",
+action:"The character reacts emotionally as the story reaches its conclusion.",
+subtitle:"And that was only the beginning!"
+}
+];
 
- const plan=
-`LUNAVIKO AI STUDIO
-STORY PLAN
+let plan=`LUNAVIKO AI STUDIO
+COMPLETE VIDEO STORYBOARD
 
 IDEA: ${idea}
 STYLE: ${style}
-DURATION: ${duration}
+DURATION: ${duration} seconds
+FORMAT: Vertical 9:16
 
 STORY:
-In an original ${style.toLowerCase()} adventure inspired by "${idea}", the main character enters an unexpected situation. Through a series of challenges and discoveries, the character learns something meaningful. The story ends with a memorable moment.
+Create an original ${style.toLowerCase()} story based on this idea: ${idea}.
+Introduce the main character and establish the setting.
+Develop an unexpected situation, show how the character responds,
+and finish with a meaningful and memorable ending.
 
-SCENE-BY-SCENE STORYBOARD:
+CHARACTER CONSISTENCY:
+Keep each character's face, colours, clothing, proportions and
+recognisable features consistent across all scenes.
 
-${scenes.map((s,i)=>(i+1)+". "+s).join("\n\n")}
-
-SUBTITLE IDEAS:
-1. Every story begins somewhere...
-2. But nothing goes as planned.
-3. Then something unexpected happens...
-4. One choice changes everything.
-5. And that was only the beginning!
-
-VIDEO FORMAT: Vertical 9:16
-VISUAL STYLE: Original 3D cartoon
-LANGUAGE: English
 `;
 
- currentPlan=plan;
- document.getElementById("result").textContent=plan;
- document.getElementById("output").hidden=false;
- document.getElementById("output").scrollIntoView({behavior:"smooth"});
+let html="";
+
+sceneData.forEach((s,i)=>{
+const start=Math.round(duration*i/5);
+const end=Math.round(duration*(i+1)/5);
+const block=`
+SCENE ${i+1}: ${s.name}
+TIME: ${start}-${end} seconds
+VISUAL PROMPT: ${s.visual}
+CAMERA: ${s.camera}
+ANIMATION: ${s.action}
+SUBTITLE: ${s.subtitle}
+`;
+plan+=block+"\n";
+
+html+=`
+<div class="scene">
+<h3>Scene ${i+1}: ${s.name}</h3>
+<p><b>Time:</b> ${start}-${end} seconds</p>
+<p><b>Visual prompt:</b> ${s.visual}</p>
+<p><b>Camera:</b> ${s.camera}</p>
+<p><b>Animation:</b> ${s.action}</p>
+<p><b>Subtitle:</b> ${s.subtitle}</p>
+</div>`;
+});
+
+plan+=`
+PRODUCTION NOTES:
+- Original 3D cartoon visual style.
+- Vertical 9:16 video.
+- English subtitles.
+- Suitable licensed background music.
+- Check scene continuity and subtitle timing.
+- Review the finished video before publishing.
+`;
+
+document.getElementById("story").textContent=
+`Story idea: ${idea}\nStyle: ${style}\nDuration: ${duration} seconds\n\n${plan.split("STORY:")[1].split("SCENE 1:")[0]}`;
+
+document.getElementById("scenes").innerHTML=html;
+document.getElementById("output").hidden=false;
+currentPlan=plan;
+document.getElementById("output").scrollIntoView({behavior:"smooth"});
 }
 
 function downloadPlan(){
- if(!currentPlan)return;
- const blob=new Blob([currentPlan],{type:"text/plain"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download="LUNAVIKO_Story_Plan.txt";
- a.click();
- URL.revokeObjectURL(url);
+if(!currentPlan)return;
+const blob=new Blob([currentPlan],{type:"text/plain"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="LUNAVIKO_Complete_Storyboard.txt";
+a.click();
+URL.revokeObjectURL(url);
 }
 </script>
 </body>
