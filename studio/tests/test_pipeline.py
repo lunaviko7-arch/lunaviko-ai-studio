@@ -265,6 +265,51 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn("assets/animations/scene1.mp4", archive.namelist())
                 self.assertIn("lunaviko_short.mp4", archive.namelist())
 
+    def test_review_package_skips_malformed_and_outside_scene_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "studio"
+            output = root / "output"
+            assets = root / "assets"
+            output.mkdir(parents=True)
+            assets.mkdir()
+            outside = Path(tmp) / "outside-secret.txt"
+            outside.write_text("must not enter review ZIP", encoding="utf-8")
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            story_path = root / "story.json"
+            story_path.write_text(json.dumps({
+                "scenes": [
+                    "malformed scene",
+                    {"image": "../outside-secret.txt", "animation": str(outside)},
+                    {"image": "assets/missing.png"},
+                ]
+            }), encoding="utf-8")
+            with patch.object(package_output, "ROOT", root), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]):
+                package_output.main()
+            with zipfile.ZipFile(output / "lunaviko_review_package.zip") as archive:
+                names = archive.namelist()
+                self.assertIn("lunaviko_short.mp4", names)
+                self.assertNotIn("outside-secret.txt", names)
+
+    def test_review_package_rejects_non_object_story_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            output = folder / "output"
+            output.mkdir()
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps(["not", "an", "object"]), encoding="utf-8")
+            with patch.object(package_output, "ROOT", folder), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]):
+                with self.assertRaises(SystemExit):
+                    package_output.main()
+
     def test_review_zip_package(self):
         import zipfile
         with tempfile.TemporaryDirectory() as tmp:
