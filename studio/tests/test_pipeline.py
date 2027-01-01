@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+import imageio_ffmpeg
+from PIL import Image
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
+
+import create_video
+import generate_story
+import prepare_publish
+from generate_subtitles import timestamp
+
+
+class PipelineTests(unittest.TestCase):
+    def test_story_generator_supports_both_formats(self):
+        vertical = generate_story.make_story("A tiny robot helps a kitten", "shorts")
+        horizontal = generate_story.make_story("A tiny robot helps a kitten", "landscape")
+        self.assertEqual(vertical["resolution"], [1080, 1920])
+        self.assertEqual(horizontal["resolution"], [1920, 1080])
+        self.assertEqual(len(vertical["scenes"]), 5)
+        with self.assertRaises(ValueError):
+            generate_story.make_story("tiny", "square")
+
+    def test_srt_timestamp_rounding(self):
+        self.assertEqual(timestamp(0), "00:00:00,000")
+        self.assertEqual(timestamp(61.2346), "00:01:01,235")
+
+    def test_thumbnail_and_metadata_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            art = folder / "scene.png"
+            Image.new("RGB", (120, 200), (80, 120, 180)).save(art)
+            thumb = folder / "thumbnail.jpg"
+            prepare_publish.create_thumbnail("A tiny robot story", thumb, art)
+            with Image.open(thumb) as image:
+                self.assertEqual(image.size, (1280, 720))
+            story = generate_story.make_story("A tiny robot helps a kitten")
+            self.assertIn("idea", story)
+            self.assertTrue(thumb.is_file())
+
+    def test_video_render_and_audio_mux(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            scenes = []
+            for index, color in enumerate(((80, 110, 180), (160, 100, 90)), 1):
+                image_path = folder / f"scene{index}.png"
+                Image.new("RGB", (96, 160), color).save(image_path)
+                scenes.append({
+                    "image": str(image_path),
+                    "caption": f"Test scene {index}"
+                })
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Pipeline test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0.1,
+                "resolution": [96, 160],
+                "scenes": scenes
+            }), encoding="utf-8")
+
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            sample_rate = 22050
+            with wave.open(str(output_dir / "narration.wav"), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(sample_rate)
+                audio.writeframes(b"\x00\x00" * sample_rate)
+            (output_dir / "narration_timing.json").write_text(json.dumps({
+                "scene_durations": [0.5, 0.5]
+            }), encoding="utf-8")
+
+            output = output_dir / "test.mp4"
+            create_video.render(story_path, output)
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 1000)
+
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            probe = subprocess.run(
+                [ffmpeg, "-v", "error", "-i", str(output), "-map", "0:a:0",
+                 "-f", "null", "-"],
+                capture_output=True, text=True
+            )
+            self.assertEqual(probe.returncode, 0, probe.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
