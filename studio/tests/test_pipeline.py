@@ -51,6 +51,8 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("#Shorts", landscape["hashtags"])
         self.assertIn("#StoryVideo", landscape["hashtags"])
         self.assertIn("vertical short", vertical["description"])
+        self.assertIn("\n\n", vertical["description"])
+        self.assertNotIn("\\n", vertical["description"])
         self.assertIn("landscape story video", landscape["description"])
         self.assertTrue(vertical["publishing_status"].startswith("DRAFT_ONLY"))
 
