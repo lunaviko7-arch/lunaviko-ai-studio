@@ -31,8 +31,8 @@ def make_story(idea: str, video_format: str = "shorts") -> dict:
     subject = idea[0].lower() + idea[1:]
     beats = [
         (
-            f"Somewhere in a world full of wonder, {subject} began an unforgettable day.",
-            f"Wide establishing shot introducing {subject}, colourful original 3D family-cartoon animation, warm cinematic lighting."
+            "A new adventure began in a world full of wonder, with a surprising discovery waiting ahead.",
+            f"Wide establishing shot showing the story idea: {subject}. Colourful original family-cartoon illustration, warm cinematic lighting."
         ),
         (
             "But an unexpected problem changed everything.",
@@ -40,15 +40,15 @@ def make_story(idea: str, video_format: str = "shorts") -> dict:
         ),
         (
             "Just when things seemed difficult, a kind friend appeared.",
-            f"{subject} meets a friendly helper. Keep the main subject visually consistent; expressive original 3D cartoon characters."
+            f"Show the main character from this idea: {subject}, meeting a friendly helper. Keep character designs visually consistent; expressive original cartoon scene."
         ),
         (
             "Working together, they found a clever way forward.",
-            f"{subject} and the helper work together to solve the problem, dynamic cheerful original 3D cartoon scene."
+            f"The characters from this idea work together to solve the problem: {subject}. Dynamic cheerful original cartoon scene."
         ),
         (
             "The adventure ended with a happy discovery: courage and kindness make every journey brighter.",
-            f"Joyful ending for {subject} and the helper, uplifting magical atmosphere, original 3D cartoon style."
+            f"Joyful ending inspired by this story idea: {subject}. Uplifting magical atmosphere and original cartoon style."
         ),
     ]
     scenes = []
