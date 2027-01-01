@@ -45,6 +45,10 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
                     "height": int(video_match.group(2)),
                     "has_audio": has_audio,
                 }
+                if not has_audio:
+                    report["warnings"].append(
+                        "No audio stream detected; confirm that silent output is intentional."
+                    )
             else:
                 report["probe"] = {"status": "needs_review", "has_audio": has_audio}
                 report["warnings"].append("FFmpeg could not read complete duration and video dimensions.")
@@ -59,7 +63,11 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
                                   "size_bytes": path.stat().st_size if path.is_file() else 0}
     if report["probe"]["status"] != "passed":
         report["warnings"].append("Review the MP4 manually before using it.")
-    report["review_status"] = "checks_passed" if report["probe"]["status"] == "passed" else "needs_manual_review"
+    report["review_status"] = (
+        "checks_passed"
+        if report["probe"]["status"] == "passed" and report["probe"].get("has_audio")
+        else "needs_manual_review"
+    )
     return report
 
 
