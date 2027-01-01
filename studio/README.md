@@ -4,6 +4,9 @@ This folder contains the first working stage of the Shorts workflow: turning a s
 
 ## Run in Google Colab
 
+**Easiest option:** open the [LUNAVIKO Colab Quick Start notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/main/studio/LUNAVIKO_Colab.ipynb), then choose **Runtime → Run all**. It clones/updates this repository, installs the dependencies, builds the sample MP4, and displays it. The last cell is optional and downloads the test video to your device.
+
+
 1. Clone or download this repository in Colab.
 2. Install dependencies:
 
