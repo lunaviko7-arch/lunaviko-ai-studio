@@ -82,6 +82,38 @@ class PipelineTests(unittest.TestCase):
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
 
+    def test_renderer_rejects_invalid_configuration_before_rendering(self):
+        valid = {
+            "resolution": [320, 568], "fps": 24,
+            "scene_duration_seconds": 4, "transition_seconds": 0.35,
+            "scenes": [{"caption": "A test"}],
+        }
+        self.assertEqual(create_video.validate_render_config(valid)[:5],
+                         (320, 568, 24, 4.0, 0.35))
+        invalid_configs = [
+            {**valid, "resolution": [0, 568]},
+            {**valid, "resolution": [320]},
+            {**valid, "fps": 0},
+            {**valid, "fps": 61},
+            {**valid, "scene_duration_seconds": float("nan")},
+            {**valid, "scene_duration_seconds": 0},
+            {**valid, "transition_seconds": -0.1},
+            {**valid, "transition_seconds": 3},
+            {**valid, "scenes": []},
+            {**valid, "scenes": ["not a scene object"]},
+        ]
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError):
+                    create_video.validate_render_config(config)
+
+    def test_invalid_narration_timings_fall_back_safely(self):
+        self.assertEqual(create_video.validate_scene_durations([1, 2], 2), [1.0, 2.0])
+        for values in ([0, 2], [-1, 2], [float("inf"), 2], [float("nan"), 2],
+                       [1], "not a list", ["bad", 2]):
+            with self.subTest(values=values):
+                self.assertIsNone(create_video.validate_scene_durations(values, 2))
+
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
         self.assertEqual(timestamp(61.2346), "00:01:01,235")
