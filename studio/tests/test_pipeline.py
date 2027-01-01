@@ -64,6 +64,26 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["probe"]["status"], "failed")
             self.assertTrue(any("missing or empty" in warning for warning in report["warnings"]))
 
+    def test_media_report_flags_missing_audio_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "silent.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 1080x1920"
+            )
+            fake_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", return_value=fake_result),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "passed")
+            self.assertFalse(report["probe"]["has_audio"])
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("No audio stream" in warning for warning in report["warnings"]))
+
     def test_media_report_marks_unreadable_video_for_manual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
