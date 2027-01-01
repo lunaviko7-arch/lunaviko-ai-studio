@@ -73,6 +73,30 @@ class ClaudeReviewerSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reviewer.safe_source("studio/missing.py")
 
+    def test_output_must_be_the_single_review_report(self):
+        expected = self.root / "studio" / "output" / "claude_review.md"
+        self.assertEqual(
+            reviewer.safe_output_path("studio/output/claude_review.md"), expected
+        )
+        for unsafe in (
+            "README.md",
+            "studio/output/other.md",
+            "studio/output/../review.md",
+        ):
+            with self.subTest(unsafe=unsafe), self.assertRaises(ValueError):
+                reviewer.safe_output_path(unsafe)
+
+    def test_invalid_output_is_rejected_before_api_key_check(self):
+        from unittest.mock import patch
+        import sys
+
+        with patch.object(sys, "argv", [str(SCRIPT), "--files", "README.md",
+                                        "--output", "README.md"]), \\
+             patch.dict("os.environ", {"ANTHROPIC_API_KEY": "not-a-real-key"}), \\
+             patch.object(reviewer.urllib.request, "urlopen",
+                          side_effect=AssertionError("network must not be called")):
+            self.assertEqual(reviewer.main(), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
