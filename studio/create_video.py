@@ -392,17 +392,23 @@ def render(config_path: Path, output_path: Path) -> None:
             if not muxed_path.is_file() or muxed_path.stat().st_size == 0:
                 raise RuntimeError("FFmpeg produced no usable audio-muxed video.")
             muxed_path.replace(output_path)
-            render_path.unlink(missing_ok=True)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            muxed_path.unlink(missing_ok=True)
+            print(f"Could not add audio; keeping the silent video. Reason: {exc}")
+            render_path.replace(output_path)
+        else:
+            # Cleanup is deliberately outside the mux-failure handler: a cleanup
+            # error must never replace a successfully muxed video with silent output.
+            try:
+                render_path.unlink(missing_ok=True)
+            except OSError as exc:
+                print(f"Could not remove temporary silent render: {exc}")
             if narration_path.is_file() and music_path.is_file():
                 print("Narration and original ambient music mixed into the video.")
             elif narration_path.is_file():
                 print("Narration added to the video.")
             else:
                 print("Original ambient music added to the video.")
-        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
-            muxed_path.unlink(missing_ok=True)
-            print(f"Could not add audio; keeping the silent video. Reason: {exc}")
-            render_path.replace(output_path)
     else:
         print("No audio files found; keeping the video silent.")
         render_path.replace(output_path)
