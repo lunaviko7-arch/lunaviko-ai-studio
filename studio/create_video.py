@@ -69,18 +69,44 @@ def cover(image: Image.Image, size: tuple[int, int]) -> Image.Image:
     return resized.crop((left, top, left + width, top + height))
 
 
-def motion_frame(image: Image.Image, progress: float, scene_index: int) -> Image.Image:
-    """Apply a gentle Ken Burns-style zoom and alternating horizontal drift."""
+def motion_frame(
+    image: Image.Image, progress: float, scene_index: int,
+    camera_direction: str = ""
+) -> Image.Image:
+    """Create a deliberate cinematic camera move with varied shot language."""
     width, height = image.size
-    zoom = 1.0 + 0.055 * progress
-    enlarged = image.resize((round(width * zoom), round(height * zoom)),
-                            Image.Resampling.BICUBIC)
+    camera = str(camera_direction).lower()
+    presets = ("push", "pull", "left", "right", "rise", "fall", "orbit")
+    preset = next((item for item in presets if item in camera), presets[scene_index % len(presets)])
+    eased = progress * progress * (3.0 - 2.0 * progress)
+    if preset == "pull":
+        zoom = 1.105 - 0.075 * eased
+    elif preset == "orbit":
+        zoom = 1.105 + 0.018 * math.sin(progress * math.pi * 2)
+    else:
+        zoom = 1.035 + 0.075 * eased
+    enlarged = image.resize(
+        (round(width * zoom), round(height * zoom)), Image.Resampling.LANCZOS
+    )
     max_x = max(0, enlarged.width - width)
     max_y = max(0, enlarged.height - height)
-    direction = 1 if scene_index % 2 == 0 else -1
-    x = round(max_x * (progress if direction > 0 else 1.0 - progress))
-    y = round(max_y * (0.25 + 0.5 * progress))
-    return enlarged.crop((x, y, x + width, y + height))
+    if preset == "left":
+        x = round(max_x * (1.0 - eased))
+    elif preset == "right":
+        x = round(max_x * eased)
+    else:
+        x = round(max_x * (0.5 + 0.42 * math.sin(progress * math.pi - math.pi / 2)))
+    if preset == "rise":
+        y = round(max_y * (1.0 - eased))
+    elif preset == "fall":
+        y = round(max_y * eased)
+    else:
+        y = round(max_y * (0.5 + 0.28 * math.sin(progress * math.pi - math.pi / 2)))
+    frame = enlarged.crop((x, y, x + width, y + height))
+    angle = 0.65 * math.sin(progress * math.pi * 2) if preset == "orbit" else 0.0
+    if angle:
+        frame = frame.rotate(angle, resample=Image.Resampling.BICUBIC)
+    return frame
 
 
 def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Image.Image:
@@ -220,9 +246,9 @@ def render(config_path: Path, output_path: Path) -> None:
                 progress = frame_index / max(1, frames_per_scene - 1)
                 if animation_frames:
                     animated = sample_animation(animation_frames, progress)
-                    moving = motion_frame(cover(animated, (width, height)), progress, index)
+                    moving = motion_frame(cover(animated, (width, height)), progress, index, scene.get("camera_direction", ""))
                 else:
-                    moving = motion_frame(background, progress, index)
+                    moving = motion_frame(background, progress, index, scene.get("camera_direction", ""))
                 current = caption_frame(moving, str(scene.get("caption", "")), progress)
                 if frame_index < transition_frames:
                     alpha = (frame_index + 1) / (transition_frames + 1)
