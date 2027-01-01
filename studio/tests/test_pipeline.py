@@ -164,7 +164,7 @@ class PipelineTests(unittest.TestCase):
                 music.setnchannels(1)
                 music.setsampwidth(2)
                 music.setframerate(sample_rate)
-                music.writeframes(b"\\x00\\x00" * sample_rate)
+                music.writeframes(b"\x00\x00" * sample_rate)
 
             output = output_dir / "test.mp4"
             create_video.render(story_path, output)
