@@ -118,3 +118,20 @@ Optional settings:
 This runs story drafting, procedural 2D artwork, validation, optional offline narration, synthesized ambient music, subtitles, video rendering, thumbnail/metadata drafting, and ZIP packaging. It clears old output files first to avoid accidentally reusing stale audio or drafts. If eSpeak is unavailable, narration is skipped and the video can still be created.
 
 This is one-prompt **pipeline automation**, not full AI generation: story and artwork are currently template/procedural, and the video uses still images with camera motion. A true AI story/image/animation model is a separate upgrade and may require a GPU or external service. The workflow remains review-only and never uploads or publishes.
+
+
+## Stage 4: real AI generation (Colab GPU)
+
+The one-prompt runner now has an opt-in AI mode:
+
+`python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --ai`
+
+AI mode uses:
+- **Story:** `Qwen/Qwen2.5-1.5B-Instruct` through Transformers.
+- **Scene artwork:** `stable-diffusion-v1-5/stable-diffusion-v1-5` through Diffusers.
+- Install optional dependencies with `pip install -r studio/requirements-ai.txt`.
+- A CUDA GPU is required for AI mode. In Colab, choose **Runtime → Change runtime type → GPU** before running the notebook. Free GPU availability is not guaranteed, and model downloads may take time.
+- The notebook uses the AI path by default and asks for one story idea. If the GPU is unavailable, it stops with a clear message rather than silently substituting procedural art.
+- The existing non-AI path remains available by omitting `--ai`.
+
+These are actual generative models, but they do not guarantee perfect character consistency, coherent text in images, or production-ready output. The generated MP4 still uses 2D scene images with pan/zoom transitions, not 3D character animation. Review the model cards and comply with their licences and usage restrictions, especially before monetising generated content. No paid inference API is used by this local model path; downloading/running models still uses internet, storage, compute and may be subject to Colab limits.
