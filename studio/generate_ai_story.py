@@ -30,6 +30,11 @@ def extract_json(text: str) -> dict:
 
 def build_prompt(idea: str, video_format: str, length: str) -> str:
     count = 5 if length == "short" else 20
+    composition = (
+        "wide horizontal 16:9 composition with subjects framed for a landscape video"
+        if video_format == "landscape"
+        else "vertical 9:16 composition with subjects framed for a portrait Shorts video"
+    )
     return f"""Create an original, engaging, family-friendly animated story from this idea:
 {idea}
 
@@ -51,7 +56,7 @@ Requirements:
 - Every visual_prompt must repeat the relevant character appearance details from character_bible.
 - Describe one clear visual moment per scene; no text, captions, logos or watermarks inside generated images.
 - Keep the story coherent, original, age-appropriate and suitable for a general audience.
-- The output video layout is {video_format}; write prompts suitable for a portrait-friendly composition.
+- The output video layout is {video_format}; compose every scene for a {composition}.
 - Make dialogue and narration natural, specific and emotionally engaging.
 - Do not include copyrighted characters, brands or imitate a known franchise.
 """
