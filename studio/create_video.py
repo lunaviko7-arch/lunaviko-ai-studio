@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Create a vertical story video from scene images and captions.
+"""Create a vertical story video with gentle camera motion and soft transitions.
 
-This starter uses local assets only. It does not call paid APIs or publish videos.
+Uses local scene images only. It does not call paid APIs or publish videos.
 If a scene image is missing, a simple illustrated placeholder is generated.
 """
 from __future__ import annotations
@@ -43,7 +43,6 @@ def placeholder(size: tuple[int, int], index: int, title: str) -> Image.Image:
         pixels[y, :, :] = (top * (1 - amount) + bottom * amount).clip(0, 255)
     image = Image.fromarray(pixels, "RGB")
     draw = ImageDraw.Draw(image)
-    # Decorative stars are deterministic so repeated renders are consistent.
     for n in range(32):
         x = (n * 137 + index * 71) % width
         y = (n * 223 + index * 113) % (height * 3 // 4)
@@ -66,6 +65,20 @@ def cover(image: Image.Image, size: tuple[int, int]) -> Image.Image:
     return resized.crop((left, top, left + width, top + height))
 
 
+def motion_frame(image: Image.Image, progress: float, scene_index: int) -> Image.Image:
+    """Apply a gentle Ken Burns-style zoom and alternating horizontal drift."""
+    width, height = image.size
+    zoom = 1.0 + 0.055 * progress
+    enlarged = image.resize((round(width * zoom), round(height * zoom)),
+                            Image.Resampling.BICUBIC)
+    max_x = max(0, enlarged.width - width)
+    max_y = max(0, enlarged.height - height)
+    direction = 1 if scene_index % 2 == 0 else -1
+    x = round(max_x * (progress if direction > 0 else 1.0 - progress))
+    y = round(max_y * (0.25 + 0.5 * progress))
+    return enlarged.crop((x, y, x + width, y + height))
+
+
 def caption_frame(image: Image.Image, caption: str) -> Image.Image:
     frame = image.convert("RGBA")
     width, height = frame.size
@@ -73,8 +86,7 @@ def caption_frame(image: Image.Image, caption: str) -> Image.Image:
     draw = ImageDraw.Draw(overlay)
     font = load_font(max(30, width // 22), True)
     max_chars = max(18, width // 23)
-    lines = textwrap.wrap(caption, width=max_chars)
-    lines = lines[:4]
+    lines = textwrap.wrap(caption, width=max_chars)[:4]
     line_height = max(42, width // 18)
     box_height = line_height * len(lines) + 70
     y0 = height - box_height - 90
@@ -95,33 +107,50 @@ def render(config_path: Path, output_path: Path) -> None:
     width, height = config.get("resolution", [1080, 1920])
     fps = int(config.get("fps", 24))
     duration = float(config.get("scene_duration_seconds", 4))
+    transition_seconds = float(config.get("transition_seconds", 0.35))
     scenes = config.get("scenes", [])
     if not scenes:
         raise ValueError("Add at least one scene to story.json.")
+    if width <= 0 or height <= 0 or fps <= 0 or duration <= 0:
+        raise ValueError("Resolution, fps, and scene duration must be positive.")
 
+    frames_per_scene = max(1, int(fps * duration))
+    transition_frames = min(frames_per_scene // 2, max(0, int(fps * transition_seconds)))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = imageio.get_writer(
         str(output_path), fps=fps, codec="libx264", quality=8,
         macro_block_size=1, ffmpeg_log_level="error"
     )
     try:
+        previous = None
         for index, scene in enumerate(scenes):
             image_path = ROOT / scene.get("image", "")
             if image_path.is_file():
-                background = cover(Image.open(image_path), (width, height))
+                with Image.open(image_path) as source:
+                    background = cover(source, (width, height))
             else:
                 background = placeholder((width, height), index, config.get("title", "LUNAVIKO"))
-            frame = caption_frame(background, str(scene.get("caption", "")))
-            array = np.asarray(frame, dtype=np.uint8)
-            for _ in range(max(1, int(fps * duration))):
-                writer.append_data(array)
+
+            for frame_index in range(frames_per_scene):
+                progress = frame_index / max(1, frames_per_scene - 1)
+                moving = motion_frame(background, progress, index)
+                current = caption_frame(moving, str(scene.get("caption", "")))
+                if frame_index < transition_frames:
+                    alpha = (frame_index + 1) / (transition_frames + 1)
+                    if previous is None:
+                        current = Image.blend(Image.new("RGB", (width, height), "black"),
+                                              current, alpha)
+                    else:
+                        current = Image.blend(previous, current, alpha)
+                writer.append_data(np.asarray(current, dtype=np.uint8))
+            previous = current
     finally:
         writer.close()
     print(f"Video created: {output_path}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build a vertical story video.")
+    parser = argparse.ArgumentParser(description="Build a vertical story video with gentle motion.")
     parser.add_argument("--story", default=str(ROOT / "story.json"))
     parser.add_argument("--output", default=str(ROOT / "output" / "lunaviko_short.mp4"))
     args = parser.parse_args()
