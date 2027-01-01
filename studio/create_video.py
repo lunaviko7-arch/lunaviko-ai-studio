@@ -83,28 +83,92 @@ def motion_frame(image: Image.Image, progress: float, scene_index: int) -> Image
     return enlarged.crop((x, y, x + width, y + height))
 
 
-def caption_frame(image: Image.Image, caption: str) -> Image.Image:
+def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Image.Image:
+    """Render clean, bold, word-highlighted captions without a large panel."""
     frame = image.convert("RGBA")
     width, height = frame.size
+    words = str(caption).split()
+    if not words:
+        return frame.convert("RGB")
+
     overlay = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    font_size = max(30, min(60, height // 32))
+    font_size = max(32, min(76, height // 27))
     font = load_font(font_size, True)
-    max_chars = max(18, width // max(16, font_size // 2))
-    lines = textwrap.wrap(caption, width=max_chars)[:4]
-    line_height = max(42, width // 18)
-    box_height = line_height * len(lines) + 70
-    y0 = height - box_height - 90
-    draw.rounded_rectangle((48, y0, width - 48, height - 55),
-                           radius=28, fill=(5, 8, 20, 190),
-                           outline=(255, 255, 255, 90), width=2)
-    y = y0 + 30
+    max_line_width = width - 120
+    space_width = draw.textlength(" ", font=font)
+    lines: list[list[str]] = []
+    current: list[str] = []
+    current_width = 0.0
+    for word in words:
+        word_width = draw.textlength(word, font=font)
+        candidate_width = current_width + (space_width if current else 0) + word_width
+        if current and candidate_width > max_line_width:
+            lines.append(current)
+            current = [word]
+            current_width = word_width
+        else:
+            current.append(word)
+            current_width = candidate_width
+    if current:
+        lines.append(current)
+
+    active_word = min(len(words) - 1, max(0, int(progress * len(words))))
+    line_height = int(font_size * 1.25)
+    total_height = len(lines) * line_height
+    y = int(height * 0.77 - total_height / 2)
+    word_index = 0
     for line in lines:
-        draw.text((width // 2, y), line, font=font, fill=(255, 255, 255, 255),
-                  anchor="mt", align="center", stroke_width=1,
-                  stroke_fill=(0, 0, 0, 180))
+        widths = [draw.textlength(word, font=font) for word in line]
+        line_width = sum(widths) + space_width * max(0, len(line) - 1)
+        x = (width - line_width) / 2
+        for word, word_width in zip(line, widths):
+            fill = (255, 211, 74, 255) if word_index == active_word else (255, 255, 255, 255)
+            draw.text(
+                (round(x), y), word, font=font, fill=fill,
+                stroke_width=max(3, font_size // 13), stroke_fill=(12, 12, 18, 255)
+            )
+            x += word_width + space_width
+            word_index += 1
         y += line_height
     return Image.alpha_composite(frame, overlay).convert("RGB")
+
+
+def load_animation_frames(path: Path) -> list[Image.Image]:
+    """Read a generated scene clip once so the main renderer can sample it efficiently."""
+    if not path.is_file():
+        return []
+    frames: list[Image.Image] = []
+    reader = None
+    try:
+        reader = imageio.get_reader(str(path))
+        for array in reader:
+            frames.append(Image.fromarray(np.asarray(array)).convert("RGB"))
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Could not read animation clip {path}; using still art: {exc}")
+        return []
+    finally:
+        if reader is not None:
+            reader.close()
+    return frames
+
+
+def sample_animation(frames: list[Image.Image], progress: float) -> Image.Image:
+    """Ping-pong a short motion clip and blend adjacent frames for smooth 24-fps output."""
+    if not frames:
+        raise ValueError("No animation frames supplied.")
+    if len(frames) == 1:
+        return frames[0].copy()
+    span = len(frames) - 1
+    position = max(0.0, min(1.0, progress)) * (2 * span)
+    if position > span:
+        position = 2 * span - position
+    lower = int(position)
+    upper = min(span, lower + 1)
+    fraction = position - lower
+    if fraction <= 0:
+        return frames[lower].copy()
+    return Image.blend(frames[lower], frames[upper], fraction)
 
 
 def render(config_path: Path, output_path: Path) -> None:
@@ -149,10 +213,17 @@ def render(config_path: Path, output_path: Path) -> None:
             else:
                 background = placeholder((width, height), index, config.get("title", "LUNAVIKO"))
 
+            animation_path = ROOT / scene.get("animation", "")
+            animation_frames = load_animation_frames(animation_path) if scene.get("animation") else []
+
             for frame_index in range(frames_per_scene):
                 progress = frame_index / max(1, frames_per_scene - 1)
-                moving = motion_frame(background, progress, index)
-                current = caption_frame(moving, str(scene.get("caption", "")))
+                if animation_frames:
+                    animated = sample_animation(animation_frames, progress)
+                    moving = motion_frame(cover(animated, (width, height)), progress, index)
+                else:
+                    moving = motion_frame(background, progress, index)
+                current = caption_frame(moving, str(scene.get("caption", "")), progress)
                 if frame_index < transition_frames:
                     alpha = (frame_index + 1) / (transition_frames + 1)
                     if previous is None:
