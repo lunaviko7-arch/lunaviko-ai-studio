@@ -169,7 +169,7 @@ def render(config_path: Path, output_path: Path) -> None:
         command = [
             ffmpeg, "-y", "-i", str(output_path), "-i", str(narration_path),
             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
             str(muxed_path)
         ]
         try:
