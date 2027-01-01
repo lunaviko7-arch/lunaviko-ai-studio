@@ -90,7 +90,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         messages, tokenize=False, add_generation_prompt=True
     )
     inputs = tokenizer(prompt_text, return_tensors="pt").to(device)
-    token_limit = 1100 if length == "short" else 3000
+    token_limit = 1600 if length == "short" else 5000
     with torch.inference_mode():
         output = model.generate(
             **inputs, max_new_tokens=token_limit, do_sample=True,
