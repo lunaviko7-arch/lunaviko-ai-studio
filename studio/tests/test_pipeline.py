@@ -350,6 +350,7 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(package.is_file())
             with zipfile.ZipFile(package) as archive:
                 self.assertIn('lunaviko_short.mp4', archive.namelist())
+                self.assertIn('media_validation.json', archive.namelist())
                 self.assertIn('subtitles.srt', archive.namelist())
                 self.assertIn('thumbnail_draft.jpg', archive.namelist())
                 self.assertIn('background_music.wav', archive.namelist())
