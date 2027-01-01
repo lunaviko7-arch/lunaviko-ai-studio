@@ -59,7 +59,7 @@ After rendering, run:
 
 `python studio/prepare_publish.py`
 
-This creates `output/thumbnail_draft.jpg` and `output/youtube_metadata_draft.json`. They are editable drafts only. The tool does not connect to YouTube, upload, or publish. Check all metadata and the thumbnail before using them.
+This creates `output/thumbnail_draft.jpg` using the first generated scene illustration as its background, plus `output/youtube_metadata_draft.json`. They are editable drafts only. The tool does not connect to YouTube, upload, or publish. Check all metadata and the thumbnail before using them.
 
 
 ## Offline illustrated scene generator
