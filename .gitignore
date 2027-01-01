@@ -1,0 +1,13 @@
+# Generated media
+studio/output/
+studio/assets/scenes/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment and secrets
+.env
+*.key
