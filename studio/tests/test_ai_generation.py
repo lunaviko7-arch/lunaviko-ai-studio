@@ -9,6 +9,7 @@ STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
 import generate_ai_story
+import generate_ai_art
 import discover_trends
 
 
@@ -44,6 +45,21 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("friendship stories", trend_prompt)
         self.assertIn("never copy a trend title", trend_prompt)
 
+
+    def test_scene_art_prompt_repeats_character_identity_guide(self):
+        story = {
+            "character_bible": [
+                "Milo is a small blue owl with amber eyes and a red scarf."
+            ]
+        }
+        scene = {
+            "visual_prompt": "Milo discovers a glowing seed in a forest."
+        }
+        prompt = generate_ai_art.build_prompt(story, scene)
+        self.assertIn("Milo is a small blue owl", prompt)
+        self.assertIn("amber eyes and a red scarf", prompt)
+        self.assertIn("do not redesign characters", prompt)
+        self.assertIn("glowing seed", prompt)
 
     def test_trend_brief_uses_available_public_sources_and_records_limits(self):
         with unittest.mock.patch.object(discover_trends, "google_trends", return_value=[
