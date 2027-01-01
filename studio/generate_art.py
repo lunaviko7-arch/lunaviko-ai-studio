@@ -2,7 +2,7 @@
 """Generate original, consistent 2D cartoon scene art using Pillow only.
 
 This is an offline fallback, not an AI image model. It creates five illustrated
-PNG scenes with a recurring golden star and a recurring owl.
+PNG scenes and selects simple recurring characters from story keywords.
 """
 from __future__ import annotations
 
@@ -189,8 +189,8 @@ def make_scene(index, title, idea=''):
         positions = [(250, 620), (475, 625)]
     elif index == 4:
         positions = [(265, 625), (455, 625)]
-    draw_character(d, characters[0], *positions[0], 0.82)
-    draw_character(d, characters[1], *positions[1], 0.78)
+    draw_character(d, characters[0], positions[0][0], positions[0][1], 0.82)
+    draw_character(d, characters[1], positions[1][0], positions[1][1], 0.78)
     # Add small scene-specific details while keeping the characters recognizable.
     if index == 1:
         for k in range(3):
