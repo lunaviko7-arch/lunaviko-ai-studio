@@ -72,7 +72,7 @@ def detect_characters(idea):
         ("owl", ("owl", "bird")),
     ]
     for kind, words in patterns:
-        if any(re.search(r"\b" + re.escape(word) + r"\\b", text) for word in words):
+        if any(re.search(r"\b" + re.escape(word) + r"\b", text) for word in words):
             found.append(kind)
     if not found:
         return ["star", "owl"]
