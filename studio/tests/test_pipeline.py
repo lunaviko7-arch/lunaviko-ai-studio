@@ -707,6 +707,56 @@ class PipelineTests(unittest.TestCase):
             self.assertGreater(output.stat().st_size, 0)
             self.assertFalse(muxed.exists())
 
+    def test_audio_mux_success_survives_temporary_render_cleanup_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Mux cleanup failure test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Mux cleanup"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            (output_dir / "narration.wav").write_bytes(b"audio")
+            output = output_dir / "final.mp4"
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+            muxed_temp = output.with_name(output.stem + "_audio.mp4")
+
+            class Writer:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"silent-render")
+
+            original_unlink = Path.unlink
+
+            def unlink_with_render_error(path, *args, **kwargs):
+                if path == render_temp:
+                    raise OSError("simulated temporary cleanup failure")
+                return original_unlink(path, *args, **kwargs)
+
+            def successful_mux(*args, **kwargs):
+                muxed_temp.write_bytes(b"video-with-audio")
+
+            with (
+                patch.object(create_video.imageio, "get_writer", return_value=Writer()),
+                patch.object(create_video.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(create_video.subprocess, "run", side_effect=successful_mux),
+                patch.object(Path, "unlink", new=unlink_with_render_error),
+            ):
+                create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"video-with-audio")
+            self.assertTrue(render_temp.exists())
+            self.assertFalse(muxed_temp.exists())
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
