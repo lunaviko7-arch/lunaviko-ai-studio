@@ -119,6 +119,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn('subtitles.srt', archive.namelist())
                 self.assertIn('thumbnail_draft.jpg', archive.namelist())
                 self.assertIn('background_music.wav', archive.namelist())
+                self.assertIn('REVIEW_CHECKLIST.md', archive.namelist())
 
     def test_offline_narration_cli(self):
         import shutil
