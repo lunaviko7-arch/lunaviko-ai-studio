@@ -508,6 +508,38 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("160x90", probe.stderr)
 
 
+    def test_audio_mux_failure_keeps_silent_video_and_cleans_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Audio fallback test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Fallback test"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            with wave.open(str(output_dir / "narration.wav"), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(22050)
+                audio.writeframes(b"\\x00\\x00" * 2205)
+
+            output = output_dir / "silent-fallback.mp4"
+            muxed = output.with_name(output.stem + "_audio.mp4")
+            failure = subprocess.CalledProcessError(1, ["ffmpeg"], stderr=b"mux failed")
+            with patch.object(create_video.subprocess, "run", side_effect=failure):
+                create_video.render(story_path, output)
+
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertFalse(muxed.exists())
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
