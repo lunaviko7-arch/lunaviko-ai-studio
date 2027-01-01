@@ -82,6 +82,21 @@ class PipelineTests(unittest.TestCase):
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
 
+    def test_animation_sampling_ping_pongs_without_mutating_source_frames(self):
+        frames = [
+            Image.new("RGB", (8, 8), (0, 0, 0)),
+            Image.new("RGB", (8, 8), (100, 0, 0)),
+            Image.new("RGB", (8, 8), (200, 0, 0)),
+        ]
+        samples = [
+            create_video.sample_animation(frames, progress).getpixel((0, 0))[0]
+            for progress in (0.0, 0.25, 0.5, 0.75, 1.0)
+        ]
+        self.assertEqual(samples, [0, 100, 200, 100, 0])
+        self.assertEqual(create_video.sample_animation(frames, -1).getpixel((0, 0))[0], 0)
+        self.assertEqual(create_video.sample_animation(frames, 2).getpixel((0, 0))[0], 0)
+        self.assertEqual([frame.getpixel((0, 0))[0] for frame in frames], [0, 100, 200])
+
     def test_renderer_rejects_invalid_configuration_before_rendering(self):
         valid = {
             "resolution": [320, 568], "fps": 24,
