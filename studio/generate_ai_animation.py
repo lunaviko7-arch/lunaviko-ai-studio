@@ -21,7 +21,7 @@ DEFAULT_BASE_MODEL = "stable-diffusion-v1-5/stable-diffusion-v1-5"
 DEFAULT_MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
 
 
-def save_clip(frames, destination: Path, fps: int) -> None:
+def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     writer = imageio.get_writer(
         str(destination), fps=fps, codec="libx264", quality=8,
@@ -34,7 +34,7 @@ def save_clip(frames, destination: Path, fps: int) -> None:
             else:
                 image = Image.fromarray(frame).convert("RGB")
             # Keep portrait 9:16 framing. The video renderer performs final sizing.
-            image = image.resize((384, 672), Image.Resampling.LANCZOS)
+            image = image.resize(size, Image.Resampling.LANCZOS)
             writer.append_data(__import__("numpy").asarray(image, dtype="uint8"))
     finally:
         writer.close()
@@ -76,6 +76,8 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
         raise ValueError("Story contains no scenes.")
     if frames < 8 or frames > 24:
         raise ValueError("AnimateDiff frame count must be between 8 and 24.")
+    video_format = story.get("video_format", "shorts")
+    frame_size = (384, 672) if video_format == "shorts" else (672, 384)
 
     print(f"[LUNAVIKO] Loading AnimateDiff motion adapter: {motion_adapter}", flush=True)
     adapter = MotionAdapter.from_pretrained(
@@ -103,7 +105,7 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     status = {"backend": "AnimateDiff", "generated": [], "failed": []}
     story["animation_backend"] = "AnimateDiff"
     story["animation_fps"] = fps
-    story["animation_resolution"] = [384, 672]
+    story["animation_resolution"] = list(frame_size)
     story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     try:
@@ -123,12 +125,12 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
                     num_frames=frames,
                     num_inference_steps=steps,
                     guidance_scale=7.0,
-                    height=672,
-                    width=384,
+                    height=frame_size[1],
+                    width=frame_size[0],
                     generator=generator,
                 )
                 clip_frames = result.frames[0]
-                save_clip(clip_frames, destination, fps)
+                save_clip(clip_frames, destination, fps, frame_size)
                 scene["animation"] = f"assets/animations/scene{index}.mp4"
                 status["generated"].append(scene["animation"])
                 story_path.write_text(
