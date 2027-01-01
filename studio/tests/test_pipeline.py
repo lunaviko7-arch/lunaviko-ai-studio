@@ -343,6 +343,16 @@ class PipelineTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     create_video.validate_render_config(config)
 
+    def test_malformed_narration_timing_files_use_default_timing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            timing_path = Path(tmp) / "narration_timing.json"
+            for content in ("[]", "null", '"text"', "{invalid json"):
+                with self.subTest(content=content):
+                    timing_path.write_text(content, encoding="utf-8")
+                    self.assertIsNone(create_video.load_scene_timing(timing_path, 2))
+            timing_path.write_text(json.dumps({"scene_durations": [1, 2]}), encoding="utf-8")
+            self.assertEqual(create_video.load_scene_timing(timing_path, 2), [1.0, 2.0])
+
     def test_invalid_narration_timings_fall_back_safely(self):
         self.assertEqual(create_video.validate_scene_durations([1, 2], 2), [1.0, 2.0])
         for values in ([0, 2], [-1, 2], [float("inf"), 2], [float("nan"), 2],
