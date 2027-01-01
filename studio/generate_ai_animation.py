@@ -91,25 +91,25 @@ def validate_options(frames: int, steps: int, fps: int, video_format: str) -> No
 
 def generate(story_path: Path, base_model: str, motion_adapter: str,
              frames: int, steps: int, fps: int, seed: int) -> dict:
-    try:
-        import torch
-    except ImportError as exc:
-        raise RuntimeError("PyTorch is unavailable. Use a Colab GPU runtime with PyTorch installed.") from exc
-    try:
-        from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
-    except ImportError as exc:
-        raise RuntimeError(
-            "AnimateDiff dependencies are unavailable. Install studio/requirements-ai.txt."
-        ) from exc
-
     story = json.loads(story_path.read_text(encoding="utf-8"))
     scenes = story.get("scenes", [])
     if not scenes:
         raise ValueError("Story contains no scenes.")
     video_format = story.get("video_format", "shorts")
     validate_options(frames, steps, fps, video_format)
+
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("PyTorch is unavailable. Use a Colab GPU runtime with PyTorch installed.") from exc
     if not torch.cuda.is_available():
         raise RuntimeError("AnimateDiff needs a CUDA GPU. Enable GPU in Colab.")
+    try:
+        from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
+    except ImportError as exc:
+        raise RuntimeError(
+            "AnimateDiff dependencies are unavailable. Install studio/requirements-ai.txt."
+        ) from exc
     frame_size = (384, 672) if video_format == "shorts" else (672, 384)
 
     print(f"[LUNAVIKO] Loading AnimateDiff motion adapter: {motion_adapter}", flush=True)
