@@ -779,5 +779,37 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(render_temp.exists())
 
 
+    def test_video_writer_initialization_failure_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Writer initialization failure test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Writer startup"}],
+            }), encoding="utf-8")
+
+            output = folder / "existing.mp4"
+            original = b"previous-good-video"
+            output.write_bytes(original)
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+            render_temp.write_bytes(b"stale-incomplete-render")
+
+            with patch.object(
+                create_video.imageio, "get_writer",
+                side_effect=OSError("simulated encoder startup failure")
+            ):
+                with self.assertRaisesRegex(OSError, "encoder startup failure"):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), original)
+            self.assertFalse(render_temp.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
