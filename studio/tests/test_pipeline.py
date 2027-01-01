@@ -115,6 +115,19 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(audio.getnchannels(), 1)
                 self.assertGreater(audio.getnframes(), 0)
 
+    def test_offline_music_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / 'story.json'
+            story_path.write_text(json.dumps(generate_story.make_story('A tiny robot helps a kitten')), encoding='utf-8')
+            output = folder / 'output'
+            subprocess.run([sys.executable, str(STUDIO / 'generate_music.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
+            music_path = output / 'background_music.wav'
+            self.assertTrue(music_path.is_file())
+            with wave.open(str(music_path), 'rb') as audio:
+                self.assertEqual(audio.getnchannels(), 1)
+                self.assertGreater(audio.getnframes(), 0)
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -147,6 +160,11 @@ class PipelineTests(unittest.TestCase):
             (output_dir / "narration_timing.json").write_text(json.dumps({
                 "scene_durations": [0.5, 0.5]
             }), encoding="utf-8")
+            with wave.open(str(output_dir / "background_music.wav"), "wb") as music:
+                music.setnchannels(1)
+                music.setsampwidth(2)
+                music.setframerate(sample_rate)
+                music.writeframes(b"\\x00\\x00" * sample_rate)
 
             output = output_dir / "test.mp4"
             create_video.render(story_path, output)
