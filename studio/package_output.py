@@ -39,12 +39,13 @@ def main() -> None:
     if story_path.is_file():
         story = json.loads(story_path.read_text(encoding="utf-8"))
         for scene in story.get("scenes", []):
-            image_name = scene.get("image")
-            if not image_name:
-                continue
-            image_path = (ROOT / image_name).resolve()
-            if image_path.is_relative_to(ROOT) and image_path.is_file():
-                candidates.append(image_path)
+            for asset_key in ("image", "animation"):
+                asset_name = scene.get(asset_key)
+                if not asset_name:
+                    continue
+                asset_path = (ROOT / asset_name).resolve()
+                if asset_path.is_relative_to(ROOT) and asset_path.is_file():
+                    candidates.append(asset_path)
 
     package = output_dir / "lunaviko_review_package.zip"
     added = set()
