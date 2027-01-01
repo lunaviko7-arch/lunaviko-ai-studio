@@ -48,7 +48,8 @@ class PipelineTests(unittest.TestCase):
                     raise OSError("simulated disk write failure")
 
                 def close(self):
-                    pass
+                    # Simulate an encoder flushing a partial file during shutdown.
+                    (folder / "existing_rendering.mp4").write_bytes(b"partial-render")
 
             with patch.object(create_video.imageio, "get_writer", return_value=BrokenWriter()):
                 with self.assertRaises(OSError):
