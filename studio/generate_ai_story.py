@@ -82,6 +82,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     )
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(device)
+    model.eval()
     messages = [
         {"role": "system", "content": "You are a skilled original children's story writer. Follow the requested JSON schema exactly."},
         {"role": "user", "content": build_prompt(idea, video_format, length)}
