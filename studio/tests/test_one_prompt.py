@@ -46,6 +46,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/create_video.py",
                     "studio/prepare_publish.py",
                     "studio/package_output.py",
+                    "studio/package_output.py",
                 ],
             )
             self.assertTrue((output / "lunaviko_short.mp4").is_file())
@@ -89,6 +90,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/generate_subtitles.py",
                     "studio/create_video.py",
                     "studio/prepare_publish.py",
+                    "studio/package_output.py",
                     "studio/package_output.py",
                 ],
             )
