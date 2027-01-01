@@ -1,6 +1,6 @@
 # LUNAVIKO AI Studio — starter
 
-This folder contains the first working stage of the Shorts workflow: turning a story configuration and scene images into a vertical MP4 with captions, gentle camera movement, and soft scene transitions.
+This folder contains a local video-creation starter: turning a story idea and scene illustrations into a vertical Shorts or horizontal landscape MP4 with captions, gentle camera movement, optional narration, subtitles, and a review-only thumbnail/metadata package.
 
 ## Run in Google Colab
 
@@ -79,3 +79,8 @@ This creates `output/narration.wav` and `output/narration_timing.json`. The rend
 ## Subtitle export
 
 Run `python studio/generate_subtitles.py` after generating narration. This creates `output/subtitles.srt`, a standard English SubRip subtitle file. When narration timing is available, subtitle timestamps match the scene-aligned narration; otherwise the script uses the default scene duration. Captions are also burned into the video frames.
+
+
+## Automated checks
+
+GitHub Actions runs pipeline tests on pushes and pull requests. The tests cover story formats, subtitle timestamps, thumbnail/metadata drafts, and a small MP4 render with an audio-track check. This automated check is separate from a full run in your personal Google Colab session.
