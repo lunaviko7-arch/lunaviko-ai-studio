@@ -152,6 +152,30 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(audio.getnchannels(), 1)
                 self.assertGreater(audio.getnframes(), 0)
 
+    def test_landscape_video_render_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            portrait_art = folder / "portrait.png"
+            Image.new("RGB", (90, 160), (90, 120, 170)).save(portrait_art)
+            story_path = folder / "landscape_story.json"
+            story_path.write_text(json.dumps({
+                "title": "Landscape test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [160, 90],
+                "scenes": [{"image": str(portrait_art), "caption": "A landscape test"}]
+            }), encoding="utf-8")
+            output = folder / "landscape.mp4"
+            create_video.render(story_path, output)
+            self.assertTrue(output.is_file())
+            probe = subprocess.run(
+                [imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(output), "-f", "null", "-"],
+                capture_output=True, text=True
+            )
+            self.assertIn("160x90", probe.stderr)
+
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
