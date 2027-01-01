@@ -36,6 +36,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_story_matched_artwork(self):
         self.assertEqual(generate_art.detect_characters('A tiny robot helps a lost kitten'), ['robot', 'cat'])
+        self.assertEqual(generate_art.detect_characters('A robot explores an educational planet'), ['robot', 'owl'])
         scene = generate_art.make_scene(2, 'Test story', 'A tiny robot helps a lost kitten')
         self.assertEqual(scene.size, (720, 1280))
 
