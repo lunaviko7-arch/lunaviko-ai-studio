@@ -84,3 +84,12 @@ Run `python studio/generate_subtitles.py` after generating narration. This creat
 ## Automated checks
 
 GitHub Actions runs pipeline tests on pushes and pull requests. The tests cover story formats, subtitle timestamps, thumbnail/metadata drafts, and a small MP4 render with an audio-track check. This automated check is separate from a full run in your personal Google Colab session.
+
+
+## One-file review package
+
+After the video, subtitles, thumbnail, and metadata draft are created, run:
+
+`python studio/package_output.py`
+
+This creates `output/lunaviko_review_package.zip` containing the MP4, SRT subtitles, thumbnail, YouTube metadata draft, story JSON, and narration files when available. The Colab notebook offers this ZIP as the final optional download. It is a review bundle only; it does not publish anything.
