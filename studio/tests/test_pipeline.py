@@ -51,6 +51,34 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["review_status"], "checks_passed")
             self.assertFalse(report["assets"]["subtitles.srt"]["present"])
 
+    def test_media_report_flags_missing_or_empty_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            missing = package_output.build_media_report(folder / "missing.mp4", folder)
+            self.assertEqual(missing["probe"]["status"], "failed")
+            self.assertEqual(missing["review_status"], "needs_manual_review")
+            empty = folder / "empty.mp4"
+            empty.write_bytes(b"")
+            report = package_output.build_media_report(empty, folder)
+            self.assertEqual(report["video"]["size_bytes"], 0)
+            self.assertEqual(report["probe"]["status"], "failed")
+            self.assertTrue(any("missing or empty" in warning for warning in report["warnings"]))
+
+    def test_media_report_marks_unreadable_video_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "unreadable.mp4"
+            video.write_bytes(b"not-a-real-video")
+            fake_result = type("ProbeResult", (), {"stderr": "Invalid data found", "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", return_value=fake_result),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "needs_review")
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(report["warnings"])
+
     def test_trend_brief_never_leaks_api_keys_in_error_messages(self):
         secret = "test-secret-key-should-not-appear"
         with patch.object(discover_trends, "google_trends", side_effect=RuntimeError("request failed")):
