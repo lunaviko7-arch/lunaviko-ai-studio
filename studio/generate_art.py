@@ -10,7 +10,7 @@ import json
 import math
 import re
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 SIZE = (720, 1280)
@@ -209,14 +209,35 @@ def make_scene(index, title, idea=''):
     return im.convert("RGB")
 
 
+
+def landscape_canvas(portrait: Image.Image) -> Image.Image:
+    """Place the full portrait scene on a soft widescreen background without cropping it."""
+    width, height = 1280, 720
+    background = ImageOps.fit(portrait, (width, height), method=Image.Resampling.LANCZOS)
+    background = background.filter(ImageFilter.GaussianBlur(radius=24))
+    shade = Image.new("RGBA", (width, height), (8, 13, 35, 135))
+    background = Image.alpha_composite(background.convert("RGBA"), shade)
+    foreground = portrait.resize((405, height), Image.Resampling.LANCZOS).convert("RGBA")
+    # A subtle frame separates the complete portrait artwork from the backdrop.
+    frame = Image.new("RGBA", (foreground.width + 8, foreground.height + 8), (255, 255, 255, 210))
+    frame.alpha_composite(foreground, (4, 4))
+    background.alpha_composite(frame, ((width - frame.width) // 2, (height - frame.height) // 2))
+    return background.convert("RGB")
+
+
 def main():
     config = json.loads((ROOT / "story.json").read_text(encoding="utf-8"))
+    resolution = config.get("resolution", [1080, 1920])
+    is_landscape = len(resolution) == 2 and resolution[0] > resolution[1]
     out_dir = ROOT / "assets" / "scenes"
     out_dir.mkdir(parents=True, exist_ok=True)
     for i, scene in enumerate(config.get("scenes", [])):
         target = ROOT / scene.get("image", f"assets/scenes/scene{i+1}.png")
         target.parent.mkdir(parents=True, exist_ok=True)
-        make_scene(i % 5, config.get("title", "LUNAVIKO"), config.get("idea", "")).save(target, quality=95)
+        artwork = make_scene(i % 5, config.get("title", "LUNAVIKO"), config.get("idea", ""))
+        if is_landscape:
+            artwork = landscape_canvas(artwork)
+        artwork.save(target, quality=95)
         print(f"Created: {target.relative_to(ROOT)}")
     print("Offline illustrated scenes are ready. These are procedural drawings, not AI-generated images.")
 
