@@ -75,6 +75,13 @@ def motion_frame(
 ) -> Image.Image:
     """Create a deliberate cinematic camera move with varied shot language."""
     width, height = image.size
+    try:
+        progress = float(progress)
+    except (TypeError, ValueError, OverflowError):
+        progress = 0.0
+    if not math.isfinite(progress):
+        progress = 0.0
+    progress = max(0.0, min(1.0, progress))
     camera = str(camera_direction).lower()
     if any(word in camera for word in ("orbit", "arc", "circular")):
         preset = "orbit"
