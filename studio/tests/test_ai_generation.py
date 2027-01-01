@@ -15,10 +15,7 @@ import discover_trends
 class AIGenerationUnitTests(unittest.TestCase):
     def test_extract_json_with_surrounding_text_and_fence(self):
         parsed = generate_ai_story.extract_json(
-            'Here is the result:
-```json
-{"title":"A Star","scenes":[]}
-```'
+            'Here is the result:\n```json\n{"title":"A Star","scenes":[]}\n```'
         )
         self.assertEqual(parsed["title"], "A Star")
         self.assertEqual(parsed["scenes"], [])
