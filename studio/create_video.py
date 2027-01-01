@@ -172,9 +172,14 @@ def render(config_path: Path, output_path: Path) -> None:
             "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
             str(muxed_path)
         ]
-        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        muxed_path.replace(output_path)
-        print(f"Narration added: {narration_path}")
+        try:
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            muxed_path.replace(output_path)
+            print(f"Narration added: {narration_path}")
+        except (OSError, subprocess.CalledProcessError) as exc:
+            if muxed_path.exists():
+                muxed_path.unlink()
+            print(f"Could not add narration; keeping the silent video. Reason: {exc}")
     else:
         print("No narration WAV found; keeping the video silent.")
     print(f"Video created: {output_path}")
