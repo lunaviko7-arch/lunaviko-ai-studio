@@ -36,3 +36,14 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
+
+
+## Stage 2: story draft generator
+
+Run the Colab notebook and enter an original story idea when prompted. The new `studio/generate_story.py` creates a five-scene story draft and matching visual prompts in `studio/story.json`. It uses a free, local template system: it does not call a generative AI model yet and needs no API key. The video assembly cell then uses that draft to make a captioned sample video.
+
+You can also run it manually:
+
+`python studio/generate_story.py --idea "A tiny robot helps a lost kitten"`
+
+The current output is a structured first draft, not a finished AI-written screenplay. Review and edit the story before production.
