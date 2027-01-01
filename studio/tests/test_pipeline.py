@@ -88,6 +88,7 @@ class PipelineTests(unittest.TestCase):
             (output / 'subtitles.srt').write_text('1\\n00:00:00,000 --> 00:00:01,000\\nHello\\n', encoding='utf-8')
             (output / 'thumbnail_draft.jpg').write_bytes(b'test-thumbnail')
             (output / 'youtube_metadata_draft.json').write_text('{}', encoding='utf-8')
+            (output / 'background_music.wav').write_bytes(b'test-music')
             subprocess.run([sys.executable, str(STUDIO / 'package_output.py'), '--output-dir', str(output)], check=True, capture_output=True, text=True)
             package = output / 'lunaviko_review_package.zip'
             self.assertTrue(package.is_file())
@@ -95,6 +96,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn('lunaviko_short.mp4', archive.namelist())
                 self.assertIn('subtitles.srt', archive.namelist())
                 self.assertIn('thumbnail_draft.jpg', archive.namelist())
+                self.assertIn('background_music.wav', archive.namelist())
 
     def test_offline_narration_cli(self):
         import shutil
