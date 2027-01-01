@@ -95,12 +95,14 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     )
     inputs = tokenizer(prompt_text, return_tensors="pt").to(device)
     token_limit = 1600 if length == "short" else 5000
+    print("[LUNAVIKO] Generating the story now; this step can take a few minutes...", flush=True)
     with torch.inference_mode():
         output = model.generate(
             **inputs, max_new_tokens=token_limit, do_sample=True,
             temperature=0.75, top_p=0.9,
             pad_token_id=tokenizer.eos_token_id
         )
+    print("[LUNAVIKO] Story text generated. Checking the story structure...", flush=True)
     generated = tokenizer.decode(
         output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
     )
