@@ -47,9 +47,14 @@ def create_thumbnail(title: str, output: Path, artwork: Path | None = None) -> N
             y = (i * 97 + 43) % height
             r = 2 + i % 4
             draw.ellipse((x-r,y-r,x+r,y+r), fill=(255,245,200))
+    # Use a translucent title panel so the generated scene artwork remains visible.
+    panel = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    panel_draw = ImageDraw.Draw(panel)
+    panel_draw.rounded_rectangle((55, 65, width-55, height-65), radius=42,
+                                 fill=(8, 12, 32, 145),
+                                 outline=(255,255,255,220), width=4)
+    image = Image.alpha_composite(image.convert("RGBA"), panel).convert("RGB")
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((55, 65, width-55, height-65), radius=42,
-                           fill=(8, 12, 32), outline=(255,255,255), width=4)
     words = re.findall(r".{1,30}(?:\s|$)", title)
     lines = []
     current = ""
