@@ -313,6 +313,7 @@ def render(config_path: Path, output_path: Path) -> None:
         # Encoder startup can leave a partial temporary file before raising.
         render_path.unlink(missing_ok=True)
         raise
+    render_failed = False
     try:
         previous = None
         for index, scene in enumerate(scenes):
@@ -348,7 +349,7 @@ def render(config_path: Path, output_path: Path) -> None:
                 writer.append_data(np.asarray(current, dtype=np.uint8))
             previous = current
     except BaseException:
-        render_path.unlink(missing_ok=True)
+        render_failed = True
         raise
     finally:
         try:
@@ -356,6 +357,9 @@ def render(config_path: Path, output_path: Path) -> None:
         except BaseException:
             render_path.unlink(missing_ok=True)
             raise
+        if render_failed:
+            # Close may flush or recreate a partial file; remove it afterwards.
+            render_path.unlink(missing_ok=True)
     if not render_path.is_file() or render_path.stat().st_size == 0:
         render_path.unlink(missing_ok=True)
         raise RuntimeError("Video renderer produced no usable output; previous video was preserved.")
