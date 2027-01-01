@@ -41,21 +41,40 @@ def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> Non
 
 
 def build_prompt(story: dict, scene: dict) -> str:
+    """Build a motion prompt while keeping the story's character design explicit."""
     bible = story.get("character_bible", [])
-    if isinstance(bible, list):
-        bible = "; ".join(str(item) for item in bible)
-    camera = str(scene.get("camera_direction", "medium cinematic tracking shot"))
-    action = str(scene.get("character_motion", "the character moves naturally and reacts expressively"))
-    visual = str(scene.get("visual_prompt", ""))
+    if isinstance(bible, str):
+        identity = bible.strip()
+    elif isinstance(bible, list):
+        identity = "; ".join(str(item).strip() for item in bible if str(item).strip())
+    else:
+        identity = ""
+
+    camera = str(scene.get("camera_direction") or "medium cinematic tracking shot").strip()
+    action = str(
+        scene.get("character_motion")
+        or "the character moves naturally and reacts expressively"
+    ).strip()
+    visual = str(scene.get("visual_prompt") or "").strip()
+    identity_block = (
+        f"Character identity lock: {identity[:700]}. "
+        "Keep the same face, hairstyle, body proportions, clothing and colours; "
+        "do not redesign or replace the established characters. "
+        if identity else
+        "Keep character appearance consistent throughout this clip. "
+    )
     return (
         "Premium polished stylized blocky 3D game-cinematic, original game-avatar "
         "characters with articulated square-rounded limbs, expressive faces, detailed clothing, "
         "cohesive character identity, believable 3D materials, cinematic lighting, "
         "rich detailed environment, depth of field. "
-        f"Character continuity: {str(bible)[:260]}. "
-        f"Scene: {visual[:360]}. "
-        f"Camera: {camera[:100]}. Action and motion: {action[:150]}. "
-        "Fluid natural movement, stable anatomy, consistent character design."
+        + identity_block
+        + f"Scene: {visual[:520]}. "
+        + f"Camera framing and movement: {camera[:140]}. "
+        + f"Visible character and environment action: {action[:220]}. "
+        "Animate the described action clearly across the full clip with smooth continuous motion, "
+        "subtle secondary movement in cloth, hair, foliage or particles where appropriate, "
+        "stable anatomy, stable background geometry, no sudden pose changes."
     )
 
 
