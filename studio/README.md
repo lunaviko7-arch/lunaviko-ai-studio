@@ -10,12 +10,13 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
-5. Wait for the story model and image model to download and generate the scenes. The first run may take a while.
+5. Wait for the story model and image model to download and generate the scenes. The first run may take a while, because the AnimateDiff motion adapter is an additional model download.
 6. Preview the MP4 and thumbnail, inspect the metadata draft, and optionally download the review ZIP using the final notebook instructions.
 
 The notebook uses the AI path by default:
 - **Story writing:** `Qwen/Qwen2.5-1.5B-Instruct` via Transformers.
-- **Scene artwork:** `stable-diffusion-v1-5/stable-diffusion-v1-5` via Diffusers.
+- **3D-style scene artwork:** `stable-diffusion-v1-5/stable-diffusion-v1-5` via Diffusers.
+- **Scene motion:** `guoyww/animatediff-motion-adapter-v1-5-2` with AnimateDiff via Diffusers. It generates short 16-frame motion clips from each scene prompt. This stage is optional and falls back to still artwork with camera movement if the motion model cannot run.
 - A CUDA GPU is required. If no GPU is available, AI mode stops with an error rather than silently substituting procedural artwork.
 
 Install dependencies manually, if needed:
@@ -43,6 +44,7 @@ python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --ai
 
 Options:
 
+- `--no-animation` skips the optional AnimateDiff stage when using `--ai`.
 - `--format shorts` or `--format landscape` (default: `shorts`)
 - `--length short` or `--length long` (default: `short`)
 - `--voice en-us` (eSpeak voice; default: `en-us`)
@@ -77,7 +79,7 @@ Narration is generated offline with eSpeak NG when available. If it cannot be in
 
 ## Technical notes and limitations
 
-- The renderer uses still scene images with gentle pan/zoom motion and transitions. This is a 2D illustrated video, **not** 3D character animation or full character animation.
+- AI mode now requests polished stylized 3D scene artwork and tries to generate short AnimateDiff motion clips for each scene. The renderer blends those clips into the final edit, adds moving word-highlight captions, camera motion and transitions. If AnimateDiff fails or is skipped, the renderer falls back to still artwork with pan/zoom. The current pipeline does not use rigged 3D characters, precise facial/lip-sync animation or guaranteed character continuity between generated clips.
 - AI-generated images may have inconsistent characters, unwanted artifacts, or other quality issues. Inspect every scene and the complete exported video.
 - The offline fallback artwork is procedural Pillow drawing, not AI artwork.
 - Landscape artwork is arranged for a horizontal video; review composition and cropping.
