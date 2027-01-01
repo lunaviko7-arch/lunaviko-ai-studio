@@ -26,6 +26,7 @@ def main() -> None:
         output_dir / "youtube_metadata_draft.json",
         output_dir / "narration.wav",
         output_dir / "narration_timing.json",
+        output_dir / "background_music.wav",
         ROOT / "story.json",
     ]
     package = output_dir / "lunaviko_review_package.zip"
