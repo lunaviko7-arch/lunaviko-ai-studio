@@ -130,6 +130,17 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertEqual(len(scenes), 1)
         self.assertEqual(identity, "Milo is a blue owl.; Nori is a fox.")
 
+    def test_save_clip_rejects_empty_animation_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "empty.mp4"
+            with unittest.mock.patch.object(
+                generate_ai_animation.imageio, "get_writer"
+            ) as get_writer:
+                with self.assertRaisesRegex(ValueError, "no frames"):
+                    generate_ai_animation.save_clip([], destination, 8, (384, 672))
+                get_writer.assert_not_called()
+            self.assertFalse(destination.exists())
+
     def test_animation_options_validate_before_gpu_loading(self):
         generate_ai_animation.validate_options(16, 10, 8, "shorts")
         generate_ai_animation.validate_options(24, 50, 24, "landscape")
