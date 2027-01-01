@@ -68,18 +68,21 @@ def youtube_trends(region: str, api_key: str) -> list[dict]:
 
 
 def build_brief(region: str = "IN", youtube_key: str | None = None) -> dict:
+    region = str(region).strip().upper()
+    if not re.fullmatch(r"[A-Z]{2}", region):
+        raise ValueError("Region must be a two-letter country code.")
     sources = []
     errors = []
     try:
         sources.extend(google_trends(region))
     except Exception as exc:
-        errors.append(f"Google Trends unavailable: {type(exc).__name__}: {exc}")
+        errors.append(f"Google Trends unavailable ({type(exc).__name__}).")
     key = youtube_key or os.environ.get("YOUTUBE_DATA_API_KEY")
     if key:
         try:
             sources.extend(youtube_trends(region, key))
         except Exception as exc:
-            errors.append(f"YouTube Data API unavailable: {type(exc).__name__}: {exc}")
+            errors.append(f"YouTube Data API unavailable ({type(exc).__name__}).")
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "region": region,
