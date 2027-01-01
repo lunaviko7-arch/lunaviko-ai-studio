@@ -27,6 +27,37 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_failed_video_render_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Failure test"}],
+            }), encoding="utf-8")
+            output = folder / "existing.mp4"
+            output.write_bytes(b"previous-good-video")
+
+            class BrokenWriter:
+                def append_data(self, frame):
+                    raise OSError("simulated disk write failure")
+
+                def close(self):
+                    pass
+
+            with patch.object(create_video.imageio, "get_writer", return_value=BrokenWriter()):
+                with self.assertRaises(OSError):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"previous-good-video")
+            self.assertFalse((folder / "existing_rendering.mp4").exists())
+            self.assertFalse((folder / "existing_audio.mp4").exists())
+
     def test_animation_reader_close_failure_falls_back_to_still_art(self):
         with tempfile.TemporaryDirectory() as tmp:
             clip = Path(tmp) / "broken.mp4"
