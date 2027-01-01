@@ -21,10 +21,29 @@ import generate_story
 import generate_art
 import prepare_publish
 import package_output
+import discover_trends
+import generate_subtitles
 from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_trend_brief_never_leaks_api_keys_in_error_messages(self):
+        secret = "test-secret-key-should-not-appear"
+        with patch.object(discover_trends, "google_trends", side_effect=RuntimeError("request failed")):
+            with patch.object(discover_trends, "youtube_trends", side_effect=RuntimeError("URL included " + secret)):
+                brief = discover_trends.build_brief("in", youtube_key=secret)
+        serialized = json.dumps(brief)
+        self.assertNotIn(secret, serialized)
+        self.assertIn("RuntimeError", serialized)
+        self.assertEqual(brief["region"], "IN")
+        self.assertEqual(brief["signals"], [])
+
+    def test_trend_brief_rejects_invalid_region_code(self):
+        for region in ("", "IND", "../", "I1"):
+            with self.subTest(region=region):
+                with self.assertRaises(ValueError):
+                    discover_trends.build_brief(region)
+
     def test_story_generator_supports_both_formats(self):
         vertical = generate_story.make_story("A tiny robot helps a kitten", "shorts")
         horizontal = generate_story.make_story("A tiny robot helps a kitten", "landscape")
@@ -81,6 +100,102 @@ class PipelineTests(unittest.TestCase):
 
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
+
+    def test_camera_motion_is_bounded_and_directionally_distinct(self):
+        import numpy as np
+        pixels = np.zeros((96, 64, 3), dtype=np.uint8)
+        for y in range(96):
+            for x in range(64):
+                pixels[y, x] = (x * 4, y * 2, (x + y) % 256)
+        source = Image.fromarray(pixels, "RGB")
+        left = create_video.motion_frame(source, 0.25, 0, "pan left")
+        right = create_video.motion_frame(source, 0.25, 0, "pan right")
+        push = create_video.motion_frame(source, 0.5, 0, "push-in")
+        pull = create_video.motion_frame(source, 0.5, 0, "pull-back")
+        self.assertEqual(left.size, source.size)
+        self.assertEqual(right.size, source.size)
+        self.assertIsNotNone(ImageChops.difference(left, right).getbbox())
+        self.assertIsNotNone(ImageChops.difference(push, pull).getbbox())
+        # Out-of-range and non-finite progress must not produce invalid crops.
+        for progress in (-10, 10, float("nan"), float("inf")):
+            frame = create_video.motion_frame(source, progress, 0, "push-in")
+            self.assertEqual(frame.size, source.size)
+
+    def test_animation_sampling_ping_pongs_without_mutating_source_frames(self):
+        frames = [
+            Image.new("RGB", (8, 8), (0, 0, 0)),
+            Image.new("RGB", (8, 8), (100, 0, 0)),
+            Image.new("RGB", (8, 8), (200, 0, 0)),
+        ]
+        samples = [
+            create_video.sample_animation(frames, progress).getpixel((0, 0))[0]
+            for progress in (0.0, 0.25, 0.5, 0.75, 1.0)
+        ]
+        self.assertEqual(samples, [0, 100, 200, 100, 0])
+        self.assertEqual(create_video.sample_animation(frames, -1).getpixel((0, 0))[0], 0)
+        self.assertEqual(create_video.sample_animation(frames, 2).getpixel((0, 0))[0], 0)
+        self.assertEqual([frame.getpixel((0, 0))[0] for frame in frames], [0, 100, 200])
+
+    def test_renderer_rejects_invalid_configuration_before_rendering(self):
+        valid = {
+            "resolution": [320, 568], "fps": 24,
+            "scene_duration_seconds": 4, "transition_seconds": 0.35,
+            "scenes": [{"caption": "A test"}],
+        }
+        self.assertEqual(create_video.validate_render_config(valid)[:5],
+                         (320, 568, 24, 4.0, 0.35))
+        invalid_configs = [
+            [], None,
+            {**valid, "resolution": [0, 568]},
+            {**valid, "resolution": [320]},
+            {**valid, "fps": 0},
+            {**valid, "fps": 61},
+            {**valid, "scene_duration_seconds": float("nan")},
+            {**valid, "scene_duration_seconds": 0},
+            {**valid, "transition_seconds": -0.1},
+            {**valid, "transition_seconds": 3},
+            {**valid, "scenes": []},
+            {**valid, "scenes": ["not a scene object"]},
+        ]
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError):
+                    create_video.validate_render_config(config)
+
+    def test_invalid_narration_timings_fall_back_safely(self):
+        self.assertEqual(create_video.validate_scene_durations([1, 2], 2), [1.0, 2.0])
+        for values in ([0, 2], [-1, 2], [float("inf"), 2], [float("nan"), 2],
+                       [True, 2], [1], "not a list", ["bad", 2]):
+            with self.subTest(values=values):
+                self.assertIsNone(create_video.validate_scene_durations(values, 2))
+
+    def test_subtitle_timing_rejects_invalid_values_and_uses_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "scene_duration_seconds": 2,
+                "scenes": [{"caption": "First"}, {"caption": "Second"}],
+            }), encoding="utf-8")
+            output = folder / "output"
+            output.mkdir()
+            (output / "narration_timing.json").write_text(json.dumps({
+                "scene_durations": [True, float("inf")],
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", ["generate_subtitles.py", "--story", str(story_path), "--out-dir", str(output)]):
+                generate_subtitles.main()
+            srt = (output / "subtitles.srt").read_text(encoding="utf-8")
+            self.assertIn("00:00:00,000 --> 00:00:02,000", srt)
+            self.assertIn("00:00:02,000 --> 00:00:04,000", srt)
+
+    def test_subtitle_generator_rejects_non_object_scenes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({"scenes": ["not an object"]}), encoding="utf-8")
+            with patch.object(sys, "argv", ["generate_subtitles.py", "--story", str(story_path), "--out-dir", str(folder / "out")]):
+                with self.assertRaises(SystemExit):
+                    generate_subtitles.main()
 
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
@@ -149,6 +264,51 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn("assets/scenes/scene1.png", archive.namelist())
                 self.assertIn("assets/animations/scene1.mp4", archive.namelist())
                 self.assertIn("lunaviko_short.mp4", archive.namelist())
+
+    def test_review_package_skips_malformed_and_outside_scene_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "studio"
+            output = root / "output"
+            assets = root / "assets"
+            output.mkdir(parents=True)
+            assets.mkdir()
+            outside = Path(tmp) / "outside-secret.txt"
+            outside.write_text("must not enter review ZIP", encoding="utf-8")
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            story_path = root / "story.json"
+            story_path.write_text(json.dumps({
+                "scenes": [
+                    "malformed scene",
+                    {"image": "../outside-secret.txt", "animation": str(outside)},
+                    {"image": "assets/missing.png"},
+                ]
+            }), encoding="utf-8")
+            with patch.object(package_output, "ROOT", root), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]):
+                package_output.main()
+            with zipfile.ZipFile(output / "lunaviko_review_package.zip") as archive:
+                names = archive.namelist()
+                self.assertIn("lunaviko_short.mp4", names)
+                self.assertNotIn("outside-secret.txt", names)
+
+    def test_review_package_rejects_non_object_story_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            output = folder / "output"
+            output.mkdir()
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps(["not", "an", "object"]), encoding="utf-8")
+            with patch.object(package_output, "ROOT", folder), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]):
+                with self.assertRaises(SystemExit):
+                    package_output.main()
 
     def test_review_zip_package(self):
         import zipfile

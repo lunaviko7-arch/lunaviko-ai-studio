@@ -33,6 +33,42 @@ def run(*command: str, optional: bool = False) -> bool:
         raise
 
 
+
+def write_animation_status(output_dir: Path, animation_ok: bool, disabled: bool = False) -> dict:
+    """Ensure every AI run records whether animation ran or fell back."""
+    status_path = output_dir / "animation_status.json"
+    if disabled:
+        status = {
+            "backend": "disabled",
+            "generated": [],
+            "failed": [],
+            "stage_completed": True,
+            "note": "Animation was disabled with --no-animation.",
+        }
+    elif status_path.is_file():
+        # Keep the animation generator's detailed per-scene report.
+        return __import__("json").loads(status_path.read_text(encoding="utf-8"))
+    else:
+        status = {
+            "backend": "AnimateDiff",
+            "generated": [],
+            "failed": [{
+                "scene": None,
+                "reason": (
+                    "Animation stage could not complete; see the pipeline log. "
+                    "The renderer will use still artwork with camera movement."
+                ),
+            }],
+            "stage_completed": False,
+        }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    status_path.write_text(
+        __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return status
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Create a complete review-ready LUNAVIKO video from one prompt."
@@ -81,7 +117,15 @@ def main() -> None:
         run(*story_command)
         run("studio/generate_ai_art.py", "--model", args.image_model)
         if not args.no_animation:
-            run("studio/generate_ai_animation.py", "--base-model", args.image_model, optional=True)
+            animation_ok = run(
+                "studio/generate_ai_animation.py", "--base-model", args.image_model,
+                optional=True
+            )
+            status = write_animation_status(OUTPUT, animation_ok)
+            if not animation_ok:
+                print("[LUNAVIKO] Animation fallback status saved for review.", flush=True)
+        else:
+            write_animation_status(OUTPUT, animation_ok=False, disabled=True)
     else:
         run("studio/generate_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length)

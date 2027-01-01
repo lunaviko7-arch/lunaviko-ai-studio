@@ -75,6 +75,13 @@ def motion_frame(
 ) -> Image.Image:
     """Create a deliberate cinematic camera move with varied shot language."""
     width, height = image.size
+    try:
+        progress = float(progress)
+    except (TypeError, ValueError, OverflowError):
+        progress = 0.0
+    if not math.isfinite(progress):
+        progress = 0.0
+    progress = max(0.0, min(1.0, progress))
     camera = str(camera_direction).lower()
     if any(word in camera for word in ("orbit", "arc", "circular")):
         preset = "orbit"
@@ -211,25 +218,67 @@ def sample_animation(frames: list[Image.Image], progress: float) -> Image.Image:
     return Image.blend(frames[lower], frames[upper], fraction)
 
 
+def validate_render_config(config: dict) -> tuple[int, int, int, float, float, list[dict]]:
+    """Validate render settings before opening an output file or starting FFmpeg."""
+    if not isinstance(config, dict):
+        raise ValueError("Story configuration must be a JSON object.")
+    resolution = config.get("resolution", [1080, 1920])
+    if (not isinstance(resolution, (list, tuple)) or len(resolution) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
+                   for value in resolution)):
+        raise ValueError("Resolution must contain two positive integers: [width, height].")
+    width, height = resolution
+
+    try:
+        fps_value = config.get("fps", 24)
+        if isinstance(fps_value, bool) or int(fps_value) != float(fps_value):
+            raise ValueError
+        fps = int(fps_value)
+        duration = float(config.get("scene_duration_seconds", 4))
+        transition_seconds = float(config.get("transition_seconds", 0.35))
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("FPS, scene duration, and transition duration must be numeric.") from None
+
+    if not 1 <= fps <= 60:
+        raise ValueError("FPS must be between 1 and 60.")
+    if not math.isfinite(duration) or not 0 < duration <= 60:
+        raise ValueError("Scene duration must be greater than 0 and at most 60 seconds.")
+    if not math.isfinite(transition_seconds) or not 0 <= transition_seconds <= duration / 2:
+        raise ValueError("Transition duration must be between 0 and half the scene duration.")
+
+    scenes = config.get("scenes", [])
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("Add at least one scene to story.json.")
+    if any(not isinstance(scene, dict) for scene in scenes):
+        raise ValueError("Every scene must be a JSON object.")
+    return width, height, fps, duration, transition_seconds, scenes
+
+
+def validate_scene_durations(values: object, scene_count: int) -> list[float] | None:
+    """Return valid per-scene timings, or None when the timing file is unusable."""
+    if not isinstance(values, list) or len(values) != scene_count:
+        return None
+    if any(isinstance(value, bool) for value in values):
+        return None
+    try:
+        durations = [float(value) for value in values]
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if any(not math.isfinite(value) or not 0 < value <= 60 for value in durations):
+        return None
+    return durations
+
+
 def render(config_path: Path, output_path: Path) -> None:
     config = json.loads(config_path.read_text(encoding="utf-8"))
-    width, height = config.get("resolution", [1080, 1920])
-    fps = int(config.get("fps", 24))
-    duration = float(config.get("scene_duration_seconds", 4))
-    transition_seconds = float(config.get("transition_seconds", 0.35))
-    scenes = config.get("scenes", [])
-    if not scenes:
-        raise ValueError("Add at least one scene to story.json.")
-    if width <= 0 or height <= 0 or fps <= 0 or duration <= 0:
-        raise ValueError("Resolution, fps, and scene duration must be positive.")
+    width, height, fps, duration, transition_seconds, scenes = validate_render_config(config)
 
     timing_path = output_path.parent / "narration_timing.json"
     timing = None
     if timing_path.is_file():
         try:
-            timing = json.loads(timing_path.read_text(encoding="utf-8")).get("scene_durations")
-            if not isinstance(timing, list) or len(timing) != len(scenes):
-                timing = None
+            timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
+            timing = validate_scene_durations(timing_data.get("scene_durations"), len(scenes))
         except (OSError, ValueError, TypeError):
             timing = None
 

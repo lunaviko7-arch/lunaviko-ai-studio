@@ -6,7 +6,7 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 ## Run in Google Colab (AI mode)
 
-1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/main/studio/LUNAVIKO_Colab.ipynb).
+1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/renderer-validation/studio/LUNAVIKO_Colab.ipynb).
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
@@ -50,7 +50,7 @@ Options:
 - `--voice en-us` (eSpeak voice; default: `en-us`)
 - `--story-model MODEL_ID` and `--image-model MODEL_ID` (AI mode only)
 
-The short story uses 5 scenes; the long story uses 20 scenes. The runner clears previous output files before starting so old video/audio drafts are not accidentally reused.
+The offline template path uses 5 scenes for a short story and 20 for a long story. In AI mode, short stories request 10 faster-paced scenes for more visual beats. The runner clears previous output files before starting so old video/audio drafts are not accidentally reused.
 
 
 ## Trend-aware story inspiration

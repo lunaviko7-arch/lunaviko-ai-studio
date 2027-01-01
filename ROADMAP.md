@@ -23,7 +23,7 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 
 ## Verification still required
 
-1. GitHub Actions run #74 passed, including pipeline tests for landscape rendering, audio mux, narration, music, subtitles, thumbnail, metadata, and review ZIP packaging. This verifies automated checks, not a complete Colab session.
+1. Latest GitHub Actions checks on the renderer-validation branch passed for camera-motion behavior, renderer regression coverage, animation story validation, subtitle timing, and review-package path safety. These automated checks do not prove a complete Colab session or visual quality.
 2. Run the notebook in an actual Colab runtime and inspect the MP4, audio, subtitles, thumbnail, metadata, and ZIP.
 3. Verify trend-aware mode obtains public India signals when available, records its sources, and gracefully falls back when a source is unavailable.
 4. Fix issues found during that run before calling Stage 3 or Stage 5 complete.
