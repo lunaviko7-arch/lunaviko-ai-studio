@@ -460,6 +460,27 @@ class PipelineTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     package_output.main()
 
+    def test_review_package_write_failure_preserves_previous_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            output = folder / "output"
+            output.mkdir()
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            package = output / "lunaviko_review_package.zip"
+            package.write_bytes(b"previous-valid-package")
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+            with patch.object(package_output, "ROOT", folder), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]), \
+                 patch.object(package_output.zipfile, "ZipFile", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    package_output.main()
+            self.assertEqual(package.read_bytes(), b"previous-valid-package")
+            self.assertFalse((output / "lunaviko_review_package.zip.tmp").exists())
+
     def test_review_zip_package(self):
         import zipfile
         with tempfile.TemporaryDirectory() as tmp:
