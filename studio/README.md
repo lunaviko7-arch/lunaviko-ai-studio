@@ -27,7 +27,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 ## Current limitations
 
 - Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
-- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. It can also mix a simple original ambient soundtrack synthesized locally; this is not a full music-generation model.
+- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. Landscape mode keeps the complete portrait illustration centered over a softly blurred widescreen background instead of cropping the characters. It can also mix a simple original ambient soundtrack synthesized locally; this is not a full music-generation model.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
