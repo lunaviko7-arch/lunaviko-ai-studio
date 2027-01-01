@@ -10,7 +10,7 @@ This folder contains a local video-creation starter: turning a story idea and sc
 1. Open the Colab notebook linked above and run its cells in order.
 2. Install dependencies with `!pip install -r studio/requirements.txt`.
 3. Enter an original story idea and choose vertical Shorts or horizontal landscape format, plus a short or longer story draft.
-4. The notebook runs `studio/generate_art.py` to create five consistent, locally drawn cartoon scene images, then runs `studio/create_video.py`.
+4. The notebook runs `studio/generate_art.py` to create one locally drawn cartoon illustration per scene (5 for short stories or 20 for longer stories), then runs `studio/create_video.py`.
 5. The result is saved to `studio/output/lunaviko_short.mp4`. The notebook also attempts to create free offline English narration with eSpeak and add it to the video; if speech setup is unavailable, it still creates a silent video.
 
 To run manually after creating a story, use `python studio/generate_art.py` followed by `python studio/create_video.py`. You can replace the generated PNG files with your own licensed artwork at any time.
