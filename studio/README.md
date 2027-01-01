@@ -9,7 +9,7 @@ This folder contains the first working stage of the Shorts workflow: turning a s
 
 1. Open the Colab notebook linked above and run its cells in order.
 2. Install dependencies with `!pip install -r studio/requirements.txt`.
-3. Enter an original story idea when prompted.
+3. Enter an original story idea and choose vertical Shorts or horizontal landscape format when prompted.
 4. The notebook runs `studio/generate_art.py` to create five consistent, locally drawn cartoon scene images, then runs `studio/create_video.py`.
 5. The result is saved to `studio/output/lunaviko_short.mp4`. The notebook also attempts to create free offline English narration with eSpeak and add it to the video; if speech setup is unavailable, it still creates a silent video.
 
@@ -39,7 +39,7 @@ Run the Colab notebook and enter an original story idea when prompted. The new `
 
 You can also run it manually:
 
-`python studio/generate_story.py --idea "A tiny robot helps a lost kitten"`
+`python studio/generate_story.py --idea "A tiny robot helps a lost kitten" --format shorts` (use `--format landscape` for a horizontal 16:9 video).
 
 The current output is a structured first draft, not a finished AI-written screenplay. Review and edit the story before production.
 
