@@ -40,31 +40,38 @@ def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[s
         cleaned_topics = [str(topic).strip()[:120] for topic in trend_topics if str(topic).strip()][:10]
         if cleaned_topics:
             trend_block = ("\nCurrent public trend signals (broad inspiration only):\n- " + "\n- ".join(cleaned_topics) + "\n")
-    return f"""Create an original, engaging, family-friendly animated story from this idea:
+    return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
 {idea}
 {trend_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
-  "character_bible": ["Detailed stable visual description of each main character"],
+  "character_bible": ["Detailed stable 3D appearance description of each main character"],
   "scenes": [
     {{
-      "caption": "short on-screen subtitle, maximum 14 words",
-      "narration": "Natural spoken narration for this scene, 1-3 sentences",
-      "visual_prompt": "Detailed image-generation prompt describing the action, setting, camera and lighting"
+      "caption": "short on-screen subtitle, maximum 10 words",
+      "narration": "Natural spoken narration for this scene, 1-2 sentences",
+      "camera_direction": "specific shot size, camera angle, and camera movement",
+      "character_motion": "specific visible character action plus secondary environment motion",
+      "visual_prompt": "Detailed 3D scene, setting, composition, materials and lighting"
     }}
   ]
 }}
 Requirements:
-- Exactly {count} scenes, in a clear beginning, problem, attempts, climax and satisfying ending.
-- Keep names, appearance, clothing, colours and proportions of characters consistent in every scene.
-- Every visual_prompt must repeat the relevant character appearance details from character_bible.
-- Describe one clear visual moment per scene; no text, captions, logos or watermarks inside generated images.
+- Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
+- Create original polished stylized 3D game-cinematic characters: appealing toy-like proportions, expressive faces, detailed clothing and believable 3D materials. Do not make flat 2D storybook art.
+- Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
+- Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
+- Use varied cinematic shots across the story: wide establishing shots, medium tracking shots, low-angle hero shots, over-the-shoulder shots, overhead views and expressive close-ups. Do not use the same shot type in consecutive scenes.
+- camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
+- character_motion must describe visible movement, not just emotion or a static pose.
+- Use rich cinematic lighting, depth, detailed environments, strong foreground/background separation and clear composition.
+- No text, captions, letters, logos or watermarks inside generated images.
 - Keep the story coherent, original, age-appropriate and suitable for a general audience.
-- The output video layout is {video_format}; compose every scene for a {composition}.
-- Make dialogue and narration natural, specific and emotionally engaging.
-- Do not include copyrighted characters, brands or imitate a known franchise.
-- If trend signals are provided, use at most one broad theme that genuinely fits the user's idea; never copy a trend title, script, creator, character, or distinctive style. The user's idea always has priority.
+- The output video layout is {video_format}; compose every scene for {composition}.
+- Make narration natural, specific and emotionally engaging.
+- Do not include copyrighted characters or imitate a named franchise, creator or existing video.
+- If trend signals are provided, use at most one broad theme as original inspiration; never copy a trend title, script, creator, character or distinctive style. The user's idea always has priority.
 """
 
 
@@ -138,15 +145,20 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         caption = str(item.get("caption", "")).strip()
         narration = str(item.get("narration") or caption).strip()
         visual = str(item.get("visual_prompt", "")).strip()
+        camera = str(item.get("camera_direction") or "cinematic medium tracking shot with a gentle push-in").strip()
+        character_motion = str(item.get("character_motion") or "the main character takes a clear action, gestures naturally and reacts with an expressive face").strip()
         if not caption or not visual:
             raise ValueError(f"AI scene {index} is missing caption or visual_prompt.")
-        # Add the shared character guide to every image prompt for better continuity.
+        # Preserve character identity and provide explicit motion/shot guidance downstream.
         if bible_text and bible_text.lower() not in visual.lower():
             visual = f"Character consistency guide: {bible_text}. Scene: {visual}"
+        visual = f"{visual}. Camera direction: {camera}. Character and environment motion: {character_motion}."
         scenes.append({
             "image": f"assets/scenes/scene{index}.png",
             "caption": caption,
             "narration": narration,
+            "camera_direction": camera,
+            "character_motion": character_motion,
             "visual_prompt": visual
         })
 
