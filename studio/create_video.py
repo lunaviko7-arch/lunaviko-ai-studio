@@ -164,25 +164,44 @@ def render(config_path: Path, output_path: Path) -> None:
     finally:
         writer.close()
     narration_path = output_path.parent / "narration.wav"
-    if narration_path.is_file():
+    music_path = output_path.parent / "background_music.wav"
+    if narration_path.is_file() or music_path.is_file():
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
-        command = [
-            ffmpeg, "-y", "-i", str(output_path), "-i", str(narration_path),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
-            str(muxed_path)
-        ]
+        command = [ffmpeg, "-y", "-i", str(output_path)]
+        if narration_path.is_file():
+            command.extend(["-i", str(narration_path)])
+        if music_path.is_file():
+            command.extend(["-i", str(music_path)])
+        command.extend(["-map", "0:v:0"])
+        if narration_path.is_file() and music_path.is_file():
+            command.extend([
+                "-filter_complex",
+                "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];"
+                "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+                "-map", "[aout]"
+            ])
+        else:
+            command.extend(["-map", "1:a:0"])
+        command.extend([
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+            "-movflags", "+faststart", str(muxed_path)
+        ])
         try:
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             muxed_path.replace(output_path)
-            print(f"Narration added: {narration_path}")
+            if narration_path.is_file() and music_path.is_file():
+                print("Narration and original ambient music mixed into the video.")
+            elif narration_path.is_file():
+                print("Narration added to the video.")
+            else:
+                print("Original ambient music added to the video.")
         except (OSError, subprocess.CalledProcessError) as exc:
             if muxed_path.exists():
                 muxed_path.unlink()
-            print(f"Could not add narration; keeping the silent video. Reason: {exc}")
+            print(f"Could not add audio; keeping the silent video. Reason: {exc}")
     else:
-        print("No narration WAV found; keeping the video silent.")
+        print("No audio files found; keeping the video silent.")
     print(f"Video created: {output_path}")
 
 
