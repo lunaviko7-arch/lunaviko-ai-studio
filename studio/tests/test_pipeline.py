@@ -72,10 +72,12 @@ class PipelineTests(unittest.TestCase):
         middle = create_video.sample_animation([first, second], 0.25)
         self.assertEqual(middle.getpixel((10, 10))[0], 100)
 
-        pushed = create_video.motion_frame(second, 0.0, 0, "push-in")
-        pulled = create_video.motion_frame(second, 1.0, 1, "pull-back")
-        self.assertEqual(pushed.size, second.size)
-        self.assertEqual(pulled.size, second.size)
+        pushed = create_video.motion_frame(second, 0.0, 0, "low-angle push-in")
+        pulled = create_video.motion_frame(second, 1.0, 1, "wide pull-back")
+        tracked = create_video.motion_frame(second, 0.5, 2, "side tracking left")
+        overhead = create_video.motion_frame(second, 0.5, 3, "overhead descending shot")
+        for frame in (pushed, pulled, tracked, overhead):
+            self.assertEqual(frame.size, second.size)
 
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
