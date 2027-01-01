@@ -28,6 +28,7 @@ def main() -> None:
         output_dir / "narration_timing.json",
         output_dir / "background_music.wav",
         ROOT / "story.json",
+        ROOT / "REVIEW_CHECKLIST.md",
     ]
     package = output_dir / "lunaviko_review_package.zip"
     with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
