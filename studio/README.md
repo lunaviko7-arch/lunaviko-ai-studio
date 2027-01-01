@@ -1,6 +1,6 @@
 # LUNAVIKO AI Studio — starter
 
-This folder contains the first working stage of the Shorts workflow: turning a story configuration and scene images into a vertical MP4 with captions.
+This folder contains the first working stage of the Shorts workflow: turning a story configuration and scene images into a vertical MP4 with captions, gentle camera movement, and soft scene transitions.
 
 ## Run in Google Colab
 
@@ -27,7 +27,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 ## Current limitations
 
 - Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
-- The renderer assembles still images and captions; it does not yet create motion animation, narration, or music.
+- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. This is basic 2D camera movement, not character animation or 3D animation. Narration and music are not included yet.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
