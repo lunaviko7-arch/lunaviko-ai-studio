@@ -783,6 +783,7 @@ class PipelineTests(unittest.TestCase):
                     pass
 
                 def close(self):
+                    render_temp.write_bytes(b"partial output flushed during failed close")
                     raise OSError("simulated writer close failure")
 
             render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
