@@ -50,7 +50,7 @@ Options:
 - `--voice en-us` (eSpeak voice; default: `en-us`)
 - `--story-model MODEL_ID` and `--image-model MODEL_ID` (AI mode only)
 
-The short story uses 5 scenes; the long story uses 20 scenes. The runner clears previous output files before starting so old video/audio drafts are not accidentally reused.
+The offline template path uses 5 scenes for a short story and 20 for a long story. In AI mode, short stories request 10 faster-paced scenes for more visual beats. The runner clears previous output files before starting so old video/audio drafts are not accidentally reused.
 
 
 ## Trend-aware story inspiration
