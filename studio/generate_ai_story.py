@@ -29,7 +29,7 @@ def extract_json(text: str) -> dict:
 
 
 def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None) -> str:
-    count = 5 if length == "short" else 20
+    count = 10 if length == "short" else 20
     composition = (
         "wide horizontal 16:9 composition with subjects framed for a landscape video"
         if video_format == "landscape"
@@ -59,6 +59,7 @@ Return ONLY valid JSON, no markdown, with this exact shape:
 }}
 Requirements:
 - Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
+- For short videos, make each scene one fast visual beat: narration must be concise (about 3-7 words), captions punchy, and each shot designed to read in roughly 2 seconds. Vary shot scale and angle so the edit feels lively without becoming confusing.
 - Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
@@ -128,7 +129,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     data = extract_json(generated)
 
     scenes_raw = data.get("scenes")
-    count = 5 if length == "short" else 20
+    count = 10 if length == "short" else 20
     if not isinstance(scenes_raw, list) or len(scenes_raw) < count:
         raise ValueError(f"AI returned fewer than {count} scenes. Rerun story generation.")
     scenes_raw = scenes_raw[:count]
@@ -173,7 +174,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "trend_sources": trend_sources or [],
         "character_bible": bible,
         "fps": 24,
-        "scene_duration_seconds": 4 if length == "short" else 6,
+        "scene_duration_seconds": 2.2 if length == "short" else 6,
         "resolution": [1080, 1920] if video_format == "shorts" else [1920, 1080],
         "scenes": scenes
     }

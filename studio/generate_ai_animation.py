@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 
 import imageio.v2 as imageio
-import torch
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
@@ -41,26 +40,68 @@ def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> Non
 
 
 def build_prompt(story: dict, scene: dict) -> str:
+    """Build a motion prompt while keeping the story's character design explicit."""
     bible = story.get("character_bible", [])
-    if isinstance(bible, list):
-        bible = "; ".join(str(item) for item in bible)
-    camera = str(scene.get("camera_direction", "medium cinematic tracking shot"))
-    action = str(scene.get("character_motion", "the character moves naturally and reacts expressively"))
-    visual = str(scene.get("visual_prompt", ""))
+    if isinstance(bible, str):
+        identity = bible.strip()
+    elif isinstance(bible, list):
+        identity = "; ".join(str(item).strip() for item in bible if str(item).strip())
+    else:
+        identity = ""
+
+    camera = str(scene.get("camera_direction") or "medium cinematic tracking shot").strip()
+    action = str(
+        scene.get("character_motion")
+        or "the character moves naturally and reacts expressively"
+    ).strip()
+    visual = str(scene.get("visual_prompt") or "").strip()
+    identity_block = (
+        f"Character identity lock: {identity[:700]}. "
+        "Keep the same face, hairstyle, body proportions, clothing and colours; "
+        "do not redesign or replace the established characters. "
+        if identity else
+        "Keep character appearance consistent throughout this clip. "
+    )
     return (
         "Premium polished stylized blocky 3D game-cinematic, original game-avatar "
         "characters with articulated square-rounded limbs, expressive faces, detailed clothing, "
         "cohesive character identity, believable 3D materials, cinematic lighting, "
         "rich detailed environment, depth of field. "
-        f"Character continuity: {str(bible)[:260]}. "
-        f"Scene: {visual[:360]}. "
-        f"Camera: {camera[:100]}. Action and motion: {action[:150]}. "
-        "Fluid natural movement, stable anatomy, consistent character design."
+        + identity_block
+        + f"Scene: {visual[:520]}. "
+        + f"Camera framing and movement: {camera[:140]}. "
+        + f"Visible character and environment action: {action[:220]}. "
+        "Animate the described action clearly across the full clip with smooth continuous motion, "
+        "subtle secondary movement in cloth, hair, foliage or particles where appropriate, "
+        "stable anatomy, stable background geometry, no sudden pose changes."
     )
+
+
+def validate_options(frames: int, steps: int, fps: int, video_format: str) -> None:
+    """Reject invalid animation settings before loading large GPU models."""
+    if frames < 8 or frames > 24:
+        raise ValueError("AnimateDiff frame count must be between 8 and 24.")
+    if steps < 1 or steps > 50:
+        raise ValueError("AnimateDiff inference steps must be between 1 and 50.")
+    if fps < 1 or fps > 24:
+        raise ValueError("Animation FPS must be between 1 and 24.")
+    if video_format not in ("shorts", "landscape"):
+        raise ValueError("Story video_format must be shorts or landscape.")
 
 
 def generate(story_path: Path, base_model: str, motion_adapter: str,
              frames: int, steps: int, fps: int, seed: int) -> dict:
+    story = json.loads(story_path.read_text(encoding="utf-8"))
+    scenes = story.get("scenes", [])
+    if not scenes:
+        raise ValueError("Story contains no scenes.")
+    video_format = story.get("video_format", "shorts")
+    validate_options(frames, steps, fps, video_format)
+
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("PyTorch is unavailable. Use a Colab GPU runtime with PyTorch installed.") from exc
     if not torch.cuda.is_available():
         raise RuntimeError("AnimateDiff needs a CUDA GPU. Enable GPU in Colab.")
     try:
@@ -69,14 +110,6 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
         raise RuntimeError(
             "AnimateDiff dependencies are unavailable. Install studio/requirements-ai.txt."
         ) from exc
-
-    story = json.loads(story_path.read_text(encoding="utf-8"))
-    scenes = story.get("scenes", [])
-    if not scenes:
-        raise ValueError("Story contains no scenes.")
-    if frames < 8 or frames > 24:
-        raise ValueError("AnimateDiff frame count must be between 8 and 24.")
-    video_format = story.get("video_format", "shorts")
     frame_size = (384, 672) if video_format == "shorts" else (672, 384)
 
     print(f"[LUNAVIKO] Loading AnimateDiff motion adapter: {motion_adapter}", flush=True)
@@ -143,6 +176,12 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
                 torch.cuda.empty_cache()
             except Exception as exc:
                 status["failed"].append({"scene": index, "reason": str(exc)[:500]})
+                # Do not leave an old clip referenced after a failed regeneration.
+                scene.pop("animation", None)
+                story_path.write_text(
+                    json.dumps(story, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8"
+                )
                 print(f"[LUNAVIKO] Scene {index} animation failed; still artwork will be used: {exc}", flush=True)
                 gc.collect()
                 torch.cuda.empty_cache()

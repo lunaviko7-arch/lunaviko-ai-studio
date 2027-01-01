@@ -9,6 +9,8 @@ STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
 import generate_ai_story
+import generate_ai_art
+import generate_ai_animation
 import discover_trends
 
 
@@ -28,7 +30,8 @@ class AIGenerationUnitTests(unittest.TestCase):
         prompt = generate_ai_story.build_prompt(
             "A little owl finds a glowing seed", "shorts", "short"
         )
-        self.assertIn("Exactly 5 scenes", prompt)
+        self.assertIn("Exactly 10 scenes", prompt)
+        self.assertIn("3-7 words", prompt)
         self.assertIn("character", prompt.lower())
         long_prompt = generate_ai_story.build_prompt(
             "A little owl finds a glowing seed", "landscape", "long"
@@ -43,6 +46,63 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("friendship stories", trend_prompt)
         self.assertIn("never copy a trend title", trend_prompt)
 
+
+    def test_scene_art_prompt_repeats_character_identity_guide(self):
+        story = {
+            "character_bible": [
+                "Milo is a small blue owl with amber eyes and a red scarf."
+            ]
+        }
+        scene = {
+            "visual_prompt": "Milo discovers a glowing seed in a forest."
+        }
+        prompt = generate_ai_art.build_prompt(story, scene)
+        self.assertIn("Milo is a small blue owl", prompt)
+        self.assertIn("amber eyes and a red scarf", prompt)
+        self.assertIn("do not redesign characters", prompt)
+        self.assertIn("glowing seed", prompt)
+
+    def test_animation_options_validate_before_gpu_loading(self):
+        generate_ai_animation.validate_options(16, 10, 8, "shorts")
+        generate_ai_animation.validate_options(24, 50, 24, "landscape")
+        for options in (
+            (7, 10, 8, "shorts"),
+            (25, 10, 8, "shorts"),
+            (16, 0, 8, "shorts"),
+            (16, 51, 8, "shorts"),
+            (16, 10, 0, "shorts"),
+            (16, 10, 25, "shorts"),
+            (16, 10, 8, "square"),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                generate_ai_animation.validate_options(*options)
+
+    def test_animation_prompt_includes_identity_camera_and_motion(self):
+        story = {
+            "character_bible": [
+                "Milo is a small blue owl with amber eyes and a red scarf."
+            ]
+        }
+        scene = {
+            "visual_prompt": "Milo flies above a moonlit forest.",
+            "camera_direction": "low-angle tracking shot with a gentle push-in",
+            "character_motion": "Milo flaps his wings and turns toward the glowing moon."
+        }
+        prompt = generate_ai_animation.build_prompt(story, scene)
+        self.assertIn("Milo is a small blue owl", prompt)
+        self.assertIn("do not redesign", prompt)
+        self.assertIn("low-angle tracking shot", prompt)
+        self.assertIn("flaps his wings", prompt)
+        self.assertIn("smooth continuous motion", prompt)
+
+    def test_ai_art_prompt_handles_string_character_bible(self):
+        prompt = generate_ai_art.build_prompt(
+            {"character_bible": "Nori is a tiny orange fox with a green scarf."},
+            {"visual_prompt": "Nori runs through a sunny meadow."}
+        )
+        self.assertIn("Nori is a tiny orange fox", prompt)
+        self.assertIn("green scarf", prompt)
+        self.assertIn("sunny meadow", prompt)
 
     def test_trend_brief_uses_available_public_sources_and_records_limits(self):
         with unittest.mock.patch.object(discover_trends, "google_trends", return_value=[
