@@ -33,6 +33,8 @@ class AIGenerationUnitTests(unittest.TestCase):
         )
         self.assertIn("Exactly 20 scenes", long_prompt)
         self.assertIn("landscape", long_prompt)
+        self.assertIn("wide horizontal 16:9 composition", long_prompt)
+        self.assertIn("vertical 9:16 composition", prompt)
 
 
 if __name__ == "__main__":
