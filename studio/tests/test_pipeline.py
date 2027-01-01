@@ -68,6 +68,24 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(package['publishing_status'].startswith('DRAFT_ONLY'))
             with Image.open(output / 'thumbnail_draft.jpg') as image:
                 self.assertEqual(image.size, (1280, 720))
+    def test_review_zip_package(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            output = folder / 'output'
+            output.mkdir()
+            (output / 'lunaviko_short.mp4').write_bytes(b'test-mp4-placeholder')
+            (output / 'subtitles.srt').write_text('1\\n00:00:00,000 --> 00:00:01,000\\nHello\\n', encoding='utf-8')
+            (output / 'thumbnail_draft.jpg').write_bytes(b'test-thumbnail')
+            (output / 'youtube_metadata_draft.json').write_text('{}', encoding='utf-8')
+            subprocess.run([sys.executable, str(STUDIO / 'package_output.py'), '--output-dir', str(output)], check=True, capture_output=True, text=True)
+            package = output / 'lunaviko_review_package.zip'
+            self.assertTrue(package.is_file())
+            with zipfile.ZipFile(package) as archive:
+                self.assertIn('lunaviko_short.mp4', archive.namelist())
+                self.assertIn('subtitles.srt', archive.namelist())
+                self.assertIn('thumbnail_draft.jpg', archive.namelist())
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
