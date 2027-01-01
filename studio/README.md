@@ -1,0 +1,35 @@
+# LUNAVIKO AI Studio — starter
+
+This folder contains the first working stage of the Shorts workflow: turning a story configuration and scene images into a vertical MP4 with captions.
+
+## Run in Google Colab
+
+1. Clone or download this repository in Colab.
+2. Install dependencies:
+
+   `!pip install -r studio/requirements.txt`
+
+3. Add your own original scene images to `studio/assets/scenes/` using the filenames in `studio/story.json`.
+4. Run:
+
+   `!python studio/create_video.py`
+
+5. The result is saved to `studio/output/lunaviko_short.mp4`.
+
+If you have not added scene images yet, the program creates simple placeholder backgrounds so you can test the video pipeline.
+
+## Customize a story
+
+Edit `story.json`. Each scene has:
+- `image`: path to a scene image, relative to this folder.
+- `caption`: original on-screen text.
+- `visual_prompt`: a prompt you can use with an image tool to create matching original artwork.
+
+Keep character descriptions consistent across all scene prompts. Use only artwork and audio you own or are licensed to use.
+
+## Current limitations
+
+- This starter assembles scenes and captions; it does not yet generate AI images or music.
+- It does not upload or publish anything to YouTube.
+- Review every video for accuracy, quality, and rights before deciding whether to publish.
+- No paid API, subscription, or secret key is required for this local assembly step.
