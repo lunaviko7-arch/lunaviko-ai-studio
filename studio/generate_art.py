@@ -58,7 +58,114 @@ def draw_owl(draw, x, y):
     draw.ellipse((x+53,y-5,x+112,y+82), fill=(75,167,169))
 
 
-def make_scene(index, title):
+
+def detect_characters(idea):
+    text = str(idea).lower()
+    found = []
+    patterns = [
+        ("robot", ("robot",)),
+        ("cat", ("kitten", "cat", "kitty")),
+        ("dog", ("puppy", "dog")),
+        ("bunny", ("bunny", "rabbit")),
+        ("dragon", ("dragon", "dinosaur", "dino")),
+        ("owl", ("owl", "bird")),
+    ]
+    for kind, words in patterns:
+        if any(word in text for word in words):
+            found.append(kind)
+    if not found:
+        return ["star", "owl"]
+    if len(found) == 1:
+        found.append("owl" if found[0] != "owl" else "star")
+    return found[:2]
+
+
+def draw_robot(draw, x, y, scale=1.0):
+    s = scale
+    draw.rounded_rectangle((x-58*s,y-115*s,x+58*s,y-12*s), radius=int(18*s),
+                           fill=(91,183,205), outline=(215,247,255), width=max(2,int(5*s)))
+    draw.rectangle((x-5*s,y-155*s,x+5*s,y-115*s), fill=(215,247,255))
+    draw.ellipse((x-13*s,y-172*s,x+13*s,y-146*s), fill=(255,205,78))
+    draw.rounded_rectangle((x-72*s,y-5*s,x+72*s,y+105*s), radius=int(22*s),
+                           fill=(69,133,166), outline=(215,247,255), width=max(2,int(5*s)))
+    for ex in (x-27*s,x+27*s):
+        draw.ellipse((ex-9*s,y-82*s,ex+9*s,y-64*s), fill=(35,48,75))
+    draw.arc((x-24*s,y-60*s,x+24*s,y-32*s), 10, 170, fill=(35,48,75), width=max(2,int(4*s)))
+    draw.line((x-65*s,y+20*s,x-105*s,y+70*s), fill=(91,183,205), width=max(7,int(14*s)))
+    draw.line((x+65*s,y+20*s,x+105*s,y+70*s), fill=(91,183,205), width=max(7,int(14*s)))
+    draw.line((x-35*s,y+102*s,x-48*s,y+155*s), fill=(215,247,255), width=max(7,int(15*s)))
+    draw.line((x+35*s,y+102*s,x+48*s,y+155*s), fill=(215,247,255), width=max(7,int(15*s)))
+
+
+def draw_cat(draw, x, y, scale=1.0):
+    s = scale
+    draw.ellipse((x-58*s,y+15*s,x+58*s,y+145*s), fill=(238,164,108), outline=(255,226,190), width=max(2,int(4*s)))
+    draw.polygon([(x-58*s,y-48*s),(x-48*s,y-125*s),(x-4*s,y-75*s)], fill=(238,164,108))
+    draw.polygon([(x+58*s,y-48*s),(x+48*s,y-125*s),(x+4*s,y-75*s)], fill=(238,164,108))
+    draw.ellipse((x-66*s,y-95*s,x+66*s,y+35*s), fill=(247,192,139), outline=(255,226,190), width=max(2,int(4*s)))
+    for ex in (x-25*s,x+25*s):
+        draw.ellipse((ex-7*s,y-45*s,ex+7*s,y-22*s), fill=(45,55,76))
+    draw.polygon([(x,y-15*s),(x-9*s,y-4*s),(x+9*s,y-4*s)], fill=(196,104,112))
+    draw.arc((x-22*s,y-8*s,x+22*s,y+22*s), 10, 170, fill=(90,62,60), width=max(2,int(3*s)))
+    draw.arc((x+35*s,y+35*s,x+120*s,y+130*s), 190, 330, fill=(238,164,108), width=max(7,int(12*s)))
+    for side in (-1,1):
+        draw.line((x+side*35*s,y-5*s,x+side*78*s,y-18*s), fill=(255,230,205), width=max(2,int(3*s)))
+
+
+def draw_dog(draw, x, y, scale=1.0):
+    s = scale
+    draw.ellipse((x-62*s,y+15*s,x+62*s,y+145*s), fill=(190,139,92), outline=(245,215,175), width=max(2,int(4*s)))
+    draw.ellipse((x-67*s,y-90*s,x+67*s,y+42*s), fill=(211,164,111), outline=(245,215,175), width=max(2,int(4*s)))
+    draw.ellipse((x-90*s,y-78*s,x-42*s,y+20*s), fill=(130,87,69))
+    draw.ellipse((x+42*s,y-78*s,x+90*s,y+20*s), fill=(130,87,69))
+    for ex in (x-25*s,x+25*s):
+        draw.ellipse((ex-7*s,y-43*s,ex+7*s,y-20*s), fill=(45,55,76))
+    draw.ellipse((x-14*s,y-5*s,x+14*s,y+14*s), fill=(45,45,55))
+    draw.arc((x-20*s,y+3*s,x+20*s,y+35*s), 10, 170, fill=(100,60,55), width=max(2,int(3*s)))
+
+
+def draw_bunny(draw, x, y, scale=1.0):
+    s = scale
+    draw.ellipse((x-58*s,y+15*s,x+58*s,y+145*s), fill=(226,222,210), outline=(255,255,245), width=max(2,int(4*s)))
+    draw.ellipse((x-64*s,y-85*s,x+64*s,y+42*s), fill=(239,236,224), outline=(255,255,245), width=max(2,int(4*s)))
+    draw.ellipse((x-48*s,y-180*s,x-8*s,y-55*s), fill=(239,236,224), outline=(255,255,245), width=max(2,int(4*s)))
+    draw.ellipse((x+8*s,y-180*s,x+48*s,y-55*s), fill=(239,236,224), outline=(255,255,245), width=max(2,int(4*s)))
+    draw.ellipse((x-34*s,y-43*s,x-20*s,y-20*s), fill=(45,55,76))
+    draw.ellipse((x+20*s,y-43*s,x+34*s,y-20*s), fill=(45,55,76))
+    draw.ellipse((x-9*s,y-5*s,x+9*s,y+9*s), fill=(220,150,160))
+
+
+def draw_dragon(draw, x, y, scale=1.0):
+    s = scale
+    draw.ellipse((x-64*s,y-10*s,x+64*s,y+125*s), fill=(87,177,143), outline=(205,245,205), width=max(2,int(4*s)))
+    draw.ellipse((x-67*s,y-92*s,x+67*s,y+40*s), fill=(104,197,157), outline=(205,245,205), width=max(2,int(4*s)))
+    draw.polygon([(x-45*s,y-55*s),(x-65*s,y-120*s),(x-8*s,y-82*s)], fill=(87,177,143))
+    draw.polygon([(x+45*s,y-55*s),(x+65*s,y-120*s),(x+8*s,y-82*s)], fill=(87,177,143))
+    draw.polygon([(x-50*s,y+15*s),(x-145*s,y-70*s),(x-112*s,y+55*s)], fill=(74,151,130))
+    draw.polygon([(x+50*s,y+15*s),(x+145*s,y-70*s),(x+112*s,y+55*s)], fill=(74,151,130))
+    for ex in (x-25*s,x+25*s):
+        draw.ellipse((ex-7*s,y-45*s,ex+7*s,y-22*s), fill=(45,55,76))
+    draw.polygon([(x,y-5*s),(x-10*s,y+8*s),(x+10*s,y+8*s)], fill=(240,177,85))
+
+
+def draw_character(draw, kind, x, y, scale=1.0):
+    if kind == "robot":
+        draw_robot(draw, x, y, scale)
+    elif kind == "cat":
+        draw_cat(draw, x, y, scale)
+    elif kind == "dog":
+        draw_dog(draw, x, y, scale)
+    elif kind == "bunny":
+        draw_bunny(draw, x, y, scale)
+    elif kind == "dragon":
+        draw_dragon(draw, x, y, scale)
+    elif kind == "owl":
+        draw_owl(draw, x, y)
+    else:
+        draw_star(draw, x, y-35, scale)
+
+
+def make_scene(index, title, idea=''):
     im = Image.new("RGBA", SIZE, SKY[index] + (255,))
     d = ImageDraw.Draw(im, "RGBA")
     # Gentle layered night hills and tiny stars.
@@ -74,32 +181,29 @@ def make_scene(index, title):
     draw_cloud(d, 130, 870, .9)
     draw_cloud(d, 590, 980, .8, (171,194,230))
 
-    if index == 0:
-        draw_star(d, 360, 510, 1.25)
-        draw_cloud(d, 350, 740, 1.1)
-    elif index == 1:
-        # Wind trails and drifting star.
-        for k in range(3):
-            d.arc((120+k*25,350+k*60,600,650+k*70), 190, 330, fill=(155,207,245,180), width=5)
-        draw_star(d, 490, 480, 1.0)
-        for tx in (110, 620):
-            d.rectangle((tx-12,780,tx+12,1080), fill=(61,48,75))
-            d.ellipse((tx-65,700,tx+65,870), fill=(42,91,82))
-    elif index == 2:
-        draw_owl(d, 365, 610)
-        draw_star(d, 180, 560, .72)
-        d.line((260,790,480,790), fill=(118,85,67), width=18)
+    characters = detect_characters(idea)
+    positions = [(260, 620), (465, 650)]
+    if index == 1:
+        positions = [(215, 635), (510, 660)]
     elif index == 3:
-        draw_owl(d, 245, 610)
-        draw_star(d, 485, 530, .85)
+        positions = [(250, 620), (475, 625)]
+    elif index == 4:
+        positions = [(265, 625), (455, 625)]
+    draw_character(d, characters[0], *positions[0], 0.82)
+    draw_character(d, characters[1], *positions[1], 0.78)
+    # Add small scene-specific details while keeping the characters recognizable.
+    if index == 1:
+        for k in range(3):
+            d.arc((120+k*25,350+k*60,600,650+k*70), 190, 330,
+                  fill=(155,207,245,180), width=5)
+    elif index == 3:
         for k in range(5):
             x = 90 + k*130
-            d.ellipse((x,360+(k%2)*70,x+13,373+(k%2)*70), fill=(255,227,132,230))
-    else:
-        draw_cloud(d, 360, 800, 1.8, (214,225,246))
-        for x,y,s in [(210,500,.7),(360,430,1.0),(500,520,.65),(290,650,.55),(440,680,.55)]:
-            draw_star(d,x,y,s)
-        draw_star(d, 360, 560, 1.15)
+            d.ellipse((x,360+(k%2)*70,x+13,373+(k%2)*70),
+                      fill=(255,227,132,230))
+    elif index == 4:
+        for x, y, s in [(210,500,.7),(360,430,1.0),(500,520,.65),(290,650,.55)]:
+            draw_star(d, x, y, s)
 
     return im.convert("RGB")
 
@@ -111,7 +215,7 @@ def main():
     for i, scene in enumerate(config.get("scenes", [])):
         target = ROOT / scene.get("image", f"assets/scenes/scene{i+1}.png")
         target.parent.mkdir(parents=True, exist_ok=True)
-        make_scene(i % 5, config.get("title", "LUNAVIKO")).save(target, quality=95)
+        make_scene(i % 5, config.get("title", "LUNAVIKO"), config.get("idea", "")).save(target, quality=95)
         print(f"Created: {target.relative_to(ROOT)}")
     print("Offline illustrated scenes are ready. These are procedural drawings, not AI-generated images.")
 
