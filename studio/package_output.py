@@ -29,6 +29,9 @@ def main() -> None:
         output_dir / "narration.wav",
         output_dir / "narration_timing.json",
         output_dir / "background_music.wav",
+        output_dir / "pipeline_status.json",
+        output_dir / "animation_status.json",
+        output_dir / "trend_brief.json",
         Path(args.story),
         ROOT / "REVIEW_CHECKLIST.md",
     ]
