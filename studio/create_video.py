@@ -192,13 +192,14 @@ def load_animation_frames(path: Path) -> list[Image.Image]:
         reader = imageio.get_reader(str(path))
         for array in reader:
             frames.append(Image.fromarray(np.asarray(array)).convert("RGB"))
-    except (OSError, ValueError, RuntimeError) as exc:
+    except Exception as exc:
+        # Decoder backends can raise different exception types while yielding frames.
         read_error = exc
     finally:
         if reader is not None:
             try:
                 reader.close()
-            except (OSError, ValueError, RuntimeError) as exc:
+            except Exception as exc:
                 if read_error is None:
                     read_error = exc
     if read_error is not None:
@@ -276,25 +277,43 @@ def validate_scene_durations(values: object, scene_count: int) -> list[float] | 
     return durations
 
 
+def load_scene_timing(timing_path: Path, scene_count: int) -> list[float] | None:
+    """Read optional narration timing safely; malformed files use default timing."""
+    if not timing_path.is_file():
+        return None
+    try:
+        timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
+        if not isinstance(timing_data, dict):
+            return None
+        return validate_scene_durations(timing_data.get("scene_durations"), scene_count)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def render(config_path: Path, output_path: Path) -> None:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     width, height, fps, duration, transition_seconds, scenes = validate_render_config(config)
 
     timing_path = output_path.parent / "narration_timing.json"
-    timing = None
-    if timing_path.is_file():
-        try:
-            timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
-            timing = validate_scene_durations(timing_data.get("scene_durations"), len(scenes))
-        except (OSError, ValueError, TypeError):
-            timing = None
+    timing = load_scene_timing(timing_path, len(scenes))
 
     transition_frames = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    writer = imageio.get_writer(
-        str(output_path), fps=fps, codec="libx264", quality=8,
-        macro_block_size=1, ffmpeg_log_level="error"
-    )
+    render_path = output_path.with_name(output_path.stem + "_rendering" + output_path.suffix)
+    muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
+    for temporary_path in (render_path, muxed_path):
+        if temporary_path.exists():
+            temporary_path.unlink()
+    try:
+        writer = imageio.get_writer(
+            str(render_path), fps=fps, codec="libx264", quality=8,
+            macro_block_size=1, ffmpeg_log_level="error"
+        )
+    except BaseException:
+        # Encoder startup can leave a partial temporary file before raising.
+        render_path.unlink(missing_ok=True)
+        raise
+    render_failed = False
     try:
         previous = None
         for index, scene in enumerate(scenes):
@@ -329,47 +348,73 @@ def render(config_path: Path, output_path: Path) -> None:
                         current = Image.blend(previous, current, alpha)
                 writer.append_data(np.asarray(current, dtype=np.uint8))
             previous = current
+    except BaseException:
+        render_failed = True
+        raise
     finally:
-        writer.close()
+        try:
+            writer.close()
+        except BaseException:
+            render_path.unlink(missing_ok=True)
+            raise
+        if render_failed:
+            # Close may flush or recreate a partial file; remove it afterwards.
+            render_path.unlink(missing_ok=True)
+    if not render_path.is_file() or render_path.stat().st_size == 0:
+        render_path.unlink(missing_ok=True)
+        raise RuntimeError("Video renderer produced no usable output; previous video was preserved.")
     narration_path = output_path.parent / "narration.wav"
     music_path = output_path.parent / "background_music.wav"
     if narration_path.is_file() or music_path.is_file():
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
-        command = [ffmpeg, "-y", "-i", str(output_path)]
-        if narration_path.is_file():
-            command.extend(["-i", str(narration_path)])
-        if music_path.is_file():
-            command.extend(["-i", str(music_path)])
-        command.extend(["-map", "0:v:0"])
-        if narration_path.is_file() and music_path.is_file():
-            command.extend([
-                "-filter_complex",
-                "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];"
-                "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
-                "-map", "[aout]"
-            ])
-        else:
-            command.extend(["-map", "1:a:0"])
-        command.extend([
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
-            "-movflags", "+faststart", str(muxed_path)
-        ])
         try:
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            # Locate FFmpeg inside the fallback guard: even discovery can fail.
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            command = [ffmpeg, "-y", "-i", str(render_path)]
+            if narration_path.is_file():
+                command.extend(["-i", str(narration_path)])
+            if music_path.is_file():
+                command.extend(["-i", str(music_path)])
+            command.extend(["-map", "0:v:0"])
+            if narration_path.is_file() and music_path.is_file():
+                command.extend([
+                    "-filter_complex",
+                    "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];"
+                    "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+                    "-map", "[aout]"
+                ])
+            else:
+                command.extend(["-map", "1:a:0"])
+            command.extend([
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+                "-movflags", "+faststart", str(muxed_path)
+            ])
+            subprocess.run(
+                command, check=True, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, timeout=120
+            )
+            if not muxed_path.is_file() or muxed_path.stat().st_size == 0:
+                raise RuntimeError("FFmpeg produced no usable audio-muxed video.")
             muxed_path.replace(output_path)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            muxed_path.unlink(missing_ok=True)
+            print(f"Could not add audio; keeping the silent video. Reason: {exc}")
+            render_path.replace(output_path)
+        else:
+            # Cleanup is deliberately outside the mux-failure handler: a cleanup
+            # error must never replace a successfully muxed video with silent output.
+            try:
+                render_path.unlink(missing_ok=True)
+            except OSError as exc:
+                print(f"Could not remove temporary silent render: {exc}")
             if narration_path.is_file() and music_path.is_file():
                 print("Narration and original ambient music mixed into the video.")
             elif narration_path.is_file():
                 print("Narration added to the video.")
             else:
                 print("Original ambient music added to the video.")
-        except (OSError, subprocess.CalledProcessError) as exc:
-            if muxed_path.exists():
-                muxed_path.unlink()
-            print(f"Could not add audio; keeping the silent video. Reason: {exc}")
     else:
         print("No audio files found; keeping the video silent.")
+        render_path.replace(output_path)
     print(f"Video created: {output_path}")
 
 

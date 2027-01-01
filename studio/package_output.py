@@ -128,18 +128,25 @@ def main() -> None:
                     candidates.append(asset_path)
 
     package = output_dir / "lunaviko_review_package.zip"
+    temporary_package = package.with_name(package.name + ".tmp")
     added = set()
-    with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for item in candidates:
-            if item.is_file():
-                # Keep scene paths grouped in the ZIP while preserving the
-                # familiar top-level names for the video and review documents.
-                arcname = item.relative_to(ROOT).as_posix() if item.is_relative_to(ROOT) and item.parent != output_dir else item.name
-                if arcname in added:
-                    continue
-                archive.write(item, arcname=arcname)
-                added.add(arcname)
-                print(f"Added: {arcname}")
+    try:
+        with zipfile.ZipFile(temporary_package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for item in candidates:
+                if item.is_file():
+                    # Keep scene paths grouped in the ZIP while preserving the
+                    # familiar top-level names for the video and review documents.
+                    arcname = item.relative_to(ROOT).as_posix() if item.is_relative_to(ROOT) and item.parent != output_dir else item.name
+                    if arcname in added:
+                        continue
+                    archive.write(item, arcname=arcname)
+                    added.add(arcname)
+                    print(f"Added: {arcname}")
+        # Replace the previous package only after the new ZIP is fully written.
+        temporary_package.replace(package)
+    except Exception:
+        temporary_package.unlink(missing_ok=True)
+        raise
     print(f"Review package ready: {package}")
     print("This package is for manual review; nothing is uploaded or published.")
 

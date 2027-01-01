@@ -27,6 +27,38 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_failed_video_render_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Failure test"}],
+            }), encoding="utf-8")
+            output = folder / "existing.mp4"
+            output.write_bytes(b"previous-good-video")
+
+            class BrokenWriter:
+                def append_data(self, frame):
+                    raise OSError("simulated disk write failure")
+
+                def close(self):
+                    # Simulate an encoder flushing a partial file during shutdown.
+                    (folder / "existing_rendering.mp4").write_bytes(b"partial-render")
+
+            with patch.object(create_video.imageio, "get_writer", return_value=BrokenWriter()):
+                with self.assertRaises(OSError):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"previous-good-video")
+            self.assertFalse((folder / "existing_rendering.mp4").exists())
+            self.assertFalse((folder / "existing_audio.mp4").exists())
+
     def test_animation_reader_close_failure_falls_back_to_still_art(self):
         with tempfile.TemporaryDirectory() as tmp:
             clip = Path(tmp) / "broken.mp4"
@@ -40,6 +72,51 @@ class PipelineTests(unittest.TestCase):
                     raise RuntimeError("decoder cleanup failed")
 
             with patch.object(create_video.imageio, "get_reader", return_value=BrokenReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
+    def test_animation_reader_with_zero_frames_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "empty.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class EmptyReader:
+                def __iter__(self):
+                    return iter([])
+
+                def close(self):
+                    pass
+
+            with patch.object(create_video.imageio, "get_reader", return_value=EmptyReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
+    def test_animation_reader_unexpected_decode_error_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "decoder-error.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class ErrorReader:
+                def __iter__(self):
+                    raise EOFError("decoder ended unexpectedly")
+
+                def close(self):
+                    pass
+
+            with patch.object(create_video.imageio, "get_reader", return_value=ErrorReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
+    def test_animation_reader_unexpected_close_error_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "close-error.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class CloseErrorReader:
+                def __iter__(self):
+                    return iter([])
+
+                def close(self):
+                    raise EOFError("decoder cleanup ended unexpectedly")
+
+            with patch.object(create_video.imageio, "get_reader", return_value=CloseErrorReader()):
                 self.assertEqual(create_video.load_animation_frames(clip), [])
 
     def test_media_report_records_duration_dimensions_and_audio(self):
@@ -267,6 +344,16 @@ class PipelineTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     create_video.validate_render_config(config)
 
+    def test_malformed_narration_timing_files_use_default_timing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            timing_path = Path(tmp) / "narration_timing.json"
+            for content in ("[]", "null", '"text"', "{invalid json"):
+                with self.subTest(content=content):
+                    timing_path.write_text(content, encoding="utf-8")
+                    self.assertIsNone(create_video.load_scene_timing(timing_path, 2))
+            timing_path.write_text(json.dumps({"scene_durations": [1, 2]}), encoding="utf-8")
+            self.assertEqual(create_video.load_scene_timing(timing_path, 2), [1.0, 2.0])
+
     def test_invalid_narration_timings_fall_back_safely(self):
         self.assertEqual(create_video.validate_scene_durations([1, 2], 2), [1.0, 2.0])
         for values in ([0, 2], [-1, 2], [float("inf"), 2], [float("nan"), 2],
@@ -415,6 +502,27 @@ class PipelineTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     package_output.main()
 
+    def test_review_package_write_failure_preserves_previous_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            output = folder / "output"
+            output.mkdir()
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            package = output / "lunaviko_review_package.zip"
+            package.write_bytes(b"previous-valid-package")
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+            with patch.object(package_output, "ROOT", folder), \
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]), \
+                 patch.object(package_output.zipfile, "ZipFile", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    package_output.main()
+            self.assertEqual(package.read_bytes(), b"previous-valid-package")
+            self.assertFalse((output / "lunaviko_review_package.zip.tmp").exists())
+
     def test_review_zip_package(self):
         import zipfile
         with tempfile.TemporaryDirectory() as tmp:
@@ -493,6 +601,194 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("160x90", probe.stderr)
 
 
+    def test_ffmpeg_discovery_failure_keeps_silent_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "FFmpeg discovery fallback test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Fallback test"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            (output_dir / "narration.wav").write_bytes(b"audio placeholder")
+
+            output = output_dir / "silent-fallback.mp4"
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+
+            class FakeWriter:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"valid silent render")
+
+            with patch.object(create_video.imageio, "get_writer", return_value=FakeWriter()):
+                with patch.object(
+                    create_video.imageio_ffmpeg, "get_ffmpeg_exe",
+                    side_effect=OSError("FFmpeg executable unavailable")
+                ):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"valid silent render")
+            self.assertFalse(render_temp.exists())
+            self.assertFalse(output.with_name(output.stem + "_audio.mp4").exists())
+
+    def test_audio_mux_failure_keeps_silent_video_and_cleans_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Audio fallback test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Fallback test"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            with wave.open(str(output_dir / "narration.wav"), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(22050)
+                audio.writeframes(b"\\x00\\x00" * 2205)
+
+            output = output_dir / "silent-fallback.mp4"
+            muxed = output.with_name(output.stem + "_audio.mp4")
+            failure = subprocess.CalledProcessError(1, ["ffmpeg"], stderr=b"mux failed")
+            with patch.object(create_video.subprocess, "run", side_effect=failure):
+                create_video.render(story_path, output)
+
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertFalse(muxed.exists())
+
+    def test_audio_mux_os_error_keeps_silent_video_and_cleans_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Audio executable unavailable test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Fallback test"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            with wave.open(str(output_dir / "narration.wav"), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(22050)
+                audio.writeframes(b"\\x00\\x00" * 2205)
+
+            output = output_dir / "silent-fallback.mp4"
+            muxed = output.with_name(output.stem + "_audio.mp4")
+            def fail_audio_mux(*args, **kwargs):
+                muxed.write_bytes(b"partial mux")
+                raise OSError("FFmpeg executable unavailable")
+
+            with patch.object(create_video.subprocess, "run", side_effect=fail_audio_mux):
+                create_video.render(story_path, output)
+
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertFalse(muxed.exists())
+
+    def test_audio_mux_success_survives_temporary_render_cleanup_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Mux cleanup failure test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Mux cleanup"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            (output_dir / "narration.wav").write_bytes(b"audio")
+            output = output_dir / "final.mp4"
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+            muxed_temp = output.with_name(output.stem + "_audio.mp4")
+
+            class Writer:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"silent-render")
+
+            original_unlink = Path.unlink
+
+            def unlink_with_render_error(path, *args, **kwargs):
+                if path == render_temp:
+                    raise OSError("simulated temporary cleanup failure")
+                return original_unlink(path, *args, **kwargs)
+
+            def successful_mux(*args, **kwargs):
+                muxed_temp.write_bytes(b"video-with-audio")
+
+            with (
+                patch.object(create_video.imageio, "get_writer", return_value=Writer()),
+                patch.object(create_video.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(create_video.subprocess, "run", side_effect=successful_mux),
+                patch.object(Path, "unlink", new=unlink_with_render_error),
+            ):
+                create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"video-with-audio")
+            self.assertTrue(render_temp.exists())
+            self.assertFalse(muxed_temp.exists())
+
+    def test_audio_mux_timeout_keeps_silent_video_and_cleans_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Audio mux timeout test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Timeout fallback"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            (output_dir / "narration.wav").write_bytes(b"audio")
+            output = output_dir / "silent-fallback.mp4"
+            muxed = output.with_name(output.stem + "_audio.mp4")
+
+            def timeout_audio_mux(command, **kwargs):
+                muxed.write_bytes(b"partial mux")
+                self.assertEqual(kwargs.get("timeout"), 120)
+                raise subprocess.TimeoutExpired(command, 120)
+
+            with patch.object(create_video.subprocess, "run", side_effect=timeout_audio_mux):
+                create_video.render(story_path, output)
+
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertFalse(muxed.exists())
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -543,6 +839,144 @@ class PipelineTests(unittest.TestCase):
                 capture_output=True, text=True
             )
             self.assertEqual(probe.returncode, 0, probe.stderr)
+
+
+    def test_video_writer_close_failure_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Writer close failure test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Close failure"}],
+            }), encoding="utf-8")
+
+            output = folder / "existing.mp4"
+            original = b"previous-good-video"
+            output.write_bytes(original)
+
+            class BrokenWriter:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"partial output flushed during failed close")
+                    raise OSError("simulated writer close failure")
+
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+            with patch.object(create_video.imageio, "get_writer", return_value=BrokenWriter()):
+                with self.assertRaisesRegex(OSError, "writer close failure"):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), original)
+            self.assertFalse(render_temp.exists())
+
+
+    def test_empty_render_output_preserves_previous_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Empty render output test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Empty output"}],
+            }), encoding="utf-8")
+
+            output = folder / "existing.mp4"
+            original = b"previous-good-video"
+            output.write_bytes(original)
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+
+            class EmptyWriter:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"")
+
+            with patch.object(create_video.imageio, "get_writer", return_value=EmptyWriter()):
+                with self.assertRaisesRegex(RuntimeError, "no usable output"):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), original)
+            self.assertFalse(render_temp.exists())
+
+
+    def test_video_writer_initialization_failure_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Writer initialization failure test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Writer startup"}],
+            }), encoding="utf-8")
+
+            output = folder / "existing.mp4"
+            original = b"previous-good-video"
+            output.write_bytes(original)
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+            render_temp.write_bytes(b"stale-incomplete-render")
+
+            with patch.object(
+                create_video.imageio, "get_writer",
+                side_effect=OSError("simulated encoder startup failure")
+            ):
+                with self.assertRaisesRegex(OSError, "encoder startup failure"):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), original)
+            self.assertFalse(render_temp.exists())
+
+
+    def test_partial_render_from_writer_startup_failure_is_cleaned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "Partial writer startup test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Partial startup"}],
+            }), encoding="utf-8")
+
+            output = folder / "existing.mp4"
+            original = b"previous-good-video"
+            output.write_bytes(original)
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+
+            def fail_after_creating_partial_file(*args, **kwargs):
+                render_temp.write_bytes(b"partial-encoder-output")
+                raise OSError("simulated partial encoder startup failure")
+
+            with patch.object(
+                create_video.imageio, "get_writer",
+                side_effect=fail_after_creating_partial_file
+            ):
+                with self.assertRaisesRegex(OSError, "partial encoder startup failure"):
+                    create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), original)
+            self.assertFalse(render_temp.exists())
 
 
 if __name__ == "__main__":
