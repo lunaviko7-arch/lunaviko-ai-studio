@@ -23,8 +23,11 @@ def clean_idea(value: str) -> str:
     return value.rstrip(".!? ")
 
 
-def make_story(idea: str) -> dict:
+def make_story(idea: str, video_format: str = "shorts") -> dict:
     idea = clean_idea(idea)
+    if video_format not in ("shorts", "landscape"):
+        raise ValueError("Video format must be 'shorts' or 'landscape'.")
+    resolution = [1080, 1920] if video_format == "shorts" else [1920, 1080]
     subject = idea[0].lower() + idea[1:]
     beats = [
         (
@@ -60,7 +63,7 @@ def make_story(idea: str) -> dict:
         "idea": idea,
         "fps": 24,
         "scene_duration_seconds": 4,
-        "resolution": [1080, 1920],
+        "resolution": resolution,
         "scenes": scenes
     }
 
@@ -68,9 +71,11 @@ def make_story(idea: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Draft a five-scene LUNAVIKO story.")
     parser.add_argument("--idea", required=True, help="Your original story idea.")
+    parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts",
+                        help="Output layout: vertical Shorts or horizontal landscape video.")
     parser.add_argument("--output", default=str(ROOT / "story.json"))
     args = parser.parse_args()
-    story = make_story(args.idea)
+    story = make_story(args.idea, args.format)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
