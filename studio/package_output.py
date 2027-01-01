@@ -33,7 +33,7 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
                 capture_output=True, text=True, timeout=30, check=False,
             )
             details = result.stderr or result.stdout
-            duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\\.\d+)?)", details)
+            duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", details)
             video_match = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", details)
             has_audio = re.search(r"Audio:", details) is not None
             if duration_match and video_match:
