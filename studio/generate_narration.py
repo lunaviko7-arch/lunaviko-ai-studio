@@ -44,6 +44,11 @@ def main() -> None:
 
     output_dir = Path(args.out_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    # Clear stale outputs so a failed rerun cannot reuse an older voice track.
+    for stale_name in ("narration.wav", "narration_timing.json"):
+        stale_path = output_dir / stale_name
+        if stale_path.exists():
+            stale_path.unlink()
     scene_seconds = float(story.get("scene_duration_seconds", 4))
     sample_rate = None
     combined = array("h")
