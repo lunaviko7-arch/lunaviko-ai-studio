@@ -27,6 +27,21 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_animation_reader_close_failure_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "broken.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class BrokenReader:
+                def __iter__(self):
+                    return iter([])
+
+                def close(self):
+                    raise RuntimeError("decoder cleanup failed")
+
+            with patch.object(create_video.imageio, "get_reader", return_value=BrokenReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
     def test_media_report_records_duration_dimensions_and_audio(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
