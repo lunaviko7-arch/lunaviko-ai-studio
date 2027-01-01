@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the complete LUNAVIKO draft pipeline from one story idea.
 
-This uses the free offline story/art/audio components already in this project.
-It does not publish or upload anything. Artwork is procedural 2D, not AI art.
+Default mode uses offline templates/procedural art. Pass --ai to use local
+Hugging Face story and image models. This tool never publishes or uploads.
 """
 from __future__ import annotations
 
