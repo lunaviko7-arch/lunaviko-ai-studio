@@ -73,7 +73,7 @@ The pipeline writes files under `studio/output/`:
 - `subtitles.srt` — subtitle file.
 - `thumbnail_draft.jpg` — editable thumbnail draft.
 - `youtube_metadata_draft.json` — editable title/description/tags draft.
-- `lunaviko_review_package.zip` — review bundle containing the video, referenced scene artwork, subtitles, thumbnail, metadata, and available audio assets.
+- `lunaviko_review_package.zip` — review bundle containing the video, referenced scene artwork and generated animation clips, subtitles, thumbnail, metadata, and available audio assets.
 
 Narration is generated offline with eSpeak NG when available. If it cannot be installed or run, the pipeline can continue without narration. Ambient music is synthesized locally; it is not an AI music-generation model. The renderer mixes available narration and music into the MP4.
 
