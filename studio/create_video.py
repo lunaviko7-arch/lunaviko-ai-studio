@@ -76,8 +76,22 @@ def motion_frame(
     """Create a deliberate cinematic camera move with varied shot language."""
     width, height = image.size
     camera = str(camera_direction).lower()
-    presets = ("push", "pull", "left", "right", "rise", "fall", "orbit")
-    preset = next((item for item in presets if item in camera), presets[scene_index % len(presets)])
+    if any(word in camera for word in ("orbit", "arc", "circular")):
+        preset = "orbit"
+    elif any(word in camera for word in ("pull-back", "pull back", "dolly out", "zoom out", "retreat")):
+        preset = "pull"
+    elif any(word in camera for word in ("push-in", "push in", "dolly in", "zoom in", "approach")):
+        preset = "push"
+    elif any(word in camera for word in ("tracking left", "pan left", "move left", "leftward")):
+        preset = "left"
+    elif any(word in camera for word in ("tracking right", "pan right", "move right", "rightward")):
+        preset = "right"
+    elif any(word in camera for word in ("descending", "crane down", "tilt down", "fall")):
+        preset = "fall"
+    elif any(word in camera for word in ("ascending", "crane up", "tilt up", "rise")):
+        preset = "rise"
+    else:
+        preset = ("push", "pull", "left", "right", "rise", "fall", "orbit")[scene_index % 7]
     eased = progress * progress * (3.0 - 2.0 * progress)
     if preset == "pull":
         zoom = 1.105 - 0.075 * eased
