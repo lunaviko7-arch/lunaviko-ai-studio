@@ -18,6 +18,7 @@ import create_video
 import generate_story
 import generate_art
 import prepare_publish
+import package_output
 from generate_subtitles import timestamp
 
 
@@ -100,6 +101,31 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(package['publishing_status'].startswith('DRAFT_ONLY'))
             with Image.open(output / 'thumbnail_draft.jpg') as image:
                 self.assertEqual(image.size, (1280, 720))
+
+    def test_review_package_includes_referenced_scene_artwork(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "studio"
+            output = root / "output"
+            scene_dir = root / "assets" / "scenes"
+            output.mkdir(parents=True)
+            scene_dir.mkdir(parents=True)
+            (output / "lunaviko_short.mp4").write_bytes(b"video")
+            scene_image = scene_dir / "scene1.png"
+            Image.new("RGB", (32, 48), (80, 110, 180)).save(scene_image)
+            story_path = root / "story.json"
+            story_path.write_text(json.dumps({
+                "scenes": [{"image": "assets/scenes/scene1.png"}]
+            }), encoding="utf-8")
+            with patch.object(package_output, "ROOT", root), \\
+                 patch.object(sys, "argv", [
+                     "package_output.py", "--output-dir", str(output),
+                     "--story", str(story_path)
+                 ]):
+                package_output.main()
+            with zipfile.ZipFile(output / "lunaviko_review_package.zip") as archive:
+                self.assertIn("assets/scenes/scene1.png", archive.namelist())
+                self.assertIn("lunaviko_short.mp4", archive.namelist())
+
     def test_review_zip_package(self):
         import zipfile
         with tempfile.TemporaryDirectory() as tmp:
