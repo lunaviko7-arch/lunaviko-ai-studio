@@ -103,7 +103,7 @@ def main() -> None:
                     "stage_completed": False,
                 }
                 status_path.write_text(
-                    __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\\n",
+                    __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
             elif not animation_ok:
@@ -117,7 +117,7 @@ def main() -> None:
                     "failed": [],
                     "stage_completed": True,
                     "note": "Animation was disabled with --no-animation.",
-                }, ensure_ascii=False, indent=2) + "\\n",
+                }, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
     else:
