@@ -33,8 +33,8 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
                 capture_output=True, text=True, timeout=30, check=False,
             )
             details = result.stderr or result.stdout
-            duration_match = re.search(r"Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)", details)
-            video_match = re.search(r"Video:.*?(\\d{2,5})x(\\d{2,5})", details)
+            duration_match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\\.\d+)?)", details)
+            video_match = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", details)
             has_audio = re.search(r"Audio:", details) is not None
             if duration_match and video_match:
                 hours, minutes, seconds = duration_match.groups()
@@ -75,7 +75,7 @@ def main() -> None:
         raise SystemExit("Finished MP4 not found. Run studio/create_video.py first.")
 
     media_report_path = output_dir / "media_validation.json"
-    media_report_path.write_text(json.dumps(build_media_report(video, output_dir), indent=2) + "\\n", encoding="utf-8")
+    media_report_path.write_text(json.dumps(build_media_report(video, output_dir), indent=2) + "\n", encoding="utf-8")
 
     candidates = [
         video,
