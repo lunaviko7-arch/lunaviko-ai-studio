@@ -77,10 +77,12 @@ def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
             if not prompt:
                 raise ValueError(f"Scene {index} has no visual_prompt.")
             full_prompt = (
-                "high quality original 2D animated storybook illustration, "
-                "beautiful expressive cartoon characters, cohesive art direction, "
-                "soft cinematic lighting, rich but harmonious colours, "
-                "detailed environment, polished animation film concept art. "
+                "premium stylized 3D animated-film frame, original expressive toy-like 3D characters, "
+                "slightly blocky rounded avatar proportions, detailed sculpted faces, "
+                "detailed fabric and believable 3D materials, polished game-cinematic world, "
+                "cinematic composition, rich environmental detail, volumetric lighting, "
+                "depth of field, beautiful colour grading, physically based 3D rendering. "
+                "Keep character identity consistent and show a clear physical action. "
                 + prompt
             )
             generator = __import__("torch").Generator(device="cuda").manual_seed(seed + index)
