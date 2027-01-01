@@ -33,7 +33,7 @@ def build_metadata(story: dict) -> dict:
     captions = [str(s.get("caption", "")).strip() for s in story.get("scenes", [])]
     hashtags = ["#LUNAVIKO", "#IllustratedStories", "#CartoonStory", format_hashtag]
     description = (
-        f"{title}\\n\\n"
+        f"{title}\n\n"
         f"An original illustrated {format_label} from LUNAVIKO — Stories Beyond Imagination.\\n"
         "A creative adventure about imagination, friendship and discovery.\\n\\n"
         "Subscribe for more original stories.\\n\\n"
