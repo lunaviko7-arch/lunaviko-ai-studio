@@ -22,6 +22,7 @@ import generate_art
 import prepare_publish
 import package_output
 import discover_trends
+import generate_subtitles
 from generate_subtitles import timestamp
 
 
@@ -147,6 +148,34 @@ class PipelineTests(unittest.TestCase):
                        [True, 2], [1], "not a list", ["bad", 2]):
             with self.subTest(values=values):
                 self.assertIsNone(create_video.validate_scene_durations(values, 2))
+
+    def test_subtitle_timing_rejects_invalid_values_and_uses_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "scene_duration_seconds": 2,
+                "scenes": [{"caption": "First"}, {"caption": "Second"}],
+            }), encoding="utf-8")
+            output = folder / "output"
+            output.mkdir()
+            (output / "narration_timing.json").write_text(json.dumps({
+                "scene_durations": [True, float("inf")],
+            }), encoding="utf-8")
+            with patch.object(sys, "argv", ["generate_subtitles.py", "--story", str(story_path), "--out-dir", str(output)]):
+                generate_subtitles.main()
+            srt = (output / "subtitles.srt").read_text(encoding="utf-8")
+            self.assertIn("00:00:00,000 --> 00:00:02,000", srt)
+            self.assertIn("00:00:02,000 --> 00:00:04,000", srt)
+
+    def test_subtitle_generator_rejects_non_object_scenes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({"scenes": ["not an object"]}), encoding="utf-8")
+            with patch.object(sys, "argv", ["generate_subtitles.py", "--story", str(story_path), "--out-dir", str(folder / "out")]):
+                with self.assertRaises(SystemExit):
+                    generate_subtitles.main()
 
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
