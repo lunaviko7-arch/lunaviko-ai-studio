@@ -112,7 +112,7 @@ def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
     story["generation_mode"] = "ai"
     story["image_model"] = model_id
     story_path.write_text(
-        json.dumps(story, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(story, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
     )
     return output_paths
