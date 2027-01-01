@@ -126,7 +126,7 @@ class PipelineTests(unittest.TestCase):
             story_path.write_text(json.dumps({
                 "scenes": [{"image": "assets/scenes/scene1.png"}]
             }), encoding="utf-8")
-            with patch.object(package_output, "ROOT", root), \\
+            with patch.object(package_output, "ROOT", root), \
                  patch.object(sys, "argv", [
                      "package_output.py", "--output-dir", str(output),
                      "--story", str(story_path)
