@@ -292,8 +292,13 @@ def render(config_path: Path, output_path: Path) -> None:
 
     transition_frames = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    render_path = output_path.with_name(output_path.stem + "_rendering" + output_path.suffix)
+    muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
+    for temporary_path in (render_path, muxed_path):
+        if temporary_path.exists():
+            temporary_path.unlink()
     writer = imageio.get_writer(
-        str(output_path), fps=fps, codec="libx264", quality=8,
+        str(render_path), fps=fps, codec="libx264", quality=8,
         macro_block_size=1, ffmpeg_log_level="error"
     )
     try:
@@ -332,12 +337,14 @@ def render(config_path: Path, output_path: Path) -> None:
             previous = current
     finally:
         writer.close()
+    if not render_path.is_file() or render_path.stat().st_size == 0:
+        render_path.unlink(missing_ok=True)
+        raise RuntimeError("Video renderer produced no usable output; previous video was preserved.")
     narration_path = output_path.parent / "narration.wav"
     music_path = output_path.parent / "background_music.wav"
     if narration_path.is_file() or music_path.is_file():
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
-        command = [ffmpeg, "-y", "-i", str(output_path)]
+        command = [ffmpeg, "-y", "-i", str(render_path)]
         if narration_path.is_file():
             command.extend(["-i", str(narration_path)])
         if music_path.is_file():
@@ -358,19 +365,23 @@ def render(config_path: Path, output_path: Path) -> None:
         ])
         try:
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if not muxed_path.is_file() or muxed_path.stat().st_size == 0:
+                raise RuntimeError("FFmpeg produced no usable audio-muxed video.")
             muxed_path.replace(output_path)
+            render_path.unlink(missing_ok=True)
             if narration_path.is_file() and music_path.is_file():
                 print("Narration and original ambient music mixed into the video.")
             elif narration_path.is_file():
                 print("Narration added to the video.")
             else:
                 print("Original ambient music added to the video.")
-        except (OSError, subprocess.CalledProcessError) as exc:
-            if muxed_path.exists():
-                muxed_path.unlink()
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            muxed_path.unlink(missing_ok=True)
             print(f"Could not add audio; keeping the silent video. Reason: {exc}")
+            render_path.replace(output_path)
     else:
         print("No audio files found; keeping the video silent.")
+        render_path.replace(output_path)
     print(f"Video created: {output_path}")
 
 
