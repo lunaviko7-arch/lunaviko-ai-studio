@@ -47,6 +47,27 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("idea", story)
             self.assertTrue(thumb.is_file())
 
+
+    def test_subtitles_and_review_package_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / 'scene.png'
+            Image.new('RGB', (120, 200), (70, 90, 130)).save(artwork)
+            story = generate_story.make_story('A small owl finds a star')
+            for scene in story['scenes']:
+                scene['image'] = str(artwork)
+            story_path = folder / 'story.json'
+            story_path.write_text(json.dumps(story), encoding='utf-8')
+            output = folder / 'output'
+            subprocess.run([sys.executable, str(STUDIO / 'generate_subtitles.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
+            srt = (output / 'subtitles.srt').read_text(encoding='utf-8')
+            self.assertIn('00:00:00,000 --> 00:00:04,000', srt)
+            self.assertIn('Somewhere in a world full of wonder', srt)
+            subprocess.run([sys.executable, str(STUDIO / 'prepare_publish.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
+            package = json.loads((output / 'youtube_metadata_draft.json').read_text(encoding='utf-8'))
+            self.assertTrue(package['publishing_status'].startswith('DRAFT_ONLY'))
+            with Image.open(output / 'thumbnail_draft.jpg') as image:
+                self.assertEqual(image.size, (1280, 720))
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
