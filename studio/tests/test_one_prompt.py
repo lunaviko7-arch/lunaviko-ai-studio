@@ -82,6 +82,7 @@ class OnePromptTests(unittest.TestCase):
                 [
                     "studio/generate_ai_story.py",
                     "studio/generate_ai_art.py",
+                    "studio/generate_ai_animation.py",
                     "studio/check_story.py",
                     "studio/generate_narration.py",
                     "studio/generate_music.py",
