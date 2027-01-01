@@ -11,7 +11,7 @@ This folder contains the first working stage of the Shorts workflow: turning a s
 2. Install dependencies with `!pip install -r studio/requirements.txt`.
 3. Enter an original story idea when prompted.
 4. The notebook runs `studio/generate_art.py` to create five consistent, locally drawn cartoon scene images, then runs `studio/create_video.py`.
-5. The result is saved to `studio/output/lunaviko_short.mp4`.
+5. The result is saved to `studio/output/lunaviko_short.mp4`. The notebook also attempts to create free offline English narration with eSpeak and add it to the video; if speech setup is unavailable, it still creates a silent video.
 
 To run manually after creating a story, use `python studio/generate_art.py` followed by `python studio/create_video.py`. You can replace the generated PNG files with your own licensed artwork at any time.
 
@@ -27,7 +27,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 ## Current limitations
 
 - Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
-- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. This is basic 2D camera movement, not character animation or 3D animation. Narration and music are not included yet.
+- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. Background music is not included.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
@@ -65,3 +65,12 @@ This creates `output/thumbnail_draft.jpg` and `output/youtube_metadata_draft.jso
 ## Offline illustrated scene generator
 
 `studio/generate_art.py` creates original PNG illustrations for each scene without an API key, paid credits, or external service. The recurring star and owl designs are kept consistent across the sample story. This is a lightweight visual fallback while a genuinely generative image-model option is evaluated.
+
+
+## Offline narration
+
+The Colab notebook attempts to install the free open-source `espeak-ng` speech engine and runs:
+
+`python studio/generate_narration.py`
+
+This creates `output/narration.wav` and `output/narration_timing.json`. The renderer uses those timings so each scene stays on screen long enough for its spoken caption, then adds the narration track to the MP4. The synthetic voice can sound robotic; listen and review it. If eSpeak cannot be installed, the notebook continues and creates a silent video. No paid API, account, or voice recording is required.
