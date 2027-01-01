@@ -42,6 +42,21 @@ class PipelineTests(unittest.TestCase):
             with patch.object(create_video.imageio, "get_reader", return_value=BrokenReader()):
                 self.assertEqual(create_video.load_animation_frames(clip), [])
 
+    def test_animation_reader_with_zero_frames_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "empty.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class EmptyReader:
+                def __iter__(self):
+                    return iter([])
+
+                def close(self):
+                    pass
+
+            with patch.object(create_video.imageio, "get_reader", return_value=EmptyReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
     def test_media_report_records_duration_dimensions_and_audio(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
