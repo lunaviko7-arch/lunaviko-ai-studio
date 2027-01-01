@@ -54,6 +54,34 @@ def portrait_canvas(image: Image.Image, video_format: str) -> Image.Image:
     return background
 
 
+def build_prompt(story: dict, scene: dict) -> str:
+    """Build an image prompt with the story's shared character identity guide."""
+    bible = story.get("character_bible", [])
+    if isinstance(bible, str):
+        bible_text = bible.strip()
+    elif isinstance(bible, list):
+        bible_text = "; ".join(str(item).strip() for item in bible if str(item).strip())
+    else:
+        bible_text = ""
+
+    visual = str(scene.get("visual_prompt", "")).strip()
+    identity = (
+        f" MAIN CHARACTER IDENTITY LOCK: {bible_text[:900]}."
+        if bible_text else ""
+    )
+    return (
+        "premium stylized 3D game-cinematic frame, original expressive blocky game-avatar characters, "
+        "articulated square-rounded heads, torsos, arms and legs, expressive faces, "
+        "distinctive original clothing, detailed fabric and believable 3D materials, "
+        "cinematic composition, rich environmental detail, volumetric lighting, "
+        "depth of field, beautiful colour grading, physically based 3D rendering. "
+        "Preserve the exact established character face, hairstyle, body proportions, outfit, "
+        "and colour palette described in the identity guide; do not redesign characters. "
+        "Show one clear physical action with readable silhouette."
+        + identity + " Scene details: " + visual
+    )
+
+
 def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
              steps: int = 20, seed: int = 2027) -> list[Path]:
     story = json.loads(story_path.read_text(encoding="utf-8"))
@@ -76,15 +104,7 @@ def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
             prompt = str(scene.get("visual_prompt", "")).strip()
             if not prompt:
                 raise ValueError(f"Scene {index} has no visual_prompt.")
-            full_prompt = (
-                "premium stylized 3D game-cinematic frame, original expressive blocky game-avatar characters, "
-                "articulated square-rounded heads, torsos, arms and legs, expressive faces, "
-                "distinctive original clothing, detailed fabric and believable 3D materials, "
-                "cinematic composition, rich environmental detail, volumetric lighting, "
-                "depth of field, beautiful colour grading, physically based 3D rendering. "
-                "Keep character identity consistent and show a clear physical action. "
-                + prompt
-            )
+            full_prompt = build_prompt(story, scene)
             generator = __import__("torch").Generator(device="cuda").manual_seed(seed + index)
             print(f"Generating AI artwork {index}/{len(scenes)}")
             result = pipe(
