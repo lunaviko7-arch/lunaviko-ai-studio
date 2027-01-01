@@ -101,3 +101,20 @@ Story length can be selected in Colab: **short** creates 5 scenes (about 20 seco
 ## Original background music
 
 The Colab notebook runs `python studio/generate_music.py` to create a gentle ambient music bed from simple synthesized tones. It is an original procedural soundtrack, not an existing song or AI music model. The renderer mixes it quietly beneath the narration when both tracks are available. Listen to the result and adjust or remove the music if you prefer a different sound.
+
+
+## One-prompt pipeline (new)
+
+For the fastest draft workflow, run one command from the repository root:
+
+`python studio/run_studio.py --idea "A tiny robot helps a lost kitten"`
+
+Optional settings:
+
+- `--format shorts` or `--format landscape` (default: shorts)
+- `--length short` or `--length long` (default: short)
+- `--voice en-us` (optional eSpeak voice)
+
+This runs story drafting, procedural 2D artwork, validation, optional offline narration, synthesized ambient music, subtitles, video rendering, thumbnail/metadata drafting, and ZIP packaging. It clears old output files first to avoid accidentally reusing stale audio or drafts. If eSpeak is unavailable, narration is skipped and the video can still be created.
+
+This is one-prompt **pipeline automation**, not full AI generation: story and artwork are currently template/procedural, and the video uses still images with camera motion. A true AI story/image/animation model is a separate upgrade and may require a GPU or external service. The workflow remains review-only and never uploads or publishes.
