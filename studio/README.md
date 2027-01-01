@@ -50,6 +50,19 @@ Options:
 
 The short story uses 5 scenes; the long story uses 20 scenes. The runner clears previous output files before starting so old video/audio drafts are not accidentally reused.
 
+
+## Trend-aware story inspiration
+
+The Colab notebook enables trend-aware mode. Before writing the story, the pipeline collects public Google Trends RSS signals for India. If you configure `YOUTUBE_DATA_API_KEY` in the Colab environment, it can also read YouTube's public most-popular video metadata through the official YouTube Data API. Without that optional key, Google Trends remains the available source.
+
+Run the feature manually with:
+
+```bash
+python studio/run_studio.py --idea "A little robot helps a lonely kitten" --ai --trend-aware
+```
+
+Trend signals are passed to the story model as optional, high-level inspiration. Your original idea remains the priority; the model is instructed not to copy video titles, scripts, creators, characters, music, or distinctive styles. If trend sources are unavailable, the pipeline continues with your original idea. The feature does not scrape private accounts, comments, or restricted social feeds, and it is not a complete social-listening service. Trend popularity is not a guarantee of views. Review all ideas before production.
+
 ## Output files
 
 The pipeline writes files under `studio/output/`:
