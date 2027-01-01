@@ -297,10 +297,15 @@ def render(config_path: Path, output_path: Path) -> None:
     for temporary_path in (render_path, muxed_path):
         if temporary_path.exists():
             temporary_path.unlink()
-    writer = imageio.get_writer(
-        str(render_path), fps=fps, codec="libx264", quality=8,
-        macro_block_size=1, ffmpeg_log_level="error"
-    )
+    try:
+        writer = imageio.get_writer(
+            str(render_path), fps=fps, codec="libx264", quality=8,
+            macro_block_size=1, ffmpeg_log_level="error"
+        )
+    except BaseException:
+        # Encoder startup can leave a partial temporary file before raising.
+        render_path.unlink(missing_ok=True)
+        raise
     try:
         previous = None
         for index, scene in enumerate(scenes):
