@@ -77,6 +77,28 @@ def build_prompt(story: dict, scene: dict) -> str:
     )
 
 
+def validate_story_data(story: object) -> tuple[list[dict], str]:
+    """Validate story and scene structure before loading GPU models."""
+    if not isinstance(story, dict):
+        raise ValueError("Story file must contain a JSON object.")
+    scenes = story.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("Story must contain a non-empty scenes list.")
+    for index, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"Scene {index} must be a JSON object.")
+        if not str(scene.get("visual_prompt") or "").strip():
+            raise ValueError(f"Scene {index} is missing visual_prompt.")
+    bible = story.get("character_bible", [])
+    if isinstance(bible, str):
+        identity = bible.strip()
+    elif isinstance(bible, list):
+        identity = "; ".join(str(item).strip() for item in bible if isinstance(item, str) and item.strip())
+    else:
+        identity = ""
+    return scenes, identity
+
+
 def validate_options(frames: int, steps: int, fps: int, video_format: str) -> None:
     """Reject invalid animation settings before loading large GPU models."""
     if frames < 8 or frames > 24:
@@ -92,9 +114,7 @@ def validate_options(frames: int, steps: int, fps: int, video_format: str) -> No
 def generate(story_path: Path, base_model: str, motion_adapter: str,
              frames: int, steps: int, fps: int, seed: int) -> dict:
     story = json.loads(story_path.read_text(encoding="utf-8"))
-    scenes = story.get("scenes", [])
-    if not scenes:
-        raise ValueError("Story contains no scenes.")
+    scenes, _identity = validate_story_data(story)
     video_format = story.get("video_format", "shorts")
     validate_options(frames, steps, fps, video_format)
 
