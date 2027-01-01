@@ -4,10 +4,63 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import subprocess
 import zipfile
+
+import imageio_ffmpeg
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+
+def build_media_report(video: Path, output_dir: Path) -> dict:
+    """Record objective media checks for the human review package."""
+    report = {
+        "video": {"path": video.name, "exists": video.is_file(),
+                  "size_bytes": video.stat().st_size if video.is_file() else 0},
+        "probe": {"status": "not_run"},
+        "assets": {},
+        "warnings": [],
+    }
+    if not video.is_file() or video.stat().st_size == 0:
+        report["probe"]["status"] = "failed"
+        report["warnings"].append("Finished video is missing or empty.")
+    else:
+        try:
+            result = subprocess.run(
+                [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-i", str(video)],
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+            details = result.stderr or result.stdout
+            duration_match = re.search(r"Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)", details)
+            video_match = re.search(r"Video:.*?(\\d{2,5})x(\\d{2,5})", details)
+            has_audio = re.search(r"Audio:", details) is not None
+            if duration_match and video_match:
+                hours, minutes, seconds = duration_match.groups()
+                report["probe"] = {
+                    "status": "passed",
+                    "duration_seconds": round(int(hours) * 3600 + int(minutes) * 60 + float(seconds), 3),
+                    "width": int(video_match.group(1)),
+                    "height": int(video_match.group(2)),
+                    "has_audio": has_audio,
+                }
+            else:
+                report["probe"] = {"status": "needs_review", "has_audio": has_audio}
+                report["warnings"].append("FFmpeg could not read complete duration and video dimensions.")
+        except (OSError, subprocess.SubprocessError) as exc:
+            report["probe"] = {"status": "failed"}
+            report["warnings"].append(f"Media probe unavailable: {type(exc).__name__}.")
+
+    for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
+                 "narration.wav", "background_music.wav"):
+        path = output_dir / name
+        report["assets"][name] = {"present": path.is_file(),
+                                  "size_bytes": path.stat().st_size if path.is_file() else 0}
+    if report["probe"]["status"] != "passed":
+        report["warnings"].append("Review the MP4 manually before using it.")
+    report["review_status"] = "checks_passed" if report["probe"]["status"] == "passed" else "needs_manual_review"
+    return report
 
 
 def main() -> None:
@@ -21,8 +74,12 @@ def main() -> None:
     if not video.is_file() or video.stat().st_size == 0:
         raise SystemExit("Finished MP4 not found. Run studio/create_video.py first.")
 
+    media_report_path = output_dir / "media_validation.json"
+    media_report_path.write_text(json.dumps(build_media_report(video, output_dir), indent=2) + "\\n", encoding="utf-8")
+
     candidates = [
         video,
+        media_report_path,
         output_dir / "subtitles.srt",
         output_dir / "thumbnail_draft.jpg",
         output_dir / "youtube_metadata_draft.json",
