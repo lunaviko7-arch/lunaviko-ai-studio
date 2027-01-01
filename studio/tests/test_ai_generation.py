@@ -62,6 +62,21 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("do not redesign characters", prompt)
         self.assertIn("glowing seed", prompt)
 
+    def test_animation_options_validate_before_gpu_loading(self):
+        generate_ai_animation.validate_options(16, 10, 8, "shorts")
+        generate_ai_animation.validate_options(24, 50, 24, "landscape")
+        for options in (
+            (7, 10, 8, "shorts"),
+            (25, 10, 8, "shorts"),
+            (16, 0, 8, "shorts"),
+            (16, 51, 8, "shorts"),
+            (16, 10, 0, "shorts"),
+            (16, 10, 25, "shorts"),
+            (16, 10, 8, "square"),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                generate_ai_animation.validate_options(*options)
+
     def test_animation_prompt_includes_identity_camera_and_motion(self):
         story = {
             "character_bible": [
