@@ -56,6 +56,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("\\n", vertical["description"])
         self.assertIn("landscape story video", landscape["description"])
         self.assertTrue(vertical["publishing_status"].startswith("DRAFT_ONLY"))
+        self.assertEqual(vertical["trend_sources"], [])
 
     def test_landscape_artwork_preserves_portrait_scene(self):
         portrait = generate_art.make_scene(0, "Landscape test", "A tiny robot helps a kitten")
