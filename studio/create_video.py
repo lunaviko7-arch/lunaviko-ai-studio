@@ -213,6 +213,8 @@ def sample_animation(frames: list[Image.Image], progress: float) -> Image.Image:
 
 def validate_render_config(config: dict) -> tuple[int, int, int, float, float, list[dict]]:
     """Validate render settings before opening an output file or starting FFmpeg."""
+    if not isinstance(config, dict):
+        raise ValueError("Story configuration must be a JSON object.")
     resolution = config.get("resolution", [1080, 1920])
     if (not isinstance(resolution, (list, tuple)) or len(resolution) != 2
             or any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
@@ -248,6 +250,8 @@ def validate_render_config(config: dict) -> tuple[int, int, int, float, float, l
 def validate_scene_durations(values: object, scene_count: int) -> list[float] | None:
     """Return valid per-scene timings, or None when the timing file is unusable."""
     if not isinstance(values, list) or len(values) != scene_count:
+        return None
+    if any(isinstance(value, bool) for value in values):
         return None
     try:
         durations = [float(value) for value in values]
