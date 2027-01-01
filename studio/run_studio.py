@@ -63,7 +63,7 @@ def write_animation_status(output_dir: Path, animation_ok: bool, disabled: bool 
         }
     output_dir.mkdir(parents=True, exist_ok=True)
     status_path.write_text(
-        __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\\n",
+        __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return status
