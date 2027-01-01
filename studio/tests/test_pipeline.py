@@ -564,14 +564,11 @@ class PipelineTests(unittest.TestCase):
 
             output = output_dir / "silent-fallback.mp4"
             muxed = output.with_name(output.stem + "_audio.mp4")
-            def fail_after_video_render(*args, **kwargs):
-                if args and isinstance(args[0], list) and any(str(part).endswith("ffmpeg") for part in args[0][:1]):
-                    muxed.write_bytes(b"partial mux")
-                    raise OSError("FFmpeg executable unavailable")
-                return original_run(*args, **kwargs)
+            def fail_audio_mux(*args, **kwargs):
+                muxed.write_bytes(b"partial mux")
+                raise OSError("FFmpeg executable unavailable")
 
-            original_run = subprocess.run
-            with patch.object(create_video.subprocess, "run", side_effect=fail_after_video_render):
+            with patch.object(create_video.subprocess, "run", side_effect=fail_audio_mux):
                 create_video.render(story_path, output)
 
             self.assertTrue(output.is_file())
