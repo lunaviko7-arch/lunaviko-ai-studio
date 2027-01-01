@@ -17,13 +17,19 @@ OUTPUT = ROOT / "output"
 
 
 def run(*command: str, optional: bool = False) -> bool:
+    step_name = Path(command[0]).name if command else "pipeline step"
+    print(f"\n[LUNAVIKO] Starting: {step_name}", flush=True)
     try:
-        subprocess.run([sys.executable, *command], cwd=ROOT.parent, check=True)
+        # Unbuffered child output is important in Colab: otherwise model downloads
+        # and long-running generation can appear frozen with no visible progress.
+        subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent, check=True)
+        print(f"[LUNAVIKO] Completed: {step_name}", flush=True)
         return True
     except (OSError, subprocess.CalledProcessError) as exc:
         if optional:
-            print(f"Optional step skipped: {' '.join(command)} ({exc})")
+            print(f"[LUNAVIKO] Optional step skipped: {step_name} ({exc})", flush=True)
             return False
+        print(f"[LUNAVIKO] Failed: {step_name} ({exc})", flush=True)
         raise
 
 
