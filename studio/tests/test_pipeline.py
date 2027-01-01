@@ -91,6 +91,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(create_video.validate_render_config(valid)[:5],
                          (320, 568, 24, 4.0, 0.35))
         invalid_configs = [
+            [], None,
             {**valid, "resolution": [0, 568]},
             {**valid, "resolution": [320]},
             {**valid, "fps": 0},
@@ -110,7 +111,7 @@ class PipelineTests(unittest.TestCase):
     def test_invalid_narration_timings_fall_back_safely(self):
         self.assertEqual(create_video.validate_scene_durations([1, 2], 2), [1.0, 2.0])
         for values in ([0, 2], [-1, 2], [float("inf"), 2], [float("nan"), 2],
-                       [1], "not a list", ["bad", 2]):
+                       [True, 2], [1], "not a list", ["bad", 2]):
             with self.subTest(values=values):
                 self.assertIsNone(create_video.validate_scene_durations(values, 2))
 
