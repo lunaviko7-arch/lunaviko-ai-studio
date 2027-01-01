@@ -64,7 +64,7 @@ This creates `output/thumbnail_draft.jpg` using the first generated scene illust
 
 ## Offline illustrated scene generator
 
-`studio/generate_art.py` creates original PNG illustrations for each scene without an API key, paid credits, or external service. The recurring star and owl designs are kept consistent across the sample story. This is a lightweight visual fallback while a genuinely generative image-model option is evaluated.
+`studio/generate_art.py` creates original PNG illustrations for each scene without an API key, paid credits, or external service. The illustration generator selects simple recurring character designs from common story keywords (such as robot, kitten/cat, dog, bunny, dragon/dinosaur, or owl/bird), with a star-and-owl fallback for other ideas. This is a lightweight visual fallback while a genuinely generative image-model option is evaluated.
 
 
 ## Offline narration
