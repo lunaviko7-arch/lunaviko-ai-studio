@@ -43,6 +43,7 @@ def main() -> None:
     parser.add_argument("--voice", default="en-us")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
+    parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
     parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
@@ -61,7 +62,7 @@ def main() -> None:
         "narration.wav", "narration_timing.json", "background_music.wav",
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-        "lunaviko_review_package.zip", "trend_brief.json",
+        "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
     ):
         path = OUTPUT / name
         if path.is_file():
@@ -79,6 +80,8 @@ def main() -> None:
             story_command.extend(["--trend-brief", str(trend_brief)])
         run(*story_command)
         run("studio/generate_ai_art.py", "--model", args.image_model)
+        if not args.no_animation:
+            run("studio/generate_ai_animation.py", "--base-model", args.image_model, optional=True)
     else:
         run("studio/generate_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length)
