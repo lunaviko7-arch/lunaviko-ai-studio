@@ -62,6 +62,22 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("do not redesign characters", prompt)
         self.assertIn("glowing seed", prompt)
 
+    def test_animation_story_validation_rejects_malformed_scenes_before_gpu(self):
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            generate_ai_animation.validate_story_data({"scenes": ["not a scene"]})
+        with self.assertRaisesRegex(ValueError, "visual_prompt"):
+            generate_ai_animation.validate_story_data({"scenes": [{"caption": "Missing art"}]})
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            generate_ai_animation.validate_story_data({"scenes": []})
+
+    def test_animation_story_validation_extracts_only_string_character_details(self):
+        scenes, identity = generate_ai_animation.validate_story_data({
+            "character_bible": ["Milo is a blue owl.", {"unexpected": "value"}, "Nori is a fox."],
+            "scenes": [{"visual_prompt": "Milo meets Nori."}]
+        })
+        self.assertEqual(len(scenes), 1)
+        self.assertEqual(identity, "Milo is a blue owl.; Nori is a fox.")
+
     def test_animation_options_validate_before_gpu_loading(self):
         generate_ai_animation.validate_options(16, 10, 8, "shorts")
         generate_ai_animation.validate_options(24, 50, 24, "landscape")
