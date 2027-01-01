@@ -25,7 +25,7 @@ def _timestamp() -> str:
 
 def record_stage(stage: str, status: str, detail: str = "") -> dict:
     """Persist an honest, resumable status record for each pipeline stage."""
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+    PIPELINE_STATUS.parent.mkdir(parents=True, exist_ok=True)
     report = {"pipeline": "LUNAVIKO AI Studio", "updated_at": _timestamp(), "stages": {}}
     if PIPELINE_STATUS.is_file():
         try:
