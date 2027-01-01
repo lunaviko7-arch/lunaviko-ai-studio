@@ -104,9 +104,9 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     data = extract_json(generated)
 
     scenes_raw = data.get("scenes")
-    if not isinstance(scenes_raw, list) or len(scenes_raw) < (4 if length == "short" else 10):
-        raise ValueError("AI returned too few scenes. Rerun story generation.")
     count = 5 if length == "short" else 20
+    if not isinstance(scenes_raw, list) or len(scenes_raw) < count:
+        raise ValueError(f"AI returned fewer than {count} scenes. Rerun story generation.")
     scenes_raw = scenes_raw[:count]
     bible = data.get("character_bible", [])
     if isinstance(bible, str):
