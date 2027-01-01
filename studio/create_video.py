@@ -335,8 +335,15 @@ def render(config_path: Path, output_path: Path) -> None:
                         current = Image.blend(previous, current, alpha)
                 writer.append_data(np.asarray(current, dtype=np.uint8))
             previous = current
+    except BaseException:
+        render_path.unlink(missing_ok=True)
+        raise
     finally:
-        writer.close()
+        try:
+            writer.close()
+        except BaseException:
+            render_path.unlink(missing_ok=True)
+            raise
     if not render_path.is_file() or render_path.stat().st_size == 0:
         render_path.unlink(missing_ok=True)
         raise RuntimeError("Video renderer produced no usable output; previous video was preserved.")
