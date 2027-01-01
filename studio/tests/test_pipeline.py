@@ -108,8 +108,8 @@ class PipelineTests(unittest.TestCase):
             for x in range(64):
                 pixels[y, x] = (x * 4, y * 2, (x + y) % 256)
         source = Image.fromarray(pixels, "RGB")
-        left = create_video.motion_frame(source, 0.5, 0, "pan left")
-        right = create_video.motion_frame(source, 0.5, 0, "pan right")
+        left = create_video.motion_frame(source, 0.25, 0, "pan left")
+        right = create_video.motion_frame(source, 0.25, 0, "pan right")
         push = create_video.motion_frame(source, 0.5, 0, "push-in")
         pull = create_video.motion_frame(source, 0.5, 0, "pull-back")
         self.assertEqual(left.size, source.size)
