@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import wave
+from unittest.mock import patch
 from pathlib import Path
 
 import imageio_ffmpeg
