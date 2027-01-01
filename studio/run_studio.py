@@ -35,7 +35,18 @@ def main() -> None:
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--voice", default="en-us")
+    parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
+    parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
+
+    if args.ai:
+        try:
+            import torch
+        except ImportError as exc:
+            raise SystemExit("AI dependencies missing. Install studio/requirements-ai.txt first.") from exc
+        if not torch.cuda.is_available():
+            raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
     # Remove previous run assets so optional failures cannot silently reuse stale files.
@@ -49,9 +60,15 @@ def main() -> None:
         if path.is_file():
             path.unlink()
 
-    run("studio/generate_story.py", "--idea", args.idea,
-        "--format", args.format, "--length", args.length)
-    run("studio/generate_art.py")
+    if args.ai:
+        run("studio/generate_ai_story.py", "--idea", args.idea,
+            "--format", args.format, "--length", args.length,
+            "--model", args.story_model)
+        run("studio/generate_ai_art.py", "--model", args.image_model)
+    else:
+        run("studio/generate_story.py", "--idea", args.idea,
+            "--format", args.format, "--length", args.length)
+        run("studio/generate_art.py")
     run("studio/check_story.py")
     run("studio/generate_narration.py", "--voice", args.voice, optional=True)
     run("studio/generate_music.py")
