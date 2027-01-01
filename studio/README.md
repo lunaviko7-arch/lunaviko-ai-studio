@@ -92,7 +92,7 @@ After the video, subtitles, thumbnail, and metadata draft are created, run:
 
 `python studio/package_output.py`
 
-This creates `output/lunaviko_review_package.zip` containing the MP4, SRT subtitles, thumbnail, YouTube metadata draft, story JSON, and narration files when available. The Colab notebook offers this ZIP as the final optional download. It is a review bundle only; it does not publish anything.
+This creates `output/lunaviko_review_package.zip` containing the MP4, SRT subtitles, thumbnail, YouTube metadata draft, story JSON, narration files, and generated background music when available. The Colab notebook offers this ZIP as the final optional download. It is a review bundle only; it does not publish anything.
 
 
 Story length can be selected in Colab: **short** creates 5 scenes (about 20 seconds before narration expansion); **long** creates 20 scenes (about 2 minutes before narration expansion). Both are template-based first drafts and should be reviewed and edited.
