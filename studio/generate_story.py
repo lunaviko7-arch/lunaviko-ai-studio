@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Create a structured, original five-scene story draft from a user's idea.
+
+This is a deterministic, template-based starter, not an online AI model.
+It needs no API key, paid service, or network access.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def clean_idea(value: str) -> str:
+    value = re.sub(r"\s+", " ", value).strip()
+    if len(value) < 5:
+        raise ValueError("Please enter a story idea with at least 5 characters.")
+    if len(value) > 240:
+        raise ValueError("Please keep the story idea under 240 characters.")
+    return value.rstrip(".!? ")
+
+
+def make_story(idea: str) -> dict:
+    idea = clean_idea(idea)
+    subject = idea[0].lower() + idea[1:]
+    beats = [
+        (
+            f"Somewhere in a world full of wonder, {subject} began an unforgettable day.",
+            f"Wide establishing shot introducing {subject}, colourful original 3D family-cartoon animation, warm cinematic lighting."
+        ),
+        (
+            "But an unexpected problem changed everything.",
+            f"Show the main subject from this story: {subject}. A surprising but gentle challenge appears, expressive original 3D cartoon scene."
+        ),
+        (
+            "Just when things seemed difficult, a kind friend appeared.",
+            f"{subject} meets a friendly helper. Keep the main subject visually consistent; expressive original 3D cartoon characters."
+        ),
+        (
+            "Working together, they found a clever way forward.",
+            f"{subject} and the helper work together to solve the problem, dynamic cheerful original 3D cartoon scene."
+        ),
+        (
+            "The adventure ended with a happy discovery: courage and kindness make every journey brighter.",
+            f"Joyful ending for {subject} and the helper, uplifting magical atmosphere, original 3D cartoon style."
+        ),
+    ]
+    scenes = []
+    for index, (caption, visual_prompt) in enumerate(beats, start=1):
+        scenes.append({
+            "image": f"assets/scenes/scene{index}.png",
+            "caption": caption,
+            "visual_prompt": visual_prompt
+        })
+    return {
+        "title": "A LUNAVIKO Story",
+        "idea": idea,
+        "fps": 24,
+        "scene_duration_seconds": 4,
+        "resolution": [1080, 1920],
+        "scenes": scenes
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Draft a five-scene LUNAVIKO story.")
+    parser.add_argument("--idea", required=True, help="Your original story idea.")
+    parser.add_argument("--output", default=str(ROOT / "story.json"))
+    args = parser.parse_args()
+    story = make_story(args.idea)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Story draft saved: {output}")
+    print("Note: this starter uses templates, not a generative AI model.")
+
+
+if __name__ == "__main__":
+    main()
