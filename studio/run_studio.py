@@ -81,7 +81,45 @@ def main() -> None:
         run(*story_command)
         run("studio/generate_ai_art.py", "--model", args.image_model)
         if not args.no_animation:
-            run("studio/generate_ai_animation.py", "--base-model", args.image_model, optional=True)
+            animation_ok = run(
+                "studio/generate_ai_animation.py", "--base-model", args.image_model,
+                optional=True
+            )
+            # Make the fallback visible in Colab even when AnimateDiff fails
+            # before it can write its own per-scene status file (for example,
+            # model download, CUDA, or dependency errors).
+            status_path = OUTPUT / "animation_status.json"
+            if not status_path.is_file():
+                status = {
+                    "backend": "AnimateDiff",
+                    "generated": [],
+                    "failed": [{
+                        "scene": None,
+                        "reason": (
+                            "Animation stage could not complete; see the pipeline log. "
+                            "The renderer will use still artwork with camera movement."
+                        ),
+                    }],
+                    "stage_completed": False,
+                }
+                status_path.write_text(
+                    __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\\n",
+                    encoding="utf-8",
+                )
+            elif not animation_ok:
+                # Preserve any detailed status emitted by the animation script.
+                print("[LUNAVIKO] Animation fallback status saved for review.", flush=True)
+        else:
+            (OUTPUT / "animation_status.json").write_text(
+                __import__("json").dumps({
+                    "backend": "disabled",
+                    "generated": [],
+                    "failed": [],
+                    "stage_completed": True,
+                    "note": "Animation was disabled with --no-animation.",
+                }, ensure_ascii=False, indent=2) + "\\n",
+                encoding="utf-8",
+            )
     else:
         run("studio/generate_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length)
