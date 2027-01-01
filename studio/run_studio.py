@@ -46,18 +46,21 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
     return report
 
 
-def run(*command: str, optional: bool = False) -> bool:
+def run(*command: str, optional: bool = False, track_status: bool = True) -> bool:
     step_name = Path(command[0]).stem if command else "pipeline_step"
     print(f"\n[LUNAVIKO] Starting: {step_name}", flush=True)
-    record_stage(step_name, "running")
+    if track_status:
+        record_stage(step_name, "running")
     try:
         subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent, check=True)
-        record_stage(step_name, "completed")
+        if track_status:
+            record_stage(step_name, "completed")
         print(f"[LUNAVIKO] Completed: {step_name}", flush=True)
         return True
     except (OSError, subprocess.CalledProcessError) as exc:
         detail = f"{type(exc).__name__}; return code {exc.returncode}" if isinstance(exc, subprocess.CalledProcessError) else type(exc).__name__
-        record_stage(step_name, "skipped" if optional else "failed", detail)
+        if track_status:
+            record_stage(step_name, "skipped" if optional else "failed", detail)
         if optional:
             print(f"[LUNAVIKO] Optional step skipped: {step_name} ({type(exc).__name__})", flush=True)
             return False
@@ -186,7 +189,7 @@ def main() -> None:
     record_stage("pipeline", "completed", "Draft MP4 and review ZIP created; manual review still required.")
     # Refresh the ZIP so it contains the final completed stage report.
     try:
-        run("studio/package_output.py")
+        run("studio/package_output.py", track_status=False)
     except (OSError, subprocess.CalledProcessError):
         record_stage("pipeline", "failed", "Could not refresh final review package.")
         raise
