@@ -4,13 +4,13 @@ This folder contains a local video-creation starter: turning a story idea and sc
 
 ## Run in Google Colab
 
-**Easiest option:** open the [LUNAVIKO Colab Quick Start notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/main/studio/LUNAVIKO_Colab.ipynb), then choose **Runtime → Run all**. It clones/updates this repository, installs the dependencies, builds the sample MP4, and displays it. The final download snippet is optional and must be run manually if you want the ZIP saved to your device; **Runtime → Run all** will not trigger a download automatically.
+**Easiest option:** open the [LUNAVIKO Colab Quick Start notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/main/studio/LUNAVIKO_Colab.ipynb), choose **Runtime → Change runtime type → GPU**, then run the cells in order. The notebook installs the optional AI dependencies, asks for one story idea, and runs the AI story-and-art pipeline. GPU availability is not guaranteed; if no GPU is allocated, the AI run stops with a clear error. The final review ZIP download is optional and must be started manually.
 
 
 1. Open the Colab notebook linked above and run its cells in order.
 2. Install dependencies with `!pip install -r studio/requirements.txt`.
 3. Enter an original story idea and choose vertical Shorts or horizontal landscape format, plus a short or longer story draft.
-4. The notebook runs `studio/generate_art.py` to create one locally drawn cartoon illustration per scene (5 for short stories or 20 for longer stories), then runs `studio/create_video.py`.
+4. In its current default AI mode, the notebook runs `studio/generate_ai_story.py` and `studio/generate_ai_art.py` to create the story and scene illustrations, then renders the video. The offline template/procedural path remains available by running `studio/run_studio.py` without `--ai`.
 5. The result is saved to `studio/output/lunaviko_short.mp4`. The notebook also attempts to create free offline English narration with eSpeak and add it to the video; if speech setup is unavailable, it still creates a silent video.
 
 To run manually after creating a story, use `python studio/generate_art.py` followed by `python studio/create_video.py`. You can replace the generated PNG files with your own licensed artwork at any time.
@@ -26,7 +26,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 
 ## Current limitations
 
-- Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
+- The offline fallback scene artwork is generated locally with Pillow as procedural 2D illustrations. AI mode instead uses Stable Diffusion 1.5 for scene images. Neither path creates 3D character animation.
 - The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. Landscape mode keeps the complete portrait illustration centered over a softly blurred widescreen background instead of cropping the characters. It can also mix a simple original ambient soundtrack synthesized locally; this is not a full music-generation model.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
@@ -69,7 +69,7 @@ This creates `output/thumbnail_draft.jpg` using the first generated scene illust
 
 ## Offline narration
 
-The Colab notebook attempts to install the free open-source `espeak-ng` speech engine and runs:
+The pipeline attempts to install/use the free open-source `espeak-ng` speech engine and runs:
 
 `python studio/generate_narration.py`
 
@@ -100,7 +100,7 @@ Story length can be selected in Colab: **short** creates 5 scenes (about 20 seco
 
 ## Original background music
 
-The Colab notebook runs `python studio/generate_music.py` to create a gentle ambient music bed from simple synthesized tones. It is an original procedural soundtrack, not an existing song or AI music model. The renderer mixes it quietly beneath the narration when both tracks are available. Listen to the result and adjust or remove the music if you prefer a different sound.
+The pipeline runs `python studio/generate_music.py` to create a gentle ambient music bed from simple synthesized tones. It is an original procedural soundtrack, not an existing song or AI music model. The renderer mixes it quietly beneath the narration when both tracks are available. Listen to the result and adjust or remove the music if you prefer a different sound.
 
 
 ## One-prompt pipeline (new)
