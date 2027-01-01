@@ -16,6 +16,7 @@ sys.path.insert(0, str(STUDIO))
 
 import create_video
 import generate_story
+import generate_art
 import prepare_publish
 from generate_subtitles import timestamp
 
@@ -29,6 +30,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(vertical["scenes"]), 5)
         with self.assertRaises(ValueError):
             generate_story.make_story("tiny", "square")
+
+    def test_story_matched_artwork(self):
+        self.assertEqual(generate_art.detect_characters('A tiny robot helps a lost kitten'), ['robot', 'cat'])
+        scene = generate_art.make_scene(2, 'Test story', 'A tiny robot helps a lost kitten')
+        self.assertEqual(scene.size, (720, 1280))
 
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
