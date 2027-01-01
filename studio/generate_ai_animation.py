@@ -48,8 +48,8 @@ def build_prompt(story: dict, scene: dict) -> str:
     action = str(scene.get("character_motion", "the character moves naturally and reacts expressively"))
     visual = str(scene.get("visual_prompt", ""))
     return (
-        "Premium polished stylized 3D animated game-cinematic, original toy-like "
-        "slightly blocky rounded characters, expressive faces, detailed clothing, "
+        "Premium polished stylized blocky 3D game-cinematic, original game-avatar "
+        "characters with articulated square-rounded limbs, expressive faces, detailed clothing, "
         "cohesive character identity, believable 3D materials, cinematic lighting, "
         "rich detailed environment, depth of field. "
         f"Character continuity: {str(bible)[:260]}. "
