@@ -10,6 +10,7 @@ sys.path.insert(0, str(STUDIO))
 
 import generate_ai_story
 import generate_ai_art
+import generate_ai_animation
 import discover_trends
 
 
@@ -60,6 +61,24 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("amber eyes and a red scarf", prompt)
         self.assertIn("do not redesign characters", prompt)
         self.assertIn("glowing seed", prompt)
+
+    def test_animation_prompt_includes_identity_camera_and_motion(self):
+        story = {
+            "character_bible": [
+                "Milo is a small blue owl with amber eyes and a red scarf."
+            ]
+        }
+        scene = {
+            "visual_prompt": "Milo flies above a moonlit forest.",
+            "camera_direction": "low-angle tracking shot with a gentle push-in",
+            "character_motion": "Milo flaps his wings and turns toward the glowing moon."
+        }
+        prompt = generate_ai_animation.build_prompt(story, scene)
+        self.assertIn("Milo is a small blue owl", prompt)
+        self.assertIn("do not redesign", prompt)
+        self.assertIn("low-angle tracking shot", prompt)
+        self.assertIn("flaps his wings", prompt)
+        self.assertIn("smooth continuous motion", prompt)
 
     def test_ai_art_prompt_handles_string_character_bible(self):
         prompt = generate_ai_art.build_prompt(
