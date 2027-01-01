@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -24,26 +25,37 @@ def main() -> None:
     args = parser.parse_args()
 
     story = json.loads(Path(args.story).read_text(encoding="utf-8"))
+    if not isinstance(story, dict):
+        raise SystemExit("Story file must contain a JSON object.")
     scenes = story.get("scenes", [])
-    if not scenes:
+    if not isinstance(scenes, list) or not scenes:
         raise SystemExit("No scenes found in story.json.")
+    if any(not isinstance(scene, dict) for scene in scenes):
+        raise SystemExit("Every scene must be a JSON object.")
+    try:
+        default_duration = float(story.get("scene_duration_seconds", 4))
+    except (TypeError, ValueError, OverflowError):
+        raise SystemExit("Default scene duration must be a positive number.") from None
+    if not math.isfinite(default_duration) or default_duration <= 0:
+        raise SystemExit("Default scene duration must be a positive finite number.")
 
     output_dir = Path(args.out_dir)
     timing_path = output_dir / "narration_timing.json"
     durations = None
     if timing_path.is_file():
         try:
-            durations = json.loads(timing_path.read_text(encoding="utf-8")).get("scene_durations")
-            if not isinstance(durations, list) or len(durations) != len(scenes):
-                durations = None
-        except (OSError, ValueError, TypeError):
+            timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
+            candidate = timing_data.get("scene_durations") if isinstance(timing_data, dict) else None
+            if isinstance(candidate, list) and len(candidate) == len(scenes) and all(not isinstance(value, bool) for value in candidate):
+                parsed = [float(value) for value in candidate]
+                if all(math.isfinite(value) and value > 0 for value in parsed):
+                    durations = parsed
+        except (OSError, ValueError, TypeError, OverflowError):
             durations = None
-
-    default_duration = float(story.get("scene_duration_seconds", 4))
     elapsed = 0.0
     entries = []
     for index, scene in enumerate(scenes, start=1):
-        duration = float(durations[index - 1]) if durations else default_duration
+        duration = durations[index - 1] if durations else default_duration
         caption = str(scene.get("caption", "")).strip()
         if caption:
             entries.append(
