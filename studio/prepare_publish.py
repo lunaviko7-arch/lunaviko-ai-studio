@@ -51,8 +51,7 @@ def build_metadata(story: dict) -> dict:
             "image_model": story.get("image_model")
         },
         "trend_inspiration": story.get("trend_inspiration", []),
-        "trend_sources": story.get("trend_sources", [])
-        },
+        "trend_sources": story.get("trend_sources", []),
         "publishing_status": "DRAFT_ONLY — review manually; this script never uploads or publishes."
     }
 
