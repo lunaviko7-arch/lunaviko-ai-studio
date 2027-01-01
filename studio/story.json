@@ -1,0 +1,33 @@
+{
+  "title": "The Little Star Who Got Lost",
+  "fps": 24,
+  "scene_duration_seconds": 4,
+  "resolution": [1080, 1920],
+  "scenes": [
+    {
+      "image": "assets/scenes/scene1.png",
+      "caption": "Far beyond the clouds, a little star was exploring the night sky.",
+      "visual_prompt": "A tiny friendly glowing star floating above a dreamy cloud kingdom, original 3D cartoon style."
+    },
+    {
+      "image": "assets/scenes/scene2.png",
+      "caption": "A soft wind carried the little star far away from home.",
+      "visual_prompt": "The same tiny glowing star drifting gently over a magical moonlit forest, original 3D cartoon style."
+    },
+    {
+      "image": "assets/scenes/scene3.png",
+      "caption": "A kind owl offered to help the little star find its way.",
+      "visual_prompt": "A friendly wise owl meeting the same tiny glowing star on a branch, warm magical night, original 3D cartoon style."
+    },
+    {
+      "image": "assets/scenes/scene4.png",
+      "caption": "Together, they followed the brightest path across the sky.",
+      "visual_prompt": "The friendly owl and tiny glowing star travelling together through a sparkling sky, original 3D cartoon style."
+    },
+    {
+      "image": "assets/scenes/scene5.png",
+      "caption": "At last, the star found its family — and learned that kindness can light the way.",
+      "visual_prompt": "The tiny glowing star reunited with a group of friendly stars above soft clouds, joyful magical ending, original 3D cartoon style."
+    }
+  ]
+}
