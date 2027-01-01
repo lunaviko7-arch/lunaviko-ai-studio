@@ -5,7 +5,7 @@ import argparse
 import json
 import re
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 
@@ -25,21 +25,29 @@ def safe_title(story: dict) -> str:
     title = idea[:75].strip()
     return title if title else "A LUNAVIKO Story"
 
-def create_thumbnail(title: str, output: Path) -> None:
+def create_thumbnail(title: str, output: Path, artwork: Path | None = None) -> None:
     width, height = 1280, 720
-    image = Image.new("RGB", (width, height))
-    px = image.load()
-    for y in range(height):
-        t = y / (height - 1)
-        row = (int(20 + 38*t), int(25 + 22*t), int(70 + 75*t))
-        for x in range(width):
-            px[x, y] = row
+    if artwork is not None and artwork.is_file():
+        with Image.open(artwork) as source:
+            image = ImageOps.fit(source.convert("RGB"), (width, height),
+                                 method=Image.Resampling.LANCZOS)
+        shade = Image.new("RGBA", image.size, (0, 0, 0, 95))
+        image = Image.alpha_composite(image.convert("RGBA"), shade).convert("RGB")
+    else:
+        image = Image.new("RGB", (width, height))
+        px = image.load()
+        for y in range(height):
+            t = y / (height - 1)
+            row = (int(20 + 38*t), int(25 + 22*t), int(70 + 75*t))
+            for x in range(width):
+                px[x, y] = row
+        draw = ImageDraw.Draw(image)
+        for i in range(75):
+            x = (i * 173 + 29) % width
+            y = (i * 97 + 43) % height
+            r = 2 + i % 4
+            draw.ellipse((x-r,y-r,x+r,y+r), fill=(255,245,200))
     draw = ImageDraw.Draw(image)
-    for i in range(75):
-        x = (i * 173 + 29) % width
-        y = (i * 97 + 43) % height
-        r = 2 + i % 4
-        draw.ellipse((x-r,y-r,x+r,y+r), fill=(255,245,200))
     draw.rounded_rectangle((55, 65, width-55, height-65), radius=42,
                            fill=(8, 12, 32), outline=(255,255,255), width=4)
     words = re.findall(r".{1,30}(?:\s|$)", title)
@@ -91,7 +99,8 @@ def main() -> None:
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out/"youtube_metadata_draft.json").write_text(json.dumps(package,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    create_thumbnail(title, out/"thumbnail_draft.jpg")
+    first_image = ROOT / str(story.get("scenes", [{}])[0].get("image", "")) if story.get("scenes") else None
+    create_thumbnail(title, out/"thumbnail_draft.jpg", first_image)
     print(f"Metadata draft: {out/'youtube_metadata_draft.json'}")
     print(f"Thumbnail draft: {out/'thumbnail_draft.jpg'}")
     print("Nothing was uploaded or published.")
