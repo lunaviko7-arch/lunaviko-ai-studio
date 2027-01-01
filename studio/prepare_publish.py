@@ -25,6 +25,30 @@ def safe_title(story: dict) -> str:
     title = idea[:75].strip()
     return title if title else "A LUNAVIKO Story"
 
+def build_metadata(story: dict) -> dict:
+    title = safe_title(story)
+    is_shorts = story.get("video_format", "shorts") == "shorts"
+    format_hashtag = "#Shorts" if is_shorts else "#StoryVideo"
+    format_label = "vertical short" if is_shorts else "landscape story video"
+    captions = [str(s.get("caption", "")).strip() for s in story.get("scenes", [])]
+    hashtags = ["#LUNAVIKO", "#IllustratedStories", "#CartoonStory", format_hashtag]
+    description = (
+        f"{title}\\n\\n"
+        f"An original illustrated {format_label} from LUNAVIKO — Stories Beyond Imagination.\\n"
+        "A creative adventure about imagination, friendship and discovery.\\n\\n"
+        "Subscribe for more original stories.\\n\\n"
+        + " ".join(hashtags)
+    )
+    return {
+        "title": title[:100],
+        "description": description,
+        "hashtags": hashtags,
+        "tags": ["LUNAVIKO", "original illustrated story", "cartoon story video", "family friendly story"],
+        "scene_captions": captions,
+        "publishing_status": "DRAFT_ONLY — review manually; this script never uploads or publishes."
+    }
+
+
 def create_thumbnail(title: str, output: Path, artwork: Path | None = None) -> None:
     width, height = 1280, 720
     if artwork is not None and artwork.is_file():
@@ -84,23 +108,8 @@ def main() -> None:
     parser.add_argument("--out-dir", default=str(ROOT/"output"))
     args = parser.parse_args()
     story = json.loads(Path(args.story).read_text(encoding="utf-8"))
-    title = safe_title(story)
-    captions = [str(s.get("caption","")).strip() for s in story.get("scenes",[])]
-    description = (
-        f"{title}\n\n"
-        "An original animated-story concept from LUNAVIKO — Stories Beyond Imagination.\n"
-        "A short creative adventure about imagination, friendship and discovery.\n\n"
-        "Subscribe for more original stories.\n\n"
-        "#LUNAVIKO #AnimatedStories #CartoonStory #Shorts"
-    )
-    package = {
-        "title": title[:100],
-        "description": description,
-        "hashtags": ["#LUNAVIKO", "#AnimatedStories", "#CartoonStory", "#Shorts"],
-        "tags": ["LUNAVIKO", "original animated story", "cartoon story", "family friendly animation"],
-        "scene_captions": captions,
-        "publishing_status": "DRAFT_ONLY — review manually; this script never uploads or publishes."
-    }
+    package = build_metadata(story)
+    title = package["title"]
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out/"youtube_metadata_draft.json").write_text(json.dumps(package,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
