@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate original, consistent 2D cartoon scene art using Pillow only.
 
-This is an offline fallback, not an AI image model. It creates five illustrated
-PNG scenes and selects simple recurring characters from story keywords.
+This is an offline fallback, not an AI image model. It creates one illustrated
+PNG scene per story scene and selects recurring characters from story keywords.
 """
 from __future__ import annotations
 
