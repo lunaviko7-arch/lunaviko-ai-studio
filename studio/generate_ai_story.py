@@ -58,7 +58,8 @@ Return ONLY valid JSON, no markdown, with this exact shape:
   ]
 }}
 Requirements:
-- Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.\n- For short videos, make each scene one fast visual beat: narration must be concise (about 3-7 words), captions punchy, and each shot designed to read in roughly 2 seconds. Vary shot scale and angle so the edit feels lively without becoming confusing.
+- Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
+- For short videos, make each scene one fast visual beat: narration must be concise (about 3-7 words), captions punchy, and each shot designed to read in roughly 2 seconds. Vary shot scale and angle so the edit feels lively without becoming confusing.
 - Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
