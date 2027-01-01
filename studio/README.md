@@ -74,3 +74,8 @@ The Colab notebook attempts to install the free open-source `espeak-ng` speech e
 `python studio/generate_narration.py`
 
 This creates `output/narration.wav` and `output/narration_timing.json`. The renderer uses those timings so each scene stays on screen long enough for its spoken caption, then adds the narration track to the MP4. The synthetic voice can sound robotic; listen and review it. If eSpeak cannot be installed, the notebook continues and creates a silent video. No paid API, account, or voice recording is required.
+
+
+## Subtitle export
+
+Run `python studio/generate_subtitles.py` after generating narration. This creates `output/subtitles.srt`, a standard English SubRip subtitle file. When narration timing is available, subtitle timestamps match the scene-aligned narration; otherwise the script uses the default scene duration. Captions are also burned into the video frames.
