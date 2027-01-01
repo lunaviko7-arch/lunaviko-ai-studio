@@ -28,7 +28,7 @@ class AIGenerationUnitTests(unittest.TestCase):
         prompt = generate_ai_story.build_prompt(
             "A little owl finds a glowing seed", "shorts", "short"
         )
-        self.assertIn("Exactly 5 scenes", prompt)
+        self.assertIn("Exactly 10 scenes", prompt)\n        self.assertIn("3-7 words", prompt)
         self.assertIn("character", prompt.lower())
         long_prompt = generate_ai_story.build_prompt(
             "A little owl finds a glowing seed", "landscape", "long"
