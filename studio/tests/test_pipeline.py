@@ -40,6 +40,20 @@ class PipelineTests(unittest.TestCase):
         scene = generate_art.make_scene(2, 'Test story', 'A tiny robot helps a lost kitten')
         self.assertEqual(scene.size, (720, 1280))
 
+    def test_metadata_matches_video_format(self):
+        vertical = prepare_publish.build_metadata(
+            generate_story.make_story("A tiny robot helps a kitten", "shorts")
+        )
+        landscape = prepare_publish.build_metadata(
+            generate_story.make_story("A tiny robot helps a kitten", "landscape")
+        )
+        self.assertIn("#Shorts", vertical["hashtags"])
+        self.assertNotIn("#Shorts", landscape["hashtags"])
+        self.assertIn("#StoryVideo", landscape["hashtags"])
+        self.assertIn("vertical short", vertical["description"])
+        self.assertIn("landscape story video", landscape["description"])
+        self.assertTrue(vertical["publishing_status"].startswith("DRAFT_ONLY"))
+
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
         self.assertEqual(timestamp(61.2346), "00:01:01,235")
