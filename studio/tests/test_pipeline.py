@@ -27,6 +27,28 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_media_report_records_duration_dimensions_and_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "sample.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 1080x1920\\n"
+                "Stream #0:1: Audio: aac, 44100 Hz, stereo"
+            )
+            fake_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            with patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"), \\
+                 patch.object(package_output.subprocess, "run", return_value=fake_result):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "passed")
+            self.assertEqual(report["probe"]["duration_seconds"], 2.5)
+            self.assertEqual(report["probe"]["width"], 1080)
+            self.assertEqual(report["probe"]["height"], 1920)
+            self.assertTrue(report["probe"]["has_audio"])
+            self.assertEqual(report["review_status"], "checks_passed")
+            self.assertFalse(report["assets"]["subtitles.srt"]["present"])
+
     def test_trend_brief_never_leaks_api_keys_in_error_messages(self):
         secret = "test-secret-key-should-not-appear"
         with patch.object(discover_trends, "google_trends", side_effect=RuntimeError("request failed")):
