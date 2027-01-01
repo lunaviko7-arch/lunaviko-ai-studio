@@ -71,7 +71,7 @@ class PipelineTests(unittest.TestCase):
             subprocess.run([sys.executable, str(STUDIO / 'generate_subtitles.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
             srt = (output / 'subtitles.srt').read_text(encoding='utf-8')
             self.assertIn('00:00:00,000 --> 00:00:04,000', srt)
-            self.assertIn('Somewhere in a world full of wonder', srt)
+            self.assertIn('A new adventure began in a world full of wonder', srt)
             subprocess.run([sys.executable, str(STUDIO / 'prepare_publish.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
             package = json.loads((output / 'youtube_metadata_draft.json').read_text(encoding='utf-8'))
             self.assertTrue(package['publishing_status'].startswith('DRAFT_ONLY'))
