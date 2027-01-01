@@ -7,19 +7,13 @@ This folder contains the first working stage of the Shorts workflow: turning a s
 **Easiest option:** open the [LUNAVIKO Colab Quick Start notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/main/studio/LUNAVIKO_Colab.ipynb), then choose **Runtime → Run all**. It clones/updates this repository, installs the dependencies, builds the sample MP4, and displays it. The last cell is optional and downloads the test video to your device.
 
 
-1. Clone or download this repository in Colab.
-2. Install dependencies:
-
-   `!pip install -r studio/requirements.txt`
-
-3. Add your own original scene images to `studio/assets/scenes/` using the filenames in `studio/story.json`.
-4. Run:
-
-   `!python studio/create_video.py`
-
+1. Open the Colab notebook linked above and run its cells in order.
+2. Install dependencies with `!pip install -r studio/requirements.txt`.
+3. Enter an original story idea when prompted.
+4. The notebook runs `studio/generate_art.py` to create five consistent, locally drawn cartoon scene images, then runs `studio/create_video.py`.
 5. The result is saved to `studio/output/lunaviko_short.mp4`.
 
-If you have not added scene images yet, the program creates simple placeholder backgrounds so you can test the video pipeline.
+To run manually after creating a story, use `python studio/generate_art.py` followed by `python studio/create_video.py`. You can replace the generated PNG files with your own licensed artwork at any time.
 
 ## Customize a story
 
@@ -32,7 +26,8 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 
 ## Current limitations
 
-- This starter assembles scenes and captions; it does not yet generate AI images or music.
+- Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
+- The renderer assembles still images and captions; it does not yet create motion animation, narration, or music.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
@@ -65,3 +60,8 @@ After rendering, run:
 `python studio/prepare_publish.py`
 
 This creates `output/thumbnail_draft.jpg` and `output/youtube_metadata_draft.json`. They are editable drafts only. The tool does not connect to YouTube, upload, or publish. Check all metadata and the thumbnail before using them.
+
+
+## Offline illustrated scene generator
+
+`studio/generate_art.py` creates original PNG illustrations for each scene without an API key, paid credits, or external service. The recurring star and owl designs are kept consistent across the sample story. This is a lightweight visual fallback while a genuinely generative image-model option is evaluated.
