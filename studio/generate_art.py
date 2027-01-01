@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -71,7 +72,7 @@ def detect_characters(idea):
         ("owl", ("owl", "bird")),
     ]
     for kind, words in patterns:
-        if any(word in text for word in words):
+        if any(re.search(r"\\b" + re.escape(word) + r"\\b", text) for word in words):
             found.append(kind)
     if not found:
         return ["star", "owl"]
