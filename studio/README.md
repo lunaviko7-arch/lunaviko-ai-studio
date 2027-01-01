@@ -56,3 +56,12 @@ Before rendering, run:
 `python studio/check_story.py`
 
 This checks the story structure and reports missing scene images. Missing images are not fatal: the current renderer uses placeholder backgrounds for those scenes.
+
+
+## Review package: thumbnail and YouTube details
+
+After rendering, run:
+
+`python studio/prepare_publish.py`
+
+This creates `output/thumbnail_draft.jpg` and `output/youtube_metadata_draft.json`. They are editable drafts only. The tool does not connect to YouTube, upload, or publish. Check all metadata and the thumbnail before using them.
