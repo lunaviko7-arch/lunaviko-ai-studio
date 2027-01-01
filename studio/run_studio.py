@@ -170,6 +170,8 @@ def main() -> None:
     run("studio/generate_narration.py", "--voice", args.voice, optional=True)
     if not (OUTPUT / "narration.wav").is_file():
         record_stage("narration", "skipped", "No narration WAV was produced; review the pipeline log.")
+    else:
+        record_stage("narration", "completed", "Narration WAV created.")
     run("studio/generate_music.py")
     run("studio/generate_subtitles.py")
     run("studio/create_video.py")
