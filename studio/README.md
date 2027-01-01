@@ -9,7 +9,7 @@ This folder contains a local video-creation starter: turning a story idea and sc
 
 1. Open the Colab notebook linked above and run its cells in order.
 2. Install dependencies with `!pip install -r studio/requirements.txt`.
-3. Enter an original story idea and choose vertical Shorts or horizontal landscape format when prompted.
+3. Enter an original story idea and choose vertical Shorts or horizontal landscape format, plus a short or longer story draft.
 4. The notebook runs `studio/generate_art.py` to create five consistent, locally drawn cartoon scene images, then runs `studio/create_video.py`.
 5. The result is saved to `studio/output/lunaviko_short.mp4`. The notebook also attempts to create free offline English narration with eSpeak and add it to the video; if speech setup is unavailable, it still creates a silent video.
 
@@ -35,7 +35,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 
 ## Stage 2: story draft generator
 
-Run the Colab notebook and enter an original story idea when prompted. The new `studio/generate_story.py` creates a five-scene story draft and matching visual prompts in `studio/story.json`. It uses a free, local template system: it does not call a generative AI model yet and needs no API key. The video assembly cell then uses that draft to make a captioned sample video.
+Run the Colab notebook and enter an original story idea when prompted. The new `studio/generate_story.py` creates either a five-scene short or twenty-scene longer story draft and matching visual prompts in `studio/story.json`. It uses a free, local template system: it does not call a generative AI model yet and needs no API key. The video assembly cell then uses that draft to make a captioned sample video.
 
 You can also run it manually:
 
@@ -93,3 +93,6 @@ After the video, subtitles, thumbnail, and metadata draft are created, run:
 `python studio/package_output.py`
 
 This creates `output/lunaviko_review_package.zip` containing the MP4, SRT subtitles, thumbnail, YouTube metadata draft, story JSON, and narration files when available. The Colab notebook offers this ZIP as the final optional download. It is a review bundle only; it does not publish anything.
+
+
+Story length can be selected in Colab: **short** creates 5 scenes (about 20 seconds before narration expansion); **long** creates 20 scenes (about 2 minutes before narration expansion). Both are template-based first drafts and should be reviewed and edited.
