@@ -45,6 +45,11 @@ def build_metadata(story: dict) -> dict:
         "hashtags": hashtags,
         "tags": ["LUNAVIKO", "original illustrated story", "cartoon story video", "family friendly story"],
         "scene_captions": captions,
+        "content_generation": {
+            "mode": story.get("generation_mode", "procedural"),
+            "story_model": story.get("story_model"),
+            "image_model": story.get("image_model")
+        },
         "publishing_status": "DRAFT_ONLY — review manually; this script never uploads or publishes."
     }
 
