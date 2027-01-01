@@ -99,6 +99,24 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["review_status"], "needs_manual_review")
             self.assertTrue(any("No audio stream" in warning for warning in report["warnings"]))
 
+    def test_media_report_handles_probe_timeout_without_hanging_pipeline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "slow-probe.mp4"
+            video.write_bytes(b"mock-video")
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(
+                    package_output.subprocess, "run",
+                    side_effect=subprocess.TimeoutExpired("ffmpeg", 30),
+                ) as run_probe,
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "failed")
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("TimeoutExpired" in warning for warning in report["warnings"]))
+            self.assertEqual(run_probe.call_args.kwargs["timeout"], 30)
+
     def test_media_report_marks_unreadable_video_for_manual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
