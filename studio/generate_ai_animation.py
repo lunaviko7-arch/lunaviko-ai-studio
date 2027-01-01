@@ -21,6 +21,8 @@ DEFAULT_MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
 
 
 def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> None:
+    if not frames:
+        raise ValueError("Animation model returned no frames.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     writer = imageio.get_writer(
         str(destination), fps=fps, codec="libx264", quality=8,
@@ -37,6 +39,8 @@ def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> Non
             writer.append_data(__import__("numpy").asarray(image, dtype="uint8"))
     finally:
         writer.close()
+    if not destination.is_file() or destination.stat().st_size == 0:
+        raise RuntimeError("Animation clip could not be written or is empty.")
 
 
 def build_prompt(story: dict, scene: dict) -> str:
@@ -164,6 +168,9 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     try:
         for index, scene in enumerate(scenes, 1):
             destination = animation_dir / f"scene{index}.mp4"
+            # Never let a failed regeneration leave an older clip looking current.
+            if destination.exists():
+                destination.unlink()
             print(f"[LUNAVIKO] Animating scene {index}/{len(scenes)}...", flush=True)
             try:
                 prompt = build_prompt(story, scene)
@@ -195,6 +202,8 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
                 gc.collect()
                 torch.cuda.empty_cache()
             except Exception as exc:
+                if destination.exists():
+                    destination.unlink()
                 status["failed"].append({"scene": index, "reason": str(exc)[:500]})
                 # Do not leave an old clip referenced after a failed regeneration.
                 scene.pop("animation", None)

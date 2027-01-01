@@ -13,7 +13,7 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 
 ## Current implementation notes
 
-- `studio/run_studio.py` is the one-prompt orchestration entry point.
+- `studio/run_studio.py` is the one-prompt orchestration entry point and writes `output/pipeline_status.json` with per-stage running/completed/skipped/failed/fallback states. The review ZIP includes this report plus animation and trend diagnostics.
 - `studio/discover_trends.py` collects public trend signals; trend-aware mode is opt-in in the CLI and enabled in the Colab notebook.
 - `studio/LUNAVIKO_Colab.ipynb` asks for one story idea and previews the generated draft.
 - The default local path remains template-based/procedural; `--ai` selects Qwen 2.5 1.5B story generation and Stable Diffusion 1.5 image generation.
@@ -24,7 +24,7 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 ## Verification still required
 
 1. Latest GitHub Actions checks on the renderer-validation branch passed for camera-motion behavior, renderer regression coverage, animation story validation, subtitle timing, and review-package path safety. These automated checks do not prove a complete Colab session or visual quality.
-2. Run the notebook in an actual Colab runtime and inspect the MP4, audio, subtitles, thumbnail, metadata, and ZIP.
+2. Run the notebook in an actual Colab runtime and inspect the pipeline stage report, MP4, audio, subtitles, thumbnail, metadata, and ZIP.
 3. Verify trend-aware mode obtains public India signals when available, records its sources, and gracefully falls back when a source is unavailable.
 4. Fix issues found during that run before calling Stage 3 or Stage 5 complete.
 5. Run the AI notebook in Colab with GPU enabled; verify Qwen story JSON, Stable Diffusion scene images, AnimateDiff clips on the available GPU, final video/audio, and review package. Confirm model licence conditions before monetisation.

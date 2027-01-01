@@ -7,31 +7,65 @@ Hugging Face story and image models. This tool never publishes or uploads.
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "output"
+PIPELINE_STATUS = OUTPUT / "pipeline_status.json"
 
 
-def run(*command: str, optional: bool = False) -> bool:
-    step_name = Path(command[0]).name if command else "pipeline step"
+def _timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def record_stage(stage: str, status: str, detail: str = "") -> dict:
+    """Persist an honest, resumable status record for each pipeline stage."""
+    PIPELINE_STATUS.parent.mkdir(parents=True, exist_ok=True)
+    report = {"pipeline": "LUNAVIKO AI Studio", "updated_at": _timestamp(), "stages": {}}
+    if PIPELINE_STATUS.is_file():
+        try:
+            loaded = json.loads(PIPELINE_STATUS.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("stages"), dict):
+                report = loaded
+        except (OSError, json.JSONDecodeError):
+            pass
+    entry = {"status": status, "updated_at": _timestamp()}
+    if detail:
+        entry["detail"] = detail[:500]
+    report.setdefault("stages", {})[stage] = entry
+    report["updated_at"] = _timestamp()
+    PIPELINE_STATUS.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return report
+
+
+def run(*command: str, optional: bool = False, track_status: bool = True) -> bool:
+    step_name = Path(command[0]).stem if command else "pipeline_step"
     print(f"\n[LUNAVIKO] Starting: {step_name}", flush=True)
+    if track_status:
+        record_stage(step_name, "running")
     try:
-        # Unbuffered child output is important in Colab: otherwise model downloads
-        # and long-running generation can appear frozen with no visible progress.
         subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent, check=True)
+        if track_status:
+            record_stage(step_name, "completed")
         print(f"[LUNAVIKO] Completed: {step_name}", flush=True)
         return True
     except (OSError, subprocess.CalledProcessError) as exc:
+        detail = f"{type(exc).__name__}; return code {exc.returncode}" if isinstance(exc, subprocess.CalledProcessError) else type(exc).__name__
+        if track_status:
+            record_stage(step_name, "skipped" if optional else "failed", detail)
         if optional:
-            print(f"[LUNAVIKO] Optional step skipped: {step_name} ({exc})", flush=True)
+            print(f"[LUNAVIKO] Optional step skipped: {step_name} ({type(exc).__name__})", flush=True)
             return False
-        print(f"[LUNAVIKO] Failed: {step_name} ({exc})", flush=True)
+        print(f"[LUNAVIKO] Failed: {step_name} ({type(exc).__name__})", flush=True)
         raise
-
 
 
 def write_animation_status(output_dir: Path, animation_ok: bool, disabled: bool = False) -> dict:
@@ -46,8 +80,7 @@ def write_animation_status(output_dir: Path, animation_ok: bool, disabled: bool 
             "note": "Animation was disabled with --no-animation.",
         }
     elif status_path.is_file():
-        # Keep the animation generator's detailed per-scene report.
-        return __import__("json").loads(status_path.read_text(encoding="utf-8"))
+        return json.loads(status_path.read_text(encoding="utf-8"))
     else:
         status = {
             "backend": "AnimateDiff",
@@ -63,7 +96,7 @@ def write_animation_status(output_dir: Path, animation_ok: bool, disabled: bool 
         }
     output_dir.mkdir(parents=True, exist_ok=True)
     status_path.write_text(
-        __import__("json").dumps(status, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(status, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return status
@@ -93,21 +126,23 @@ def main() -> None:
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    # Remove previous run assets so optional failures cannot silently reuse stale files.
     for name in (
         "narration.wav", "narration_timing.json", "background_music.wav",
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
         "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
+        "pipeline_status.json",
     ):
         path = OUTPUT / name
         if path.is_file():
             path.unlink()
+    record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}")
 
     trend_brief = OUTPUT / "trend_brief.json"
     if args.trend_aware:
-        run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
-
+        trend_ok = run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
+        if not trend_ok:
+            record_stage("trend_inspiration", "skipped", "Trend sources unavailable; original idea remains the source.")
     if args.ai:
         story_command = ["studio/generate_ai_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length,
@@ -122,16 +157,24 @@ def main() -> None:
                 optional=True
             )
             status = write_animation_status(OUTPUT, animation_ok)
-            if not animation_ok:
-                print("[LUNAVIKO] Animation fallback status saved for review.", flush=True)
+            record_stage(
+                "animation",
+                "completed" if status.get("generated") else "fallback",
+                f"{len(status.get('generated', []))} animated clips; {len(status.get('failed', []))} fallback scenes.",
+            )
         else:
             write_animation_status(OUTPUT, animation_ok=False, disabled=True)
+            record_stage("animation", "skipped", "Disabled by --no-animation.")
     else:
         run("studio/generate_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length)
         run("studio/generate_art.py")
     run("studio/check_story.py")
     run("studio/generate_narration.py", "--voice", args.voice, optional=True)
+    if not (OUTPUT / "narration.wav").is_file():
+        record_stage("narration", "skipped", "No narration WAV was produced; review the pipeline log.")
+    else:
+        record_stage("narration", "completed", "Narration WAV created.")
     run("studio/generate_music.py")
     run("studio/generate_subtitles.py")
     run("studio/create_video.py")
@@ -141,10 +184,19 @@ def main() -> None:
     video = OUTPUT / "lunaviko_short.mp4"
     package = OUTPUT / "lunaviko_review_package.zip"
     if not video.is_file() or not package.is_file():
+        record_stage("pipeline", "failed", "Required MP4 or review ZIP is missing.")
         raise SystemExit("Pipeline did not produce the required video and review ZIP.")
+    record_stage("pipeline", "completed", "Draft MP4 and review ZIP created; manual review still required.")
+    # Refresh the ZIP so it contains the final completed stage report.
+    try:
+        run("studio/package_output.py", track_status=False)
+    except (OSError, subprocess.CalledProcessError):
+        record_stage("pipeline", "failed", "Could not refresh final review package.")
+        raise
     print("\nLUNAVIKO draft pipeline finished.")
     print(f"Video: {video}")
     print(f"Review package: {package}")
+    print(f"Stage report: {PIPELINE_STATUS}")
     print("Review the video and metadata manually. Nothing has been uploaded or published.")
 
 

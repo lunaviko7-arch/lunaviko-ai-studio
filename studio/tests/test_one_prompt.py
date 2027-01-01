@@ -19,7 +19,7 @@ class OnePromptTests(unittest.TestCase):
             output = Path(tmp)
             calls = []
 
-            def fake_run(*command, optional=False):
+            def fake_run(*command, optional=False, track_status=True):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
@@ -46,6 +46,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/create_video.py",
                     "studio/prepare_publish.py",
                     "studio/package_output.py",
+                    "studio/package_output.py",
                 ],
             )
             self.assertTrue((output / "lunaviko_short.mp4").is_file())
@@ -57,7 +58,7 @@ class OnePromptTests(unittest.TestCase):
             output = Path(tmp)
             calls = []
 
-            def fake_run(*command, optional=False):
+            def fake_run(*command, optional=False, track_status=True):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
@@ -89,6 +90,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/generate_subtitles.py",
                     "studio/create_video.py",
                     "studio/prepare_publish.py",
+                    "studio/package_output.py",
                     "studio/package_output.py",
                 ],
             )

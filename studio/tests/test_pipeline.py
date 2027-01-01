@@ -27,6 +27,111 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_animation_reader_close_failure_falls_back_to_still_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "broken.mp4"
+            clip.write_bytes(b"placeholder")
+
+            class BrokenReader:
+                def __iter__(self):
+                    return iter([])
+
+                def close(self):
+                    raise RuntimeError("decoder cleanup failed")
+
+            with patch.object(create_video.imageio, "get_reader", return_value=BrokenReader()):
+                self.assertEqual(create_video.load_animation_frames(clip), [])
+
+    def test_media_report_records_duration_dimensions_and_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "sample.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 1080x1920\n"
+                "Stream #0:1: Audio: aac, 44100 Hz, stereo"
+            )
+            fake_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", return_value=fake_result),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "passed")
+            self.assertEqual(report["probe"]["duration_seconds"], 2.5)
+            self.assertEqual(report["probe"]["width"], 1080)
+            self.assertEqual(report["probe"]["height"], 1920)
+            self.assertTrue(report["probe"]["has_audio"])
+            self.assertEqual(report["review_status"], "checks_passed")
+            self.assertFalse(report["assets"]["subtitles.srt"]["present"])
+
+    def test_media_report_flags_missing_or_empty_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            missing = package_output.build_media_report(folder / "missing.mp4", folder)
+            self.assertEqual(missing["probe"]["status"], "failed")
+            self.assertEqual(missing["review_status"], "needs_manual_review")
+            empty = folder / "empty.mp4"
+            empty.write_bytes(b"")
+            report = package_output.build_media_report(empty, folder)
+            self.assertEqual(report["video"]["size_bytes"], 0)
+            self.assertEqual(report["probe"]["status"], "failed")
+            self.assertTrue(any("missing or empty" in warning for warning in report["warnings"]))
+
+    def test_media_report_flags_missing_audio_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "silent.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 1080x1920"
+            )
+            fake_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", return_value=fake_result),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "passed")
+            self.assertFalse(report["probe"]["has_audio"])
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("No audio stream" in warning for warning in report["warnings"]))
+
+    def test_media_report_handles_probe_timeout_without_hanging_pipeline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "slow-probe.mp4"
+            video.write_bytes(b"mock-video")
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(
+                    package_output.subprocess, "run",
+                    side_effect=subprocess.TimeoutExpired("ffmpeg", 30),
+                ) as run_probe,
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "failed")
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("TimeoutExpired" in warning for warning in report["warnings"]))
+            self.assertEqual(run_probe.call_args.kwargs["timeout"], 30)
+
+    def test_media_report_marks_unreadable_video_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "unreadable.mp4"
+            video.write_bytes(b"not-a-real-video")
+            fake_result = type("ProbeResult", (), {"stderr": "Invalid data found", "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", return_value=fake_result),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "needs_review")
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(report["warnings"])
+
     def test_trend_brief_never_leaks_api_keys_in_error_messages(self):
         secret = "test-secret-key-should-not-appear"
         with patch.object(discover_trends, "google_trends", side_effect=RuntimeError("request failed")):
@@ -326,6 +431,7 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(package.is_file())
             with zipfile.ZipFile(package) as archive:
                 self.assertIn('lunaviko_short.mp4', archive.namelist())
+                self.assertIn('media_validation.json', archive.namelist())
                 self.assertIn('subtitles.srt', archive.namelist())
                 self.assertIn('thumbnail_draft.jpg', archive.namelist())
                 self.assertIn('background_music.wav', archive.namelist())
