@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 
 import imageio.v2 as imageio
-import torch
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
@@ -80,6 +79,10 @@ def build_prompt(story: dict, scene: dict) -> str:
 
 def generate(story_path: Path, base_model: str, motion_adapter: str,
              frames: int, steps: int, fps: int, seed: int) -> dict:
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("PyTorch is unavailable. Use a Colab GPU runtime with PyTorch installed.") from exc
     if not torch.cuda.is_available():
         raise RuntimeError("AnimateDiff needs a CUDA GPU. Enable GPU in Colab.")
     try:
