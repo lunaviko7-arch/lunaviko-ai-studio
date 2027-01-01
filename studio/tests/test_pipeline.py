@@ -590,6 +590,43 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("160x90", probe.stderr)
 
 
+    def test_ffmpeg_discovery_failure_keeps_silent_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            artwork = folder / "scene.png"
+            Image.new("RGB", (96, 160), (90, 120, 170)).save(artwork)
+            story_path = folder / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "FFmpeg discovery fallback test",
+                "fps": 4,
+                "scene_duration_seconds": 0.5,
+                "transition_seconds": 0,
+                "resolution": [96, 160],
+                "scenes": [{"image": str(artwork), "caption": "Fallback test"}],
+            }), encoding="utf-8")
+            output_dir = folder / "output"
+            output_dir.mkdir()
+            (output_dir / "narration.wav").write_bytes(b"audio placeholder")
+
+            output = output_dir / "silent-fallback.mp4"
+            render_temp = output.with_name(output.stem + "_rendering" + output.suffix)
+
+            class FakeWriter:
+                def append_data(self, frame):
+                    pass
+
+                def close(self):
+                    render_temp.write_bytes(b"valid silent render")
+
+            with patch.object(create_video.imageio, "get_writer", return_value=FakeWriter()), \\
+                 patch.object(create_video.imageio_ffmpeg, "get_ffmpeg_exe",
+                              side_effect=OSError("FFmpeg executable unavailable")):
+                create_video.render(story_path, output)
+
+            self.assertEqual(output.read_bytes(), b"valid silent render")
+            self.assertFalse(render_temp.exists())
+            self.assertFalse(output.with_name(output.stem + "_audio.mp4").exists())
+
     def test_audio_mux_failure_keeps_silent_video_and_cleans_partial_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
