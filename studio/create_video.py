@@ -388,7 +388,10 @@ def render(config_path: Path, output_path: Path) -> None:
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
                 "-movflags", "+faststart", str(muxed_path)
             ])
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            subprocess.run(
+                command, check=True, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, timeout=120
+            )
             if not muxed_path.is_file() or muxed_path.stat().st_size == 0:
                 raise RuntimeError("FFmpeg produced no usable audio-muxed video.")
             muxed_path.replace(output_path)
