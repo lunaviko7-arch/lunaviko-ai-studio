@@ -47,3 +47,12 @@ You can also run it manually:
 `python studio/generate_story.py --idea "A tiny robot helps a lost kitten"`
 
 The current output is a structured first draft, not a finished AI-written screenplay. Review and edit the story before production.
+
+
+## Story validation
+
+Before rendering, run:
+
+`python studio/check_story.py`
+
+This checks the story structure and reports missing scene images. Missing images are not fatal: the current renderer uses placeholder backgrounds for those scenes.
