@@ -74,15 +74,18 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
             "AI story dependencies are missing. Install studio/requirements-ai.txt first."
         ) from exc
 
-    print(f"Loading AI story model: {model_id}")
+    print(f"[LUNAVIKO] Downloading/loading story tokenizer: {model_id}", flush=True)
     tokenizer = AutoTokenizer.from_pretrained(model_id)
+    print("[LUNAVIKO] Tokenizer ready. Loading story model weights (first download may take several minutes)...", flush=True)
     dtype = torch.float16 if torch.cuda.is_available() else torch.float32
     model = AutoModelForCausalLM.from_pretrained(
         model_id, torch_dtype=dtype, low_cpu_mem_usage=True
     )
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"[LUNAVIKO] Story model weights loaded. Moving model to {device}...", flush=True)
     model.to(device)
     model.eval()
+    print("[LUNAVIKO] Story model ready. Preparing story generation...", flush=True)
     messages = [
         {"role": "system", "content": "You are a skilled original children's story writer. Follow the requested JSON schema exactly."},
         {"role": "user", "content": build_prompt(idea, video_format, length)}
