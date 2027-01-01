@@ -8,6 +8,7 @@ STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
 import generate_ai_story
+import discover_trends
 
 
 class AIGenerationUnitTests(unittest.TestCase):
@@ -35,6 +36,24 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("landscape", long_prompt)
         self.assertIn("wide horizontal 16:9 composition", long_prompt)
         self.assertIn("vertical 9:16 composition", prompt)
+        trend_prompt = generate_ai_story.build_prompt(
+            "A little owl finds a glowing seed", "shorts", "short", ["friendship stories", "cute pet videos"]
+        )
+        self.assertIn("friendship stories", trend_prompt)
+        self.assertIn("never copy a trend title", trend_prompt)
+
+
+    def test_trend_brief_uses_available_public_sources_and_records_limits(self):
+        with unittest.mock.patch.object(discover_trends, "google_trends", return_value=[
+            {"title": "Friendship stories", "source": "Google Trends"}
+        ]), unittest.mock.patch.object(discover_trends, "youtube_trends", return_value=[
+            {"title": "Popular animation videos", "source": "YouTube Data API mostPopular"}
+        ]):
+            brief = discover_trends.build_brief("IN", "fake-test-key")
+        self.assertEqual(len(brief["signals"]), 2)
+        self.assertIn("Google Trends", brief["sources"])
+        self.assertIn("YouTube Data API mostPopular", brief["sources"])
+        self.assertIn("do not copy", brief["note"])
 
 
 if __name__ == "__main__":
