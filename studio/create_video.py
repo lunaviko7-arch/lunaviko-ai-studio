@@ -277,18 +277,25 @@ def validate_scene_durations(values: object, scene_count: int) -> list[float] | 
     return durations
 
 
+def load_scene_timing(timing_path: Path, scene_count: int) -> list[float] | None:
+    """Read optional narration timing safely; malformed files use default timing."""
+    if not timing_path.is_file():
+        return None
+    try:
+        timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
+        if not isinstance(timing_data, dict):
+            return None
+        return validate_scene_durations(timing_data.get("scene_durations"), scene_count)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def render(config_path: Path, output_path: Path) -> None:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     width, height, fps, duration, transition_seconds, scenes = validate_render_config(config)
 
     timing_path = output_path.parent / "narration_timing.json"
-    timing = None
-    if timing_path.is_file():
-        try:
-            timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
-            timing = validate_scene_durations(timing_data.get("scene_durations"), len(scenes))
-        except (OSError, ValueError, TypeError):
-            timing = None
+    timing = load_scene_timing(timing_path, len(scenes))
 
     transition_frames = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
