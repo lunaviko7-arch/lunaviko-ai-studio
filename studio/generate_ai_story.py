@@ -28,16 +28,21 @@ def extract_json(text: str) -> dict:
     return data
 
 
-def build_prompt(idea: str, video_format: str, length: str) -> str:
+def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None) -> str:
     count = 5 if length == "short" else 20
     composition = (
         "wide horizontal 16:9 composition with subjects framed for a landscape video"
         if video_format == "landscape"
         else "vertical 9:16 composition with subjects framed for a portrait Shorts video"
     )
+    trend_block = ""
+    if trend_topics:
+        cleaned_topics = [str(topic).strip()[:120] for topic in trend_topics if str(topic).strip()][:10]
+        if cleaned_topics:
+            trend_block = ("\nCurrent public trend signals (broad inspiration only):\n- " + "\n- ".join(cleaned_topics) + "\n")
     return f"""Create an original, engaging, family-friendly animated story from this idea:
 {idea}
-
+{trend_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
@@ -59,11 +64,13 @@ Requirements:
 - The output video layout is {video_format}; compose every scene for a {composition}.
 - Make dialogue and narration natural, specific and emotionally engaging.
 - Do not include copyrighted characters, brands or imitate a known franchise.
+- If trend signals are provided, use at most one broad theme that genuinely fits the user's idea; never copy a trend title, script, creator, character, or distinctive style. The user's idea always has priority.
 """
 
 
 def generate(idea: str, video_format: str = "shorts", length: str = "short",
-             model_id: str = DEFAULT_MODEL) -> dict:
+             model_id: str = DEFAULT_MODEL, trend_topics: list[str] | None = None,
+             trend_sources: list[str] | None = None) -> dict:
     if video_format not in ("shorts", "landscape"):
         raise ValueError("video_format must be shorts or landscape")
     if length not in ("short", "long"):
@@ -93,7 +100,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     print("[LUNAVIKO] Story model ready. Preparing story generation...", flush=True)
     messages = [
         {"role": "system", "content": "You are a skilled original children's story writer. Follow the requested JSON schema exactly."},
-        {"role": "user", "content": build_prompt(idea, video_format, length)}
+        {"role": "user", "content": build_prompt(idea, video_format, length, trend_topics)}
     ]
     prompt_text = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
@@ -150,6 +157,8 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "video_format": video_format,
         "generation_mode": "ai",
         "story_model": model_id,
+        "trend_inspiration": trend_topics or [],
+        "trend_sources": trend_sources or [],
         "character_bible": bible,
         "fps": 24,
         "scene_duration_seconds": 4 if length == "short" else 6,
@@ -166,8 +175,18 @@ def main() -> None:
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--output", default=str(ROOT / "story.json"))
+    parser.add_argument("--trend-brief", default=None, help="Optional JSON brief from discover_trends.py")
     args = parser.parse_args()
-    story = generate(args.idea, args.format, args.length, args.model)
+    trend_topics, trend_sources = [], []
+    if args.trend_brief:
+        brief_path = Path(args.trend_brief)
+        if brief_path.is_file():
+            brief = json.loads(brief_path.read_text(encoding="utf-8"))
+            trend_topics = [item.get("title", "") for item in brief.get("signals", []) if item.get("title")]
+            trend_sources = brief.get("sources", [])
+        else:
+            print(f"Trend brief not found; continuing with the original idea only: {brief_path}")
+    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources)
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
