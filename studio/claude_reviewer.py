@@ -16,13 +16,13 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-6")
+DEFAULT_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5")
 API_VERSION = os.environ.get("ANTHROPIC_VERSION", "2026-10-21")
 MAX_FILE_CHARS = 20_000
 MAX_TOTAL_CHARS = 60_000
 
 SECRET_PATTERNS = (
-    (re.compile(r"(?i)(api[_-]?key|secret|token|password)(\s*[:=]\s*)['\"][^'\"]+['\"]"), r"\1\2'[REDACTED]'"),
+    (re.compile(r"""(?i)\b(api[_-]?key|secret|token|password)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;#]+)"""), r"\1\2'[REDACTED]'"),
     (re.compile(r"sk-ant-[A-Za-z0-9_-]{12,}"), "[REDACTED_ANTHROPIC_KEY]"),
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
 )
@@ -105,8 +105,9 @@ def main() -> int:
         raise SystemExit("Claude returned no text review.")
 
     output = (ROOT / args.output).resolve()
-    if ROOT not in output.parents:
-        raise SystemExit("Output path must stay inside the project.")
+    expected_output_dir = (ROOT / "studio" / "output").resolve()
+    if output.parent != expected_output_dir or output.name != "claude_review.md":
+        raise SystemExit("Review output is restricted to studio/output/claude_review.md.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         "# Claude code review\n\n"
