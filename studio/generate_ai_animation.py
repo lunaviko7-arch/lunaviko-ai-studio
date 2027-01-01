@@ -176,6 +176,12 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
                 torch.cuda.empty_cache()
             except Exception as exc:
                 status["failed"].append({"scene": index, "reason": str(exc)[:500]})
+                # Do not leave an old clip referenced after a failed regeneration.
+                scene.pop("animation", None)
+                story_path.write_text(
+                    json.dumps(story, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8"
+                )
                 print(f"[LUNAVIKO] Scene {index} animation failed; still artwork will be used: {exc}", flush=True)
                 gc.collect()
                 torch.cuda.empty_cache()
