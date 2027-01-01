@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 import wave
 from unittest.mock import patch
 from pathlib import Path
@@ -118,14 +119,18 @@ class PipelineTests(unittest.TestCase):
             root = Path(tmp) / "studio"
             output = root / "output"
             scene_dir = root / "assets" / "scenes"
+            animation_dir = root / "assets" / "animations"
             output.mkdir(parents=True)
             scene_dir.mkdir(parents=True)
+            animation_dir.mkdir(parents=True)
             (output / "lunaviko_short.mp4").write_bytes(b"video")
             scene_image = scene_dir / "scene1.png"
             Image.new("RGB", (32, 48), (80, 110, 180)).save(scene_image)
+            animation_clip = animation_dir / "scene1.mp4"
+            animation_clip.write_bytes(b"test-animation")
             story_path = root / "story.json"
             story_path.write_text(json.dumps({
-                "scenes": [{"image": "assets/scenes/scene1.png"}]
+                "scenes": [{"image": "assets/scenes/scene1.png", "animation": "assets/animations/scene1.mp4"}]
             }), encoding="utf-8")
             with patch.object(package_output, "ROOT", root), \
                  patch.object(sys, "argv", [
@@ -135,6 +140,7 @@ class PipelineTests(unittest.TestCase):
                 package_output.main()
             with zipfile.ZipFile(output / "lunaviko_review_package.zip") as archive:
                 self.assertIn("assets/scenes/scene1.png", archive.namelist())
+                self.assertIn("assets/animations/scene1.mp4", archive.namelist())
                 self.assertIn("lunaviko_short.mp4", archive.namelist())
 
     def test_review_zip_package(self):
