@@ -618,10 +618,12 @@ class PipelineTests(unittest.TestCase):
                 def close(self):
                     render_temp.write_bytes(b"valid silent render")
 
-            with patch.object(create_video.imageio, "get_writer", return_value=FakeWriter()), \\
-                 patch.object(create_video.imageio_ffmpeg, "get_ffmpeg_exe",
-                              side_effect=OSError("FFmpeg executable unavailable")):
-                create_video.render(story_path, output)
+            with patch.object(create_video.imageio, "get_writer", return_value=FakeWriter()):
+                with patch.object(
+                    create_video.imageio_ffmpeg, "get_ffmpeg_exe",
+                    side_effect=OSError("FFmpeg executable unavailable")
+                ):
+                    create_video.render(story_path, output)
 
             self.assertEqual(output.read_bytes(), b"valid silent render")
             self.assertFalse(render_temp.exists())
