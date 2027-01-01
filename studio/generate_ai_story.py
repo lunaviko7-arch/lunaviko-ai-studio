@@ -59,7 +59,7 @@ Return ONLY valid JSON, no markdown, with this exact shape:
 }}
 Requirements:
 - Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
-- Create original polished stylized 3D game-cinematic characters: appealing toy-like proportions, expressive faces, detailed clothing and believable 3D materials. Do not make flat 2D storybook art.
+- Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
 - Use varied cinematic shots across the story: wide establishing shots, medium tracking shots, low-angle hero shots, over-the-shoulder shots, overhead views and expressive close-ups. Do not use the same shot type in consecutive scenes.
