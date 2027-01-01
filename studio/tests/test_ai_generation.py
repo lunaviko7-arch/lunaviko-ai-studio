@@ -61,6 +61,15 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("do not redesign characters", prompt)
         self.assertIn("glowing seed", prompt)
 
+    def test_ai_art_prompt_handles_string_character_bible(self):
+        prompt = generate_ai_art.build_prompt(
+            {"character_bible": "Nori is a tiny orange fox with a green scarf."},
+            {"visual_prompt": "Nori runs through a sunny meadow."}
+        )
+        self.assertIn("Nori is a tiny orange fox", prompt)
+        self.assertIn("green scarf", prompt)
+        self.assertIn("sunny meadow", prompt)
+
     def test_trend_brief_uses_available_public_sources_and_records_limits(self):
         with unittest.mock.patch.object(discover_trends, "google_trends", return_value=[
             {"title": "Friendship stories", "source": "Google Trends"}
