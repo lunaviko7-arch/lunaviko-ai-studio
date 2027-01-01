@@ -37,13 +37,25 @@ def main() -> None:
     # stale file in assets/. Resolve paths and reject references outside studio/.
     story_path = Path(args.story).resolve()
     if story_path.is_file():
-        story = json.loads(story_path.read_text(encoding="utf-8"))
-        for scene in story.get("scenes", []):
+        try:
+            story = json.loads(story_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"Cannot read story JSON for review packaging: {exc}") from exc
+        if not isinstance(story, dict):
+            raise SystemExit("Story JSON must contain an object.")
+        scenes = story.get("scenes", [])
+        if not isinstance(scenes, list):
+            raise SystemExit("Story scenes must be a list.")
+        for scene in scenes:
+            if not isinstance(scene, dict):
+                continue
             for asset_key in ("image", "animation"):
                 asset_name = scene.get(asset_key)
-                if not asset_name:
+                if not isinstance(asset_name, str) or not asset_name.strip():
                     continue
                 asset_path = (ROOT / asset_name).resolve()
+                # Resolve symlinks before checking containment to prevent ZIP
+                # entries from escaping the studio assets directory.
                 if asset_path.is_relative_to(ROOT) and asset_path.is_file():
                     candidates.append(asset_path)
 
