@@ -40,6 +40,14 @@ def safe_source(path_text: str) -> tuple[str, str]:
     return path.relative_to(ROOT).as_posix(), text[:MAX_FILE_CHARS]
 
 
+def safe_output_path(output_text: str) -> Path:
+    output = (ROOT / output_text).resolve()
+    expected_dir = (ROOT / "studio" / "output").resolve()
+    if output.parent != expected_dir or output.name != "claude_review.md":
+        raise ValueError("Review output is restricted to studio/output/claude_review.md.")
+    return output
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Get read-only Claude code-review suggestions.")
     parser.add_argument("--task", default="Review for correctness, reliability, security, maintainability, and test gaps.")
@@ -47,6 +55,12 @@ def main() -> int:
     parser.add_argument("--output", default="studio/output/claude_review.md")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     args = parser.parse_args()
+
+    try:
+        output = safe_output_path(args.output)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
@@ -104,10 +118,6 @@ def main() -> int:
     if not review:
         raise SystemExit("Claude returned no text review.")
 
-    output = (ROOT / args.output).resolve()
-    expected_output_dir = (ROOT / "studio" / "output").resolve()
-    if output.parent != expected_output_dir or output.name != "claude_review.md":
-        raise SystemExit("Review output is restricted to studio/output/claude_review.md.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         "# Claude code review\n\n"
