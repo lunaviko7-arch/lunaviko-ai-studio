@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Create a structured, original five-scene story draft from a user's idea.
+"""Create a structured story draft from an idea using offline templates.
 
-This is a deterministic, template-based starter, not an online AI model.
-It needs no API key, paid service, or network access.
+This is a deterministic starter, not a generative AI model. It supports a
+five-scene short draft and a twenty-scene longer story draft.
 """
 from __future__ import annotations
 
@@ -23,63 +23,85 @@ def clean_idea(value: str) -> str:
     return value.rstrip(".!? ")
 
 
-def make_story(idea: str, video_format: str = "shorts") -> dict:
+def make_story(idea: str, video_format: str = "shorts", story_length: str = "short") -> dict:
     idea = clean_idea(idea)
     if video_format not in ("shorts", "landscape"):
         raise ValueError("Video format must be 'shorts' or 'landscape'.")
+    if story_length not in ("short", "long"):
+        raise ValueError("Story length must be 'short' or 'long'.")
+
     resolution = [1080, 1920] if video_format == "shorts" else [1920, 1080]
     subject = idea[0].lower() + idea[1:]
-    beats = [
-        (
-            "A new adventure began in a world full of wonder, with a surprising discovery waiting ahead.",
-            f"Wide establishing shot showing the story idea: {subject}. Colourful original family-cartoon illustration, warm cinematic lighting."
-        ),
-        (
-            "But an unexpected problem changed everything.",
-            f"Show the main subject from this story: {subject}. A surprising but gentle challenge appears, expressive original 3D cartoon scene."
-        ),
-        (
-            "Just when things seemed difficult, a kind friend appeared.",
-            f"Show the main character from this idea: {subject}, meeting a friendly helper. Keep character designs visually consistent; expressive original cartoon scene."
-        ),
-        (
-            "Working together, they found a clever way forward.",
-            f"The characters from this idea work together to solve the problem: {subject}. Dynamic cheerful original cartoon scene."
-        ),
-        (
-            "The adventure ended with a happy discovery: courage and kindness make every journey brighter.",
-            f"Joyful ending inspired by this story idea: {subject}. Uplifting magical atmosphere and original cartoon style."
-        ),
+    short_captions = [
+        "A new adventure began in a world full of wonder.",
+        "But an unexpected problem changed everything.",
+        "Just when things seemed difficult, a kind friend appeared.",
+        "Working together, they found a clever way forward.",
+        "The adventure ended with a happy discovery: courage and kindness make every journey brighter.",
     ]
+    long_captions = [
+        "Every great adventure begins with a little spark of curiosity.",
+        "Our hero discovered something unusual in a place they knew well.",
+        "At first, the discovery seemed like a wonderful surprise.",
+        "Then a small problem appeared and changed the plan.",
+        "The hero decided not to give up and looked for a solution.",
+        "The first attempt did not work, but it revealed an important clue.",
+        "A kind new friend arrived and offered to help.",
+        "Together, they explored the surroundings and gathered ideas.",
+        "They discovered that the problem was bigger than they first imagined.",
+        "For a moment, the path forward seemed unclear.",
+        "The friends paused, listened, and thought carefully.",
+        "A clever idea gave them a fresh plan.",
+        "They worked together, each using a different strength.",
+        "A final unexpected obstacle tested their teamwork.",
+        "They remembered what they had learned along the way.",
+        "With patience and courage, they solved the challenge.",
+        "The world around them felt brighter after their success.",
+        "They thanked everyone who helped during the adventure.",
+        "The friends discovered that kindness had made the biggest difference.",
+        "And so their journey ended, with another adventure waiting in the future.",
+    ]
+    captions = short_captions if story_length == "short" else long_captions
     scenes = []
-    for index, (caption, visual_prompt) in enumerate(beats, start=1):
+    for index, caption in enumerate(captions, start=1):
+        visual_prompt = (
+            f"Illustrate scene {index} of this original family-friendly story idea: {subject}. "
+            "Keep the main characters visually consistent. Use expressive characters, "
+            "clear staging, colourful cinematic lighting, and a warm storybook atmosphere."
+        )
         scenes.append({
             "image": f"assets/scenes/scene{index}.png",
             "caption": caption,
             "visual_prompt": visual_prompt
         })
+
     return {
         "title": "A LUNAVIKO Story",
         "idea": idea,
+        "story_length": story_length,
+        "video_format": video_format,
         "fps": 24,
-        "scene_duration_seconds": 4,
+        "scene_duration_seconds": 4 if story_length == "short" else 6,
         "resolution": resolution,
         "scenes": scenes
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Draft a five-scene LUNAVIKO story.")
+    parser = argparse.ArgumentParser(description="Draft a LUNAVIKO story.")
     parser.add_argument("--idea", required=True, help="Your original story idea.")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts",
                         help="Output layout: vertical Shorts or horizontal landscape video.")
+    parser.add_argument("--length", choices=("short", "long"), default="short",
+                        help="Story length: 5-scene short or 20-scene longer story.")
     parser.add_argument("--output", default=str(ROOT / "story.json"))
     args = parser.parse_args()
-    story = make_story(args.idea, args.format)
+    story = make_story(args.idea, args.format, args.length)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Story draft saved: {output}")
+    print(f"Created {len(story['scenes'])} scenes for a {args.length} story.")
     print("Note: this starter uses templates, not a generative AI model.")
 
 
