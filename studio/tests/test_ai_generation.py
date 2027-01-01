@@ -19,6 +19,22 @@ import run_studio
 
 class AIGenerationUnitTests(unittest.TestCase):
 
+    def test_pipeline_stage_report_records_and_updates_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            status_path = output / "pipeline_status.json"
+            with unittest.mock.patch.object(run_studio, "OUTPUT", output), unittest.mock.patch.object(
+                run_studio, "PIPELINE_STATUS", status_path
+            ):
+                run_studio.record_stage("generate_story", "running")
+                report = run_studio.record_stage("generate_story", "completed")
+                run_studio.record_stage("generate_narration", "skipped", "No audio file.")
+            saved = json.loads(status_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["stages"]["generate_story"]["status"], "completed")
+            self.assertEqual(saved["stages"]["generate_narration"]["status"], "skipped")
+            self.assertIn("updated_at", saved["stages"]["generate_story"])
+            self.assertEqual(saved["stages"]["generate_narration"]["detail"], "No audio file.")
+
     def test_animation_status_reports_fallback_and_disabled_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
