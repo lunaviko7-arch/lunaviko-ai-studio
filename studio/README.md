@@ -6,7 +6,7 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 ## Run in Google Colab (AI mode)
 
-1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/pipeline-stage-reporting/studio/LUNAVIKO_Colab.ipynb).
+1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/animation-empty-decode-tests/studio/LUNAVIKO_Colab.ipynb).
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
