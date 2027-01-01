@@ -355,27 +355,28 @@ def render(config_path: Path, output_path: Path) -> None:
     narration_path = output_path.parent / "narration.wav"
     music_path = output_path.parent / "background_music.wav"
     if narration_path.is_file() or music_path.is_file():
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        command = [ffmpeg, "-y", "-i", str(render_path)]
-        if narration_path.is_file():
-            command.extend(["-i", str(narration_path)])
-        if music_path.is_file():
-            command.extend(["-i", str(music_path)])
-        command.extend(["-map", "0:v:0"])
-        if narration_path.is_file() and music_path.is_file():
-            command.extend([
-                "-filter_complex",
-                "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];"
-                "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
-                "-map", "[aout]"
-            ])
-        else:
-            command.extend(["-map", "1:a:0"])
-        command.extend([
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
-            "-movflags", "+faststart", str(muxed_path)
-        ])
         try:
+            # Locate FFmpeg inside the fallback guard: even discovery can fail.
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            command = [ffmpeg, "-y", "-i", str(render_path)]
+            if narration_path.is_file():
+                command.extend(["-i", str(narration_path)])
+            if music_path.is_file():
+                command.extend(["-i", str(music_path)])
+            command.extend(["-map", "0:v:0"])
+            if narration_path.is_file() and music_path.is_file():
+                command.extend([
+                    "-filter_complex",
+                    "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];"
+                    "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+                    "-map", "[aout]"
+                ])
+            else:
+                command.extend(["-map", "1:a:0"])
+            command.extend([
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+                "-movflags", "+faststart", str(muxed_path)
+            ])
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if not muxed_path.is_file() or muxed_path.stat().st_size == 0:
                 raise RuntimeError("FFmpeg produced no usable audio-muxed video.")
