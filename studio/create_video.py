@@ -88,8 +88,9 @@ def caption_frame(image: Image.Image, caption: str) -> Image.Image:
     width, height = frame.size
     overlay = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    font = load_font(max(30, width // 22), True)
-    max_chars = max(18, width // 23)
+    font_size = max(30, min(60, height // 32))
+    font = load_font(font_size, True)
+    max_chars = max(18, width // max(16, font_size // 2))
     lines = textwrap.wrap(caption, width=max_chars)[:4]
     line_height = max(42, width // 18)
     box_height = line_height * len(lines) + 70
