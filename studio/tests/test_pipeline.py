@@ -21,10 +21,28 @@ import generate_story
 import generate_art
 import prepare_publish
 import package_output
+import discover_trends
 from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+    def test_trend_brief_never_leaks_api_keys_in_error_messages(self):
+        secret = "test-secret-key-should-not-appear"
+        with patch.object(discover_trends, "google_trends", side_effect=RuntimeError("request failed")):
+            with patch.object(discover_trends, "youtube_trends", side_effect=RuntimeError("URL included " + secret)):
+                brief = discover_trends.build_brief("in", youtube_key=secret)
+        serialized = json.dumps(brief)
+        self.assertNotIn(secret, serialized)
+        self.assertIn("RuntimeError", serialized)
+        self.assertEqual(brief["region"], "IN")
+        self.assertEqual(brief["signals"], [])
+
+    def test_trend_brief_rejects_invalid_region_code(self):
+        for region in ("", "IND", "../", "I1"):
+            with self.subTest(region=region):
+                with self.assertRaises(ValueError):
+                    discover_trends.build_brief(region)
+
     def test_story_generator_supports_both_formats(self):
         vertical = generate_story.make_story("A tiny robot helps a kitten", "shorts")
         horizontal = generate_story.make_story("A tiny robot helps a kitten", "landscape")
