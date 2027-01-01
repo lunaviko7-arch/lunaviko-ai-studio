@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Prepare a review-only YouTube metadata draft and thumbnail from story.json."""
+from __future__ import annotations
+import argparse
+import json
+import re
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent
+
+def font(size: int, bold: bool = False):
+    paths = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ]
+    for path in paths:
+        if Path(path).is_file():
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+def safe_title(story: dict) -> str:
+    idea = str(story.get("idea") or story.get("title") or "A LUNAVIKO Story")
+    idea = re.sub(r"\s+", " ", idea).strip().rstrip(".!?")
+    title = idea[:75].strip()
+    return title if title else "A LUNAVIKO Story"
+
+def create_thumbnail(title: str, output: Path) -> None:
+    width, height = 1280, 720
+    image = Image.new("RGB", (width, height))
+    px = image.load()
+    for y in range(height):
+        t = y / (height - 1)
+        row = (int(20 + 38*t), int(25 + 22*t), int(70 + 75*t))
+        for x in range(width):
+            px[x, y] = row
+    draw = ImageDraw.Draw(image)
+    for i in range(75):
+        x = (i * 173 + 29) % width
+        y = (i * 97 + 43) % height
+        r = 2 + i % 4
+        draw.ellipse((x-r,y-r,x+r,y+r), fill=(255,245,200))
+    draw.rounded_rectangle((55, 65, width-55, height-65), radius=42,
+                           fill=(8, 12, 32), outline=(255,255,255), width=4)
+    words = re.findall(r".{1,30}(?:\s|$)", title)
+    lines = []
+    current = ""
+    for word in title.split():
+        if len((current + " " + word).strip()) > 22 and current:
+            lines.append(current)
+            current = word
+        else:
+            current = (current + " " + word).strip()
+    if current:
+        lines.append(current)
+    lines = lines[:3]
+    f = font(72, True)
+    line_h = 92
+    start_y = (height - len(lines)*line_h)//2
+    for i, line in enumerate(lines):
+        draw.text((width//2, start_y+i*line_h), line, font=f, fill="white",
+                  anchor="mm", stroke_width=3, stroke_fill=(0,0,0))
+    draw.text((width//2, height-112), "LUNAVIKO • STORIES BEYOND IMAGINATION",
+              font=font(25, True), fill=(255,220,130), anchor="mm")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output, quality=92)
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--story", default=str(ROOT/"story.json"))
+    parser.add_argument("--out-dir", default=str(ROOT/"output"))
+    args = parser.parse_args()
+    story = json.loads(Path(args.story).read_text(encoding="utf-8"))
+    title = safe_title(story)
+    captions = [str(s.get("caption","")).strip() for s in story.get("scenes",[])]
+    description = (
+        f"{title}\n\n"
+        "An original animated-story concept from LUNAVIKO — Stories Beyond Imagination.\n"
+        "A short creative adventure about imagination, friendship and discovery.\n\n"
+        "Subscribe for more original stories.\n\n"
+        "#LUNAVIKO #AnimatedStories #CartoonStory #Shorts"
+    )
+    package = {
+        "title": title[:100],
+        "description": description,
+        "hashtags": ["#LUNAVIKO", "#AnimatedStories", "#CartoonStory", "#Shorts"],
+        "tags": ["LUNAVIKO", "original animated story", "cartoon story", "family friendly animation"],
+        "scene_captions": captions,
+        "publishing_status": "DRAFT_ONLY — review manually; this script never uploads or publishes."
+    }
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out/"youtube_metadata_draft.json").write_text(json.dumps(package,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    create_thumbnail(title, out/"thumbnail_draft.jpg")
+    print(f"Metadata draft: {out/'youtube_metadata_draft.json'}")
+    print(f"Thumbnail draft: {out/'thumbnail_draft.jpg'}")
+    print("Nothing was uploaded or published.")
+
+if __name__ == "__main__":
+    main()
