@@ -9,7 +9,7 @@ import wave
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image
+from PIL import Image, ImageChops
 
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
@@ -63,6 +63,15 @@ class PipelineTests(unittest.TestCase):
         landscape = generate_art.landscape_canvas(portrait)
         self.assertEqual(portrait.size, (720, 1280))
         self.assertEqual(landscape.size, (1280, 720))
+
+    def test_cinematic_animation_sampling_and_word_caption(self):
+        first = Image.new("RGB", (240, 426), (0, 0, 0))
+        second = Image.new("RGB", (240, 426), (200, 0, 0))
+        middle = create_video.sample_animation([first, second], 0.25)
+        self.assertEqual(middle.getpixel((10, 10))[0], 100)
+
+        captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
+        self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
 
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
