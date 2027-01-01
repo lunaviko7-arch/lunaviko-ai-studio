@@ -77,14 +77,24 @@ def build_prompt(story: dict, scene: dict) -> str:
     )
 
 
+def validate_options(frames: int, steps: int, fps: int, video_format: str) -> None:
+    """Reject invalid animation settings before loading large GPU models."""
+    if frames < 8 or frames > 24:
+        raise ValueError("AnimateDiff frame count must be between 8 and 24.")
+    if steps < 1 or steps > 50:
+        raise ValueError("AnimateDiff inference steps must be between 1 and 50.")
+    if fps < 1 or fps > 24:
+        raise ValueError("Animation FPS must be between 1 and 24.")
+    if video_format not in ("shorts", "landscape"):
+        raise ValueError("Story video_format must be shorts or landscape.")
+
+
 def generate(story_path: Path, base_model: str, motion_adapter: str,
              frames: int, steps: int, fps: int, seed: int) -> dict:
     try:
         import torch
     except ImportError as exc:
         raise RuntimeError("PyTorch is unavailable. Use a Colab GPU runtime with PyTorch installed.") from exc
-    if not torch.cuda.is_available():
-        raise RuntimeError("AnimateDiff needs a CUDA GPU. Enable GPU in Colab.")
     try:
         from diffusers import AnimateDiffPipeline, DDIMScheduler, MotionAdapter
     except ImportError as exc:
@@ -96,9 +106,10 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     scenes = story.get("scenes", [])
     if not scenes:
         raise ValueError("Story contains no scenes.")
-    if frames < 8 or frames > 24:
-        raise ValueError("AnimateDiff frame count must be between 8 and 24.")
     video_format = story.get("video_format", "shorts")
+    validate_options(frames, steps, fps, video_format)
+    if not torch.cuda.is_available():
+        raise RuntimeError("AnimateDiff needs a CUDA GPU. Enable GPU in Colab.")
     frame_size = (384, 672) if video_format == "shorts" else (672, 384)
 
     print(f"[LUNAVIKO] Loading AnimateDiff motion adapter: {motion_adapter}", flush=True)
