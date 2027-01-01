@@ -21,6 +21,8 @@ jobs:
           sudo apt-get install -y espeak-ng
       - name: Install Python dependencies
         run: python -m pip install -r studio/requirements.txt
+      - name: Validate Colab notebook structure
+        run: python -c "import json; p='studio/LUNAVIKO_Colab.ipynb'; n=json.load(open(p, encoding='utf-8')); assert n.get('cells') and n['cells'][-1]['cell_type']=='markdown'; print('Colab notebook JSON and optional-download cell are valid.')"
       - name: Run pipeline tests
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story
