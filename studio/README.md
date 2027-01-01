@@ -27,7 +27,7 @@ Keep character descriptions consistent across all scene prompts. Use only artwor
 ## Current limitations
 
 - Scene artwork is generated locally with Pillow as procedural 2D illustrations. This is not a generative AI image model and is not 3D animation.
-- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. Background music is not included.
+- The renderer adds gentle Ken Burns-style zoom/pan motion and short scene fades to still illustrations. It can mux optional scene-aligned eSpeak narration into the MP4. This is basic 2D camera movement, not character animation or 3D animation. It can also mix a simple original ambient soundtrack synthesized locally; this is not a full music-generation model.
 - It does not upload or publish anything to YouTube.
 - Review every video for accuracy, quality, and rights before deciding whether to publish.
 - No paid API, subscription, or secret key is required for this local assembly step.
@@ -96,3 +96,8 @@ This creates `output/lunaviko_review_package.zip` containing the MP4, SRT subtit
 
 
 Story length can be selected in Colab: **short** creates 5 scenes (about 20 seconds before narration expansion); **long** creates 20 scenes (about 2 minutes before narration expansion). Both are template-based first drafts and should be reviewed and edited.
+
+
+## Original background music
+
+The Colab notebook runs `python studio/generate_music.py` to create a gentle ambient music bed from simple synthesized tones. It is an original procedural soundtrack, not an existing song or AI music model. The renderer mixes it quietly beneath the narration when both tracks are available. Listen to the result and adjust or remove the music if you prefer a different sound.
