@@ -192,13 +192,14 @@ def load_animation_frames(path: Path) -> list[Image.Image]:
         reader = imageio.get_reader(str(path))
         for array in reader:
             frames.append(Image.fromarray(np.asarray(array)).convert("RGB"))
-    except (OSError, ValueError, RuntimeError) as exc:
+    except Exception as exc:
+        # Decoder backends can raise different exception types while yielding frames.
         read_error = exc
     finally:
         if reader is not None:
             try:
                 reader.close()
-            except (OSError, ValueError, RuntimeError) as exc:
+            except Exception as exc:
                 if read_error is None:
                     read_error = exc
     if read_error is not None:
