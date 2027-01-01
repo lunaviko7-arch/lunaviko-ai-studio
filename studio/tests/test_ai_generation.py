@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 STUDIO = Path(__file__).resolve().parents[1]
