@@ -101,6 +101,26 @@ class PipelineTests(unittest.TestCase):
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
 
+    def test_camera_motion_is_bounded_and_directionally_distinct(self):
+        import numpy as np
+        pixels = np.zeros((96, 64, 3), dtype=np.uint8)
+        for y in range(96):
+            for x in range(64):
+                pixels[y, x] = (x * 4, y * 2, (x + y) % 256)
+        source = Image.fromarray(pixels, "RGB")
+        left = create_video.motion_frame(source, 0.5, 0, "pan left")
+        right = create_video.motion_frame(source, 0.5, 0, "pan right")
+        push = create_video.motion_frame(source, 0.5, 0, "push-in")
+        pull = create_video.motion_frame(source, 0.5, 0, "pull-back")
+        self.assertEqual(left.size, source.size)
+        self.assertEqual(right.size, source.size)
+        self.assertIsNotNone(ImageChops.difference(left, right).getbbox())
+        self.assertIsNotNone(ImageChops.difference(push, pull).getbbox())
+        # Out-of-range and non-finite progress must not produce invalid crops.
+        for progress in (-10, 10, float("nan"), float("inf")):
+            frame = create_video.motion_frame(source, progress, 0, "push-in")
+            self.assertEqual(frame.size, source.size)
+
     def test_animation_sampling_ping_pongs_without_mutating_source_frames(self):
         frames = [
             Image.new("RGB", (8, 8), (0, 0, 0)),
