@@ -32,12 +32,10 @@ def make_pipeline(model_id: str):
         )
     print(f"Loading AI image model: {model_id}")
     pipe = StableDiffusionPipeline.from_pretrained(
-        model_id, torch_dtype=torch.float16, use_safetensors=True,
-        safety_checker=None, requires_safety_checker=False
+        model_id, torch_dtype=torch.float16, use_safetensors=True
     )
     # Sequential offload is slower but supports lower-memory Colab GPUs.
     pipe.enable_sequential_cpu_offload()
-    pipe.enable_attention_slicing()
     pipe.set_progress_bar_config(disable=False)
     return pipe
 
