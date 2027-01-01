@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -12,9 +14,43 @@ import generate_ai_story
 import generate_ai_art
 import generate_ai_animation
 import discover_trends
+import run_studio
 
 
 class AIGenerationUnitTests(unittest.TestCase):
+
+    def test_animation_status_reports_fallback_and_disabled_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            fallback = run_studio.write_animation_status(output, animation_ok=False)
+            self.assertEqual(fallback["backend"], "AnimateDiff")
+            self.assertFalse(fallback["stage_completed"])
+            self.assertIn("still artwork", fallback["failed"][0]["reason"])
+            saved = json.loads((output / "animation_status.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved, fallback)
+
+            disabled = run_studio.write_animation_status(
+                output, animation_ok=False, disabled=True
+            )
+            self.assertEqual(disabled["backend"], "disabled")
+            self.assertTrue(disabled["stage_completed"])
+            self.assertIn("--no-animation", disabled["note"])
+
+    def test_animation_status_preserves_detailed_generator_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            output.mkdir(exist_ok=True)
+            expected = {
+                "backend": "AnimateDiff",
+                "generated": ["assets/animations/scene1.mp4"],
+                "failed": [{"scene": 2, "reason": "out of memory"}],
+            }
+            (output / "animation_status.json").write_text(
+                json.dumps(expected), encoding="utf-8"
+            )
+            actual = run_studio.write_animation_status(output, animation_ok=False)
+            self.assertEqual(actual, expected)
+
     def test_extract_json_with_surrounding_text_and_fence(self):
         parsed = generate_ai_story.extract_json(
             'Here is the result:\n```json\n{"title":"A Star","scenes":[]}\n```'
