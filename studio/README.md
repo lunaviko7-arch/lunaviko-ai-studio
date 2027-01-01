@@ -102,4 +102,4 @@ See the repository-root [ROADMAP.md](../ROADMAP.md) for the six-stage progress t
 - `studio/generate_subtitles.py` — SRT subtitle export.
 - `studio/prepare_publish.py` — review-only thumbnail and metadata drafts.
 - `studio/package_output.py` — ZIP review package.
-- `studio/run_studio.py` — one-prompt pipeline orchestration.
+- `studio/run_studio.py` — one-prompt pipeline orchestration.\n- `studio/discover_trends.py` — public trend signal collection for India.
