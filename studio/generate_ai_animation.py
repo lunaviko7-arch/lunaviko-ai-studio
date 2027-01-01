@@ -2,7 +2,7 @@
 """Generate short 3D-style animated scene clips with AnimateDiff.
 
 This is an optional GPU stage. On a low-memory Colab GPU it uses sequential
-CPU offload and conservative 384x672 / 16-frame generation. If it cannot run,
+CPU offload and conservative 384x672 / 16-frame generation with a modest inference-step budget. If it cannot run,
 the renderer still produces the camera-motion version from the scene artwork.
 """
 from __future__ import annotations
@@ -170,8 +170,8 @@ def main() -> None:
     parser.add_argument("--story", default=str(ROOT / "story.json"))
     parser.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
     parser.add_argument("--motion-adapter", default=DEFAULT_MOTION_ADAPTER)
-    parser.add_argument("--frames", type=int, default=12)
-    parser.add_argument("--steps", type=int, default=8)
+    parser.add_argument("--frames", type=int, default=16)
+    parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--fps", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42027)
     args = parser.parse_args()
