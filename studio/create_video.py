@@ -9,8 +9,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
+import subprocess
 import textwrap
 from pathlib import Path
+
+import imageio_ffmpeg
 
 import imageio.v2 as imageio
 import numpy as np
@@ -114,8 +118,17 @@ def render(config_path: Path, output_path: Path) -> None:
     if width <= 0 or height <= 0 or fps <= 0 or duration <= 0:
         raise ValueError("Resolution, fps, and scene duration must be positive.")
 
-    frames_per_scene = max(1, int(fps * duration))
-    transition_frames = min(frames_per_scene // 2, max(0, int(fps * transition_seconds)))
+    timing_path = output_path.parent / "narration_timing.json"
+    timing = None
+    if timing_path.is_file():
+        try:
+            timing = json.loads(timing_path.read_text(encoding="utf-8")).get("scene_durations")
+            if not isinstance(timing, list) or len(timing) != len(scenes):
+                timing = None
+        except (OSError, ValueError, TypeError):
+            timing = None
+
+    transition_frames = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = imageio.get_writer(
         str(output_path), fps=fps, codec="libx264", quality=8,
@@ -124,6 +137,9 @@ def render(config_path: Path, output_path: Path) -> None:
     try:
         previous = None
         for index, scene in enumerate(scenes):
+            scene_duration = float(timing[index]) if timing else duration
+            frames_per_scene = max(1, int(fps * scene_duration))
+            transition_frames = min(frames_per_scene // 2, max(0, int(fps * transition_seconds)))
             image_path = ROOT / scene.get("image", "")
             if image_path.is_file():
                 with Image.open(image_path) as source:
@@ -146,6 +162,21 @@ def render(config_path: Path, output_path: Path) -> None:
             previous = current
     finally:
         writer.close()
+    narration_path = output_path.parent / "narration.wav"
+    if narration_path.is_file():
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        muxed_path = output_path.with_name(output_path.stem + "_audio.mp4")
+        command = [
+            ffmpeg, "-y", "-i", str(output_path), "-i", str(narration_path),
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
+            str(muxed_path)
+        ]
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        muxed_path.replace(output_path)
+        print(f"Narration added: {narration_path}")
+    else:
+        print("No narration WAV found; keeping the video silent.")
     print(f"Video created: {output_path}")
 
 
