@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a vertical story video with gentle camera motion and soft transitions.
+"""Create a portrait or landscape story video with gentle camera motion and soft transitions.
 
 Uses local scene images only. It does not call paid APIs or publish videos.
 If a scene image is missing, a simple illustrated placeholder is generated.
@@ -206,7 +206,7 @@ def render(config_path: Path, output_path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build a vertical story video with gentle motion.")
+    parser = argparse.ArgumentParser(description="Build a portrait or landscape story video with gentle motion.")
     parser.add_argument("--story", default=str(ROOT / "story.json"))
     parser.add_argument("--output", default=str(ROOT / "output" / "lunaviko_short.mp4"))
     args = parser.parse_args()
