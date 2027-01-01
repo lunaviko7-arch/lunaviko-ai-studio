@@ -184,6 +184,15 @@ def main() -> None:
         record_stage("pipeline", "failed", "Required MP4 or review ZIP is missing.")
         raise SystemExit("Pipeline did not produce the required video and review ZIP.")
     record_stage("pipeline", "completed", "Draft MP4 and review ZIP created; manual review still required.")
+    # Refresh the ZIP so it contains the final completed stage report.
+    try:
+        subprocess.run(
+            [sys.executable, "-u", "studio/package_output.py"],
+            cwd=ROOT.parent, check=True
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        record_stage("pipeline", "failed", f"Could not refresh final review package: {type(exc).__name__}")
+        raise
     print("\nLUNAVIKO draft pipeline finished.")
     print(f"Video: {video}")
     print(f"Review package: {package}")
