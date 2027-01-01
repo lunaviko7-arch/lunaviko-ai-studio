@@ -138,7 +138,7 @@ def render(config_path: Path, output_path: Path) -> None:
         previous = None
         for index, scene in enumerate(scenes):
             scene_duration = float(timing[index]) if timing else duration
-            frames_per_scene = max(1, int(fps * scene_duration))
+            frames_per_scene = max(1, math.ceil(fps * scene_duration))
             transition_frames = min(frames_per_scene // 2, max(0, int(fps * transition_seconds)))
             image_path = ROOT / scene.get("image", "")
             if image_path.is_file():
