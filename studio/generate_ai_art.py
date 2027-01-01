@@ -107,6 +107,14 @@ def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
         del pipe
         gc.collect()
         __import__("torch").cuda.empty_cache()
+
+    # Record which image model produced the scene files for review provenance.
+    story["generation_mode"] = "ai"
+    story["image_model"] = model_id
+    story_path.write_text(
+        json.dumps(story, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8"
+    )
     return output_paths
 
 
