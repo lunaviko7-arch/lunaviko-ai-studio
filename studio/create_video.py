@@ -187,16 +187,23 @@ def load_animation_frames(path: Path) -> list[Image.Image]:
         return []
     frames: list[Image.Image] = []
     reader = None
+    read_error = None
     try:
         reader = imageio.get_reader(str(path))
         for array in reader:
             frames.append(Image.fromarray(np.asarray(array)).convert("RGB"))
     except (OSError, ValueError, RuntimeError) as exc:
-        print(f"Could not read animation clip {path}; using still art: {exc}")
-        return []
+        read_error = exc
     finally:
         if reader is not None:
-            reader.close()
+            try:
+                reader.close()
+            except (OSError, ValueError, RuntimeError) as exc:
+                if read_error is None:
+                    read_error = exc
+    if read_error is not None:
+        print(f"Could not read animation clip {path}; using still art: {read_error}")
+        return []
     return frames
 
 
