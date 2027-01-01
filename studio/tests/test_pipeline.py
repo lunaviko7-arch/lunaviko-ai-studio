@@ -54,6 +54,12 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("landscape story video", landscape["description"])
         self.assertTrue(vertical["publishing_status"].startswith("DRAFT_ONLY"))
 
+    def test_landscape_artwork_preserves_portrait_scene(self):
+        portrait = generate_art.make_scene(0, "Landscape test", "A tiny robot helps a kitten")
+        landscape = generate_art.landscape_canvas(portrait)
+        self.assertEqual(portrait.size, (720, 1280))
+        self.assertEqual(landscape.size, (1280, 720))
+
     def test_srt_timestamp_rounding(self):
         self.assertEqual(timestamp(0), "00:00:00,000")
         self.assertEqual(timestamp(61.2346), "00:01:01,235")
