@@ -21,8 +21,25 @@ jobs:
           sudo apt-get install -y espeak-ng
       - name: Install Python dependencies
         run: python -m pip install -r studio/requirements.txt
-      - name: Validate Colab notebook structure
-        run: python -c "import json; p='studio/LUNAVIKO_Colab.ipynb'; n=json.load(open(p, encoding='utf-8')); assert n.get('cells') and n['cells'][-1]['cell_type']=='markdown'; print('Colab notebook JSON and optional-download cell are valid.')"
+      - name: Validate Colab notebook structure and setup
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("studio/LUNAVIKO_Colab.ipynb")
+          notebook = json.loads(path.read_text(encoding="utf-8"))
+          cells = notebook.get("cells", [])
+          assert cells and cells[-1]["cell_type"] == "markdown", "Optional download instructions must remain last."
+          code = "\\n".join("".join(cell.get("source", [])) for cell in cells if cell.get("cell_type") == "code")
+          required = [
+              "git", "clone", "lunaviko-ai-studio", "os.chdir(REPO_DIR)",
+              "studio/requirements.txt", "studio/requirements-ai.txt",
+              "torch.cuda.is_available()",
+          ]
+          missing = [item for item in required if item not in code]
+          assert not missing, f"Colab setup is missing required steps: {missing}"
+          print("Colab notebook JSON, repository bootstrap, dependency checks, and GPU guard are valid.")
+          PY
       - name: Compile one-prompt and AI generation scripts
         run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py
       - name: Run pipeline tests
