@@ -86,6 +86,25 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn('subtitles.srt', archive.namelist())
                 self.assertIn('thumbnail_draft.jpg', archive.namelist())
 
+    def test_offline_narration_cli(self):
+        import shutil
+        if not (shutil.which('espeak-ng') or shutil.which('espeak')):
+            self.skipTest('eSpeak is not installed in this environment')
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            story_path = folder / 'story.json'
+            story_path.write_text(json.dumps(generate_story.make_story('A small owl finds a star')), encoding='utf-8')
+            output = folder / 'output'
+            subprocess.run([sys.executable, str(STUDIO / 'generate_narration.py'), '--story', str(story_path), '--out-dir', str(output)], check=True, capture_output=True, text=True)
+            audio_path = output / 'narration.wav'
+            timing_path = output / 'narration_timing.json'
+            self.assertTrue(audio_path.is_file())
+            timing = json.loads(timing_path.read_text(encoding='utf-8'))
+            self.assertEqual(len(timing['scene_durations']), 5)
+            with wave.open(str(audio_path), 'rb') as audio:
+                self.assertEqual(audio.getnchannels(), 1)
+                self.assertGreater(audio.getnframes(), 0)
+
     def test_video_render_and_audio_mux(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
