@@ -113,6 +113,15 @@ def validate_production_project(project: dict) -> dict:
             speaker = line.get("speaker_id")
             if speaker is not None and speaker not in character_ids:
                 raise ValueError(f"Dialogue references unknown speaker: {speaker}")
+            offset = line.get("start_offset_seconds", 0.0)
+            line_duration = line.get("duration_seconds")
+            if isinstance(offset, bool) or not isinstance(offset, (int, float)) or not math.isfinite(offset) or offset < 0 or offset >= duration:
+                raise ValueError(f"scenes[{index}].dialogue[{d_index}].start_offset_seconds must be within the scene.")
+            if line_duration is not None and (isinstance(line_duration, bool) or not isinstance(line_duration, (int, float)) or not math.isfinite(line_duration) or line_duration <= 0 or offset + line_duration > duration + 1e-6):
+                raise ValueError(f"scenes[{index}].dialogue[{d_index}].duration_seconds must fit inside the scene.")
+            emotion = line.get("emotion", "neutral")
+            if emotion not in {"neutral", "happy", "excited", "surprised", "worried", "sad", "curious", "angry"}:
+                raise ValueError(f"scenes[{index}].dialogue[{d_index}].emotion is unsupported: {emotion}")
         shot_count += 1
 
     return {
