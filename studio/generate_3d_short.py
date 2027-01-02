@@ -171,6 +171,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.output.is_file() or args.output.stat().st_size == 0:
         print("Blender exited without creating the MP4.", file=sys.stderr)
         return 2
+    if project_file is not None and (not project_file.is_file() or project_file.stat().st_size == 0):
+        print("Blender render completed without creating the requested editable .blend project.", file=sys.stderr)
+        return 6
     if args.narration_audio or args.subtitles:
         ffmpeg = shutil.which(args.ffmpeg)
         if not ffmpeg:
