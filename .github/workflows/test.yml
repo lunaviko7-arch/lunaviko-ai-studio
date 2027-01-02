@@ -13,10 +13,8 @@ on:
       - ".github/copilot-instructions.md"
   workflow_dispatch:
 
-# Keep the latest queued/running attempt; do not cancel work already in progress.
-concurrency:
-  group: lunaviko-first-short-${{ github.head_ref || github.ref }}
-  cancel-in-progress: false
+# No concurrency group: GitHub's pending-run replacement could otherwise
+# discard a queued render when another commit arrives.
 
 jobs:
   checks:
