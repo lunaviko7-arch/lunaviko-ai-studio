@@ -68,6 +68,12 @@ def main() -> int:
         print(str(exc), file=sys.stderr)
         return 2
 
+    # The hosted Claude API is a paid service. Require a second, explicit opt-in
+    # so an accidentally-present key can never trigger a billable request.
+    if os.environ.get("LUNAVIKO_ALLOW_PAID_CLAUDE_API") != "1":
+        print("Claude API is paid and disabled by default. No request was sent. Set LUNAVIKO_ALLOW_PAID_CLAUDE_API=1 only after an adult has reviewed the cost.", file=sys.stderr)
+        return 2
+
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         print("Claude review is optional. Set ANTHROPIC_API_KEY in the environment to enable it.", file=sys.stderr)
