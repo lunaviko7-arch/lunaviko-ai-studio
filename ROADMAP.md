@@ -30,3 +30,9 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 5. Fix issues found in the real render before marking Video Production or One-Prompt Automation complete.
 6. Keep YouTube publishing behind explicit user review and approval. No automatic upload.
 7. Defer advanced anime-specific work until the YouTube-first production workflow has passed its real-render review.
+
+## Current 3D Shorts direction (Phase 1)
+
+The immediate visual target is original, block-avatar 3D storytelling for vertical YouTube Shorts. Anime production is intentionally deferred. A separate experimental Blender renderer now exists at `studio/generate_3d_short.py` with a procedural two-character forest scene, simple waving gestures, lighting, and a vertical H.264 render path. The Colab notebook includes an opt-in cell (`ENABLE_BLOCK_3D_SHORT = True`) for trying it without replacing the existing AI-image workflow.
+
+This 3D prototype is not yet a complete Shorts creator. Remaining acceptance work: render successfully in Colab, inspect the MP4, add reusable character profiles/rigs, improve movement and facial acting, create a story-to-shot system, integrate voice/audio/subtitles, validate video/audio streams, and complete a human review. CI passing covers syntax and automated tests, not the actual Blender render. The assistant foundation is paused while the user's friend builds their assistant; integrate only after both sides are reviewed.
