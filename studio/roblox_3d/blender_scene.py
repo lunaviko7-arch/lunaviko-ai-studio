@@ -125,6 +125,29 @@ def animate_mouth(mouth, end_frame, start_frame=1):
     mouth.scale.z = 0.8
     mouth.keyframe_insert(data_path="scale", frame=end_frame)
 
+def animate_dialogue_mouth(mouth, start_frame, end_frame, narration):
+    """Approximate mouth-open cues across a narration line; not audio/phoneme sync."""
+    words = str(narration or "").split()
+    if not words or end_frame <= start_frame:
+        return
+    weights = [max(1, sum(char.isalnum() for char in word)) for word in words]
+    total = sum(weights)
+    span = end_frame - start_frame
+    cursor = float(start_frame)
+    mouth.scale.z = 0.75
+    mouth.keyframe_insert(data_path="scale", frame=start_frame)
+    for word, weight in zip(words, weights):
+        word_end = cursor + span * weight / total
+        mid = (cursor + word_end) / 2
+        mouth.scale.z = 1.9
+        mouth.keyframe_insert(data_path="scale", frame=max(start_frame, round(mid)))
+        mouth.scale.z = 0.75
+        mouth.keyframe_insert(data_path="scale", frame=max(start_frame, round(word_end)))
+        cursor = word_end
+    mouth.scale.z = 0.75
+    mouth.keyframe_insert(data_path="scale", frame=end_frame)
+
+
 def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
     # Alternating mouth shapes are a stylized expression cue, not phoneme lip-sync.
     for frame, scale in ((start_frame, 0.75), (start_frame + 6, 1.8),
@@ -375,6 +398,13 @@ def main():
                 tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
                 tracking_camera.data.lens = 52
                 tracking_camera.data.keyframe_insert(data_path="lens", frame=end_frame)
+            # Animate only the named speaker. Text-derived timing is an approximation;
+            # audio waveform/phoneme alignment is not implemented yet.
+            speaker = str(shot.get("speaker_id") or "").strip().lower()
+            if speaker in hero_names:
+                animate_dialogue_mouth(hero_mouth, frame, end_frame, shot.get("narration", ""))
+            elif speaker in friend_names:
+                animate_dialogue_mouth(friend_mouth, frame, end_frame, shot.get("narration", ""))
             if target in hero_names:
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
             elif target in friend_names:
