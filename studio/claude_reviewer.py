@@ -22,7 +22,13 @@ MAX_FILE_CHARS = 20_000
 MAX_TOTAL_CHARS = 60_000
 
 SECRET_PATTERNS = (
-    (re.compile(r"""(?i)\b(api[_-]?key|secret|token|password)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;#]+)"""), r"\1\2'[REDACTED]'"),
+    # Assignment-style secrets, including common camelCase and snake_case names.
+    (re.compile(r"""(?i)\b(api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|secret|token|password)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;#]+)"""), r"\1\2'[REDACTED]'"),
+    # Common credential formats that may appear outside assignments.
+    (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{12,}"), "Bearer [REDACTED_TOKEN]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_ACCESS_KEY]"),
+    (re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"), "[REDACTED_JWT]"),
     (re.compile(r"sk-ant-[A-Za-z0-9_-]{12,}"), "[REDACTED_ANTHROPIC_KEY]"),
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
 )
