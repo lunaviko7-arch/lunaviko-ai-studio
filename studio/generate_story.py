@@ -70,16 +70,28 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
     scenes = []
     scene_motion = ("scene_push_in", "scene_pan_left", "scene_orbit_soft",
                     "scene_pull_back", "scene_pan_right")
+    character_actions = (
+        ("walk", "hero", "LunaHero", "walk forward with clear, friendly intent"),
+        ("point", "friend", "StoryFriend", "point toward the important clue"),
+        ("react", "hero", "LunaHero", "react with a readable surprised expression"),
+        ("celebrate", "both", "StoryFriend", "celebrate the teamwork together"),
+        ("gentle_idle", "both", "LunaHero", "settle into a warm, relaxed pose"),
+    )
     for index, caption in enumerate(captions, start=1):
         visual_prompt = (
             f"Illustrate scene {index} of this original family-friendly story idea: {subject}. "
             "Keep the main characters visually consistent. Use expressive characters, "
             f"clear staging, {style_description}, and a cohesive visual language. " + originality_guidance(reference_premise)
         )
+        action, target, speaker, character_motion = character_actions[(index - 1) % len(character_actions)]
         scenes.append({
             "image": f"assets/scenes/scene{index}.png",
             "caption": caption,
             "motion_preset": scene_motion[(index - 1) % len(scene_motion)],
+            "character_motion": character_motion,
+            "motion_action": action,
+            "motion_target": target,
+            "speaker_id": speaker,
             "visual_prompt": visual_prompt
         })
 
