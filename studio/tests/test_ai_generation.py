@@ -44,6 +44,15 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("never copy a trend title", trend_prompt)
 
 
+    def test_prompt_uses_performance_lessons_without_copying(self):
+        prompt = generate_ai_story.build_prompt(
+            "A little owl finds a glowing seed", "shorts", "short",
+            performance_guidance="Our mystery hooks had stronger retention; test a fresh mystery opening."
+        )
+        self.assertIn("stronger retention", prompt)
+        self.assertIn("instantly understandable visual hook", prompt)
+        self.assertIn("Treat performance lessons as experiments", prompt)
+
     def test_trend_brief_uses_available_public_sources_and_records_limits(self):
         with unittest.mock.patch.object(discover_trends, "google_trends", return_value=[
             {"title": "Friendship stories", "source": "Google Trends"}

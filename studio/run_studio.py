@@ -43,6 +43,7 @@ def main() -> None:
     parser.add_argument("--voice", default="en-us")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
+    parser.add_argument("--performance-data", default=None, help="Optional local YouTube Studio CSV/JSON export to learn from past videos (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
     parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
@@ -62,13 +63,16 @@ def main() -> None:
         "narration.wav", "narration_timing.json", "background_music.wav",
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-        "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
+        "lunaviko_review_package.zip", "trend_brief.json", "performance_insights.json", "animation_status.json",
     ):
         path = OUTPUT / name
         if path.is_file():
             path.unlink()
 
     trend_brief = OUTPUT / "trend_brief.json"
+    performance_insights = OUTPUT / "performance_insights.json"
+    if args.performance_data:
+        run("studio/performance_learning.py", "--input", str(Path(args.performance_data).expanduser().resolve()), "--output", str(performance_insights), optional=True)
     if args.trend_aware:
         run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
 
@@ -78,6 +82,8 @@ def main() -> None:
             "--model", args.story_model]
         if args.trend_aware and trend_brief.is_file():
             story_command.extend(["--trend-brief", str(trend_brief)])
+        if performance_insights.is_file():
+            story_command.extend(["--performance-insights", str(performance_insights)])
         run(*story_command)
         run("studio/generate_ai_art.py", "--model", args.image_model)
         if not args.no_animation:

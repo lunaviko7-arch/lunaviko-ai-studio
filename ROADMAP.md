@@ -8,7 +8,7 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 | 2 — Story & Characters | Basic completed | A repeatable story structure and starter character artwork exist. Consistent, reusable character sheets and richer story quality remain to be improved. |
 | 3 — Video Production | Code + CI checks passing; Colab end-to-end review pending | Portrait/landscape rendering, scene transitions, caption overlays, optional narration/music mux, SRT subtitles, thumbnail, metadata draft, and ZIP review packaging are implemented and covered by passing automated tests. Still requires a complete Google Colab run and visual/audio quality review. |
 | 4 — Automatic AI Generation | 3D-style AI art + AnimateDiff integration committed; runtime verification pending | Qwen 2.5 1.5B story generation, stylized 3D scene artwork with Stable Diffusion 1.5, and optional AnimateDiff motion clips are integrated in AI mode. The renderer supports animated clips, cinematic camera motion and active-word captions, with a still-image fallback. Still requires successful end-to-end Colab GPU execution, visual/audio quality review, and licence review before the stage can be marked complete. |
-| 5 — One-Prompt Automation | Trend-aware feature committed; end-to-end verification pending | One story idea triggers the draft pipeline. Optional trend-aware mode collects public Google Trends India signals and optional YouTube Data API most-popular metadata, then uses broad themes as original story inspiration. Verify the feature in Colab and confirm graceful fallback when sources are unavailable. |
+| 5 — One-Prompt Automation | Trend-aware + performance-learning code committed; end-to-end verification pending | One story idea triggers the draft pipeline. Public trend signals inspire original stories; an explicitly supplied local YouTube Studio CSV/JSON export is analysed for repeated creative patterns and bounded lessons are fed into the next AI story. Verify in Colab, validate analytics imports, and confirm graceful fallback when sources are unavailable. |
 | 6 — Final Review & YouTube Upload | Pending | User reviews and approves the final video and metadata. Only then may a user-controlled upload flow be used. No automatic publishing. |
 
 ## Current implementation notes
@@ -29,3 +29,13 @@ This is the project's source-of-truth progress tracker. A stage is marked comple
 4. Fix issues found during that run before calling Stage 3 or Stage 5 complete.
 5. Run the AI notebook in Colab with GPU enabled; verify Qwen story JSON, Stable Diffusion scene images, AnimateDiff clips on the available GPU, final video/audio, and review package. Confirm model licence conditions before monetisation.
 6. Keep Stage 6 behind explicit user review and approval.
+
+
+## Creative learning upgrade
+
+- `studio/performance_learning.py` analyses only an explicitly supplied local CSV/JSON export; it never signs into a channel or uploads analytics.
+- Repeated hook/theme/pacing/visual/caption labels are compared against channel medians using engagement and retention metrics where available.
+- Lessons are hypotheses, not causal claims; small samples and missing retention data are flagged.
+- `studio/run_studio.py --performance-data <local-export.csv>` connects those lessons to the next AI-generated story. See `studio/PERFORMANCE_LEARNING.md`.
+- The AI story prompt now prioritises a first-second visual hook, curiosity, escalation, payoff, creative variety and originality. Trend material is broad inspiration only.
+- Current live trend coverage is limited to Google Trends India and optional YouTube Data API most-popular metadata. Other social platforms remain future adapters requiring compliant public sources or user-provided exports.

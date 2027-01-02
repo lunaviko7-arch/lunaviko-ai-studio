@@ -35,3 +35,9 @@ Build an AI-powered YouTube Shorts production workflow for LUNAVIKO.
 
 ## Goal
 Minimise manual work while maintaining original, high-quality storytelling.
+
+## Creative trend and performance learning
+
+LUNAVIKO can collect public Google Trends India signals and optional YouTube Data API most-popular metadata for original inspiration. It can also learn from a local CSV/JSON video analytics export supplied by the owner, comparing repeated creative labels with engagement and retention metrics. The next AI-generated story receives bounded, evidence-based hypotheses while preserving original characters and storytelling. See [the performance learning guide](studio/PERFORMANCE_LEARNING.md) and [CSV template](studio/performance_template.csv).
+
+No account login, automatic analytics scraping, private audience data collection or automatic publishing is used.

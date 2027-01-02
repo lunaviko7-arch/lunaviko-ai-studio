@@ -28,7 +28,7 @@ def extract_json(text: str) -> dict:
     return data
 
 
-def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None) -> str:
+def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None, performance_guidance: str = "") -> str:
     count = 5 if length == "short" else 20
     composition = (
         "wide horizontal 16:9 composition with subjects framed for a landscape video"
@@ -40,9 +40,10 @@ def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[s
         cleaned_topics = [str(topic).strip()[:120] for topic in trend_topics if str(topic).strip()][:10]
         if cleaned_topics:
             trend_block = ("\nCurrent public trend signals (broad inspiration only):\n- " + "\n- ".join(cleaned_topics) + "\n")
+    performance_block = f"\n{performance_guidance}\n" if performance_guidance else ""
     return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
 {idea}
-{trend_block}
+{trend_block}{performance_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
@@ -61,6 +62,8 @@ Requirements:
 - Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
 - Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
+- Scene 1 must create an instantly understandable visual hook in the first second: an unusual action, surprising image, urgent question or funny/emotional moment. Do not begin with a logo, greeting or slow exposition.
+- Establish a simple curiosity gap early, escalate the problem with meaningful visual changes, and deliver a clear emotional or funny payoff. Use a natural loop only when it strengthens the story.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
 - Use varied cinematic shots across the story: wide establishing shots, medium tracking shots, low-angle hero shots, over-the-shoulder shots, overhead views and expressive close-ups. Do not use the same shot type in consecutive scenes.
 - camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
@@ -71,13 +74,15 @@ Requirements:
 - The output video layout is {video_format}; compose every scene for {composition}.
 - Make narration natural, specific and emotionally engaging.
 - Do not include copyrighted characters or imitate a named franchise, creator or existing video.
-- If trend signals are provided, use at most one broad theme as original inspiration; never copy a trend title, script, creator, character or distinctive style. The user's idea always has priority.
+- If trend signals are provided, identify broad audience interests and use at most one as original inspiration; never copy a trend title, script, creator, character, footage, audio or distinctive style. The user's idea always has priority.
+- Be creatively bold: propose specific character choices, unexpected but coherent story turns, memorable visual gags, expressive acting and a satisfying ending. Avoid generic template stories.
+- Treat performance lessons as experiments, not fixed formulas. Preserve what appears to work while changing the story, characters, visual execution and payoff.
 """
 
 
 def generate(idea: str, video_format: str = "shorts", length: str = "short",
              model_id: str = DEFAULT_MODEL, trend_topics: list[str] | None = None,
-             trend_sources: list[str] | None = None) -> dict:
+             trend_sources: list[str] | None = None, performance_guidance: str = "") -> dict:
     if video_format not in ("shorts", "landscape"):
         raise ValueError("video_format must be shorts or landscape")
     if length not in ("short", "long"):
@@ -107,7 +112,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     print("[LUNAVIKO] Story model ready. Preparing story generation...", flush=True)
     messages = [
         {"role": "system", "content": "You are a skilled original children's story writer. Follow the requested JSON schema exactly."},
-        {"role": "user", "content": build_prompt(idea, video_format, length, trend_topics)}
+        {"role": "user", "content": build_prompt(idea, video_format, length, trend_topics, performance_guidance)}
     ]
     prompt_text = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
@@ -171,6 +176,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "story_model": model_id,
         "trend_inspiration": trend_topics or [],
         "trend_sources": trend_sources or [],
+        "performance_learning_applied": bool(performance_guidance),
         "character_bible": bible,
         "fps": 24,
         "scene_duration_seconds": 4 if length == "short" else 6,
@@ -188,6 +194,7 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--output", default=str(ROOT / "story.json"))
     parser.add_argument("--trend-brief", default=None, help="Optional JSON brief from discover_trends.py")
+    parser.add_argument("--performance-insights", default=None, help="Optional local JSON insights from performance_learning.py")
     args = parser.parse_args()
     trend_topics, trend_sources = [], []
     if args.trend_brief:
@@ -198,7 +205,15 @@ def main() -> None:
             trend_sources = brief.get("sources", [])
         else:
             print(f"Trend brief not found; continuing with the original idea only: {brief_path}")
-    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources)
+    performance_guidance = ""
+    if args.performance_insights:
+        insights_path = Path(args.performance_insights)
+        if insights_path.is_file():
+            from performance_learning import build_story_guidance
+            performance_guidance = build_story_guidance(json.loads(insights_path.read_text(encoding="utf-8")))
+        else:
+            print(f"Performance insights not found; continuing without them: {insights_path}")
+    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources, performance_guidance)
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
