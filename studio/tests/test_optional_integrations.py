@@ -57,8 +57,27 @@ class HyperFramesAudioTests(unittest.TestCase):
                 render_hyperframes.mux_audio(video, output, 'ffmpeg', narration, music)
             self.assertEqual(output.read_bytes(), b'muxed')
             self.assertTrue(any('amix=inputs=2' in argument for argument in calls[0]))
+            self.assertTrue(any('apad' in argument for argument in calls[0]))
             self.assertIn('-shortest', calls[0])
             self.assertFalse((root / 'final.audio.tmp.mp4').exists())
+
+    def test_music_only_audio_is_background_level_and_padded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video, output = root / 'silent.mp4', root / 'final.mp4'
+            music = root / 'background_music.wav'
+            video.write_bytes(b'input')
+            music.write_bytes(b'input')
+            calls = []
+            def fake_run(command, **kwargs):
+                calls.append(command)
+                Path(command[-1]).write_bytes(b'muxed')
+                return SimpleNamespace(returncode=0)
+            with patch.object(render_hyperframes.subprocess, 'run', side_effect=fake_run):
+                render_hyperframes.mux_audio(video, output, 'ffmpeg', root / 'missing.wav', music)
+            filters = next(argument for argument in calls[0] if 'apad' in argument)
+            self.assertIn('volume=0.16', filters)
+            self.assertIn('apad', filters)
 
     def test_audio_mux_rejects_missing_audio(self):
         with tempfile.TemporaryDirectory() as tmp:
