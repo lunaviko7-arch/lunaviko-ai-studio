@@ -21,6 +21,8 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("A robot finds a map", command)
         self.assertIn("--duration", command)
         self.assertIn("12", command)
+        self.assertIn("--quality", command)
+        self.assertIn("premium", command)
 
     def test_blender_scene_script_is_syntax_valid_without_bpy(self):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
@@ -31,7 +33,7 @@ class ThreeDShortTests(unittest.TestCase):
         for feature in (
             "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
             "dof.use_dof", "animate_face(", "animate_secondary_motion(",
-            "AgX - Medium High Contrast",
+            "AgX - Medium High Contrast", "animate_character_action(", "right_arm_pivot", "left_leg_pivot",
         ):
             with self.subTest(feature=feature):
                 self.assertIn(feature, source)
