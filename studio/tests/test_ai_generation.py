@@ -339,6 +339,25 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("flaps his wings", prompt)
         self.assertIn("smooth continuous motion", prompt)
 
+    def test_animation_prompt_respects_selected_visual_style_and_action_beats(self):
+        story = {
+            "visual_style": "anime_action",
+            "visual_style_description": "original high-intensity anime action animation",
+            "character_bible": ["Rin is an original runner with a teal jacket and silver shoes."],
+        }
+        scene = {
+            "visual_prompt": "Rin sprints through a rain-lit arena.",
+            "camera_direction": "low-angle tracking shot with a fast push-in",
+            "character_motion": "Rin accelerates and plants one foot before a sharp turn.",
+            "action_beat": True,
+        }
+        prompt = generate_ai_animation.build_prompt(story, scene)
+        self.assertIn("original high-intensity anime action animation", prompt)
+        self.assertIn("Key action beat", prompt)
+        self.assertIn("strong foreshortening", prompt)
+        self.assertNotIn("blocky 3D game-cinematic", prompt)
+        self.assertIn("Rin is an original runner", prompt)
+
     def test_ai_art_prompt_handles_string_character_bible(self):
         prompt = generate_ai_art.build_prompt(
             {"character_bible": "Nori is a tiny orange fox with a green scarf."},
