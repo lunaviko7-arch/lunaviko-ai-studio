@@ -8,6 +8,10 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 The local-first creative assistant is being built as a separate module in `studio/assistant/`. It provides an offline planning fallback, an optional local Ollama provider, SQLite project memory, structured plan validation, and an explicit approval gate before it invokes the existing video pipeline. See [the architecture and phased build plan](AI_ASSISTANT_ARCHITECTURE.md) and [assistant setup notes](assistant/README.md). This is an early foundation; a conversational UI and complete end-to-end assistant workflow are still pending.
 
+## Render validation
+
+The review package's `media_validation.json` probes the MP4, attempts a full FFmpeg decode, checks that an audio stream exists, and (when story metadata and narration timing are available) compares the rendered dimensions and duration against the requested output. A mismatch is marked `needs_manual_review`; these technical checks do not replace watching and listening to the complete video.
+
 ## Video length targets
 
 The offline story builder uses five scenes at four seconds each for a roughly 20-second Short draft. The long-form builder uses twenty scenes at eleven seconds each, targeting about 220 seconds (3 minutes 40 seconds) before any extra time needed for spoken narration. AI story generation uses its own shorter Shorts beats and the same eleven-second long-form target. Actual rendered duration follows the generated narration timing, so always confirm the MP4 duration in `media_validation.json` and review the finished video.
