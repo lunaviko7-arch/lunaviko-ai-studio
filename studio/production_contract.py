@@ -176,6 +176,16 @@ def adapt_existing_pipeline(
         target_aliases[character_id.lower()] = character_id
         target_aliases[display_name.lower()] = character_id
         target_aliases[key] = character_id
+        if key == "hero":
+            target_aliases.update({
+                "character_1": character_id, "character1": character_id,
+                "speaker_1": character_id,
+            })
+        elif key == "friend":
+            target_aliases.update({
+                "character_2": character_id, "character2": character_id,
+                "speaker_2": character_id,
+            })
     for profile in profile_items:
         character_id = _text(profile.get("id"), "character.id")
         display_name = _text(profile.get("display_name"), "character.display_name")
