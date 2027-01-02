@@ -74,10 +74,12 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
     report["updated_at"] = _timestamp()
     if RUN_SIGNATURE:
         report["run_signature"] = RUN_SIGNATURE
-    PIPELINE_STATUS.write_text(
+    temporary_status = PIPELINE_STATUS.with_suffix(".json.tmp")
+    temporary_status.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    temporary_status.replace(PIPELINE_STATUS)
     return report
 
 
@@ -238,7 +240,9 @@ def main() -> None:
         stale_project = OUTPUT / "hyperframes_project"
         if stale_project.is_dir():
             shutil.rmtree(stale_project)
-    run_config_path.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\n", encoding="utf-8")
+    temporary_config = run_config_path.with_suffix(".json.tmp")
+    temporary_config.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\n", encoding="utf-8")
+    temporary_config.replace(run_config_path)
     record_stage("pipeline", "running", f"episode={episode_id}; format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
 
     trend_brief = OUTPUT / "trend_brief.json"
