@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from creator_business import load_business_data, save_business_data
+from creator_business import add_opportunity, load_business_data, save_business_data
 from creator_business_plus import (
     import_analytics_csv, monthly_report, monetization_readiness, render_dashboard,
 )
@@ -29,6 +29,31 @@ def main() -> None:
     report.add_argument("--year", type=int, required=True)
     report.add_argument("--month", type=int, required=True)
     report.add_argument("--out", type=Path, default=HERE / "output" / "creator_monthly_report.md")
+    sponsor = commands.add_parser("sponsorship-draft", help="Save a proposal draft; does not send it.")
+    sponsor.add_argument("--channel", required=True)
+    sponsor.add_argument("--focus", required=True)
+    sponsor.add_argument("--audience-summary", required=True)
+    sponsor.add_argument("--deliverable", required=True)
+    sponsor.add_argument("--disclosure-plan", required=True)
+    asset = commands.add_parser("asset-add", help="Catalogue an original asset; does not publish it.")
+    asset.add_argument("--title", required=True)
+    asset.add_argument("--type", required=True)
+    asset.add_argument("--version", required=True)
+    asset.add_argument("--description", required=True)
+    asset.add_argument("--file-reference", required=True)
+    asset.add_argument("--license", required=True)
+    asset.add_argument("--confirm-rights", action="store_true", help="Confirm you own or have distribution permission.")
+    project = commands.add_parser("project-add", help="Create a planning-only client project.")
+    project.add_argument("--name", required=True)
+    project.add_argument("--scope", required=True)
+    project.add_argument("--milestone", action="append", required=True)
+    opportunity = commands.add_parser("opportunity-add", help="Record an opportunity lead as unverified by default.")
+    opportunity.add_argument("--name", required=True)
+    opportunity.add_argument("--category", required=True)
+    opportunity.add_argument("--source-url", required=True)
+    opportunity.add_argument("--checked-on", required=True)
+    opportunity.add_argument("--status", choices=("unverified", "verified", "applied", "declined", "closed"), default="unverified")
+    opportunity.add_argument("--notes", default="")
     ready = commands.add_parser("readiness", help="Evaluate a user-maintained policy snapshot.")
     ready.add_argument("--policy", type=Path, required=True)
     ready.add_argument("--subscribers", type=int, required=True)
@@ -54,6 +79,29 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(monthly_report(data, args.year, args.month), encoding="utf-8")
         print(f"Monthly report created: {args.out}")
+    elif args.command == "sponsorship-draft":
+        save_sponsorship_draft(data, channel_name=args.channel, content_focus=args.focus,
+            audience_summary=args.audience_summary, proposed_deliverable=args.deliverable,
+            disclosure_plan=args.disclosure_plan)
+        save_business_data(args.data, data)
+        print("Sponsorship proposal saved as a local draft; nothing was sent.")
+    elif args.command == "asset-add":
+        add_digital_asset(data, title=args.title, asset_type=args.type, version=args.version,
+            description=args.description, file_reference=args.file_reference,
+            license_name=args.license, original_work_confirmed=args.confirm_rights)
+        save_business_data(args.data, data)
+        print("Digital asset catalogued locally; it has not been published.")
+    elif args.command == "project-add":
+        add_client_project(data, project_name=args.name, scope_summary=args.scope,
+                           milestones=args.milestone, adult_review_required=True)
+        save_business_data(args.data, data)
+        print("Planning-only project saved. Adult review is required before any business agreement.")
+    elif args.command == "opportunity-add":
+        add_opportunity(data, name=args.name, category=args.category,
+            source_url=args.source_url, checked_on=args.checked_on,
+            status=args.status, notes=args.notes)
+        save_business_data(args.data, data)
+        print("Opportunity lead saved. Verify it independently before taking action.")
     elif args.command == "readiness":
         policy = json.loads(args.policy.read_text(encoding="utf-8"))
         result = monetization_readiness(
