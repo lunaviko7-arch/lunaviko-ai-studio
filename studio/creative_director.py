@@ -56,9 +56,9 @@ def motion_profile(action: str, duration_frames: int, fps: int = 24) -> dict[str
 
 def rank_media_candidates(scene: dict[str, Any], candidates: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Rank supplied candidate metadata; does not fetch or download media."""
-    terms = set(str(scene.get(k, "")).lower().replace("-", " ").split()
-                for k in ("caption", "visual_prompt", "description"))
-    scene_terms = set().union(*terms) if terms else set()
+    terms = [set(str(scene.get(k, "")).lower().replace("-", " ").split())
+              for k in ("caption", "visual_prompt", "description")]
+    scene_terms = set().union(*terms)
     ranked = []
     for candidate in candidates:
         if not isinstance(candidate, dict) or not isinstance(candidate.get("id"), str):
