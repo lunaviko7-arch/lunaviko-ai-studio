@@ -11,6 +11,7 @@ from creative_director import (
     generate_tone_sfx, search_openverse, build_environment_keyframes,
     apply_canon_update,
 )
+from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks
 
 
 def _read_json(path: Path):
@@ -63,6 +64,25 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--project", type=Path, required=True)
     export.add_argument("--output", type=Path, required=True)
 
+    visemes = commands.add_parser("visemes", help="Create timestamped viseme cues from aligned word/phoneme JSON")
+    visemes.add_argument("--words", type=Path, required=True)
+    visemes.add_argument("--fps", type=int, default=24)
+    visemes.add_argument("--duration", type=float, required=True)
+    visemes.add_argument("--output", type=Path, required=True)
+
+    inspector = commands.add_parser("inspect-media", help="Run objective video/audio/subtitle quality checks")
+    inspector.add_argument("--video", type=Path, required=True)
+    inspector.add_argument("--subtitles", type=Path)
+    inspector.add_argument("--output", type=Path, required=True)
+
+    mixer = commands.add_parser("mix-audio", help="Mix narration, music and frame-timed effect assets")
+    mixer.add_argument("--video", type=Path, required=True)
+    mixer.add_argument("--narration", type=Path)
+    mixer.add_argument("--music", type=Path)
+    mixer.add_argument("--effects", type=Path, help="JSON array of {asset,start_seconds,gain_db}")
+    mixer.add_argument("--duration", type=float)
+    mixer.add_argument("--output", type=Path, required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "sfx":
@@ -92,6 +112,19 @@ def main(argv: list[str] | None = None) -> int:
                                         approve_conflicts=args.approve_conflicts)
             _write_json(merged, args.output)
             print(f"Approved canon snapshot saved: {args.output}")
+        elif args.command == "visemes":
+            cues = build_viseme_events(_read_json(args.words), fps=args.fps, duration_seconds=args.duration)
+            _write_json({"fps": args.fps, "duration_seconds": args.duration, "events": cues}, args.output)
+            print(f"Viseme cues saved: {args.output} ({len(cues)} events)")
+        elif args.command == "inspect-media":
+            report = inspect_media(args.video, subtitles=args.subtitles)
+            _write_json(report, args.output)
+            print(f"Media inspection saved: {args.output} ({report['status']})")
+        elif args.command == "mix-audio":
+            effects = _read_json(args.effects) if args.effects else []
+            path = mix_audio_tracks(args.video, args.output, narration=args.narration,
+                                    music=args.music, effects=effects, duration=args.duration)
+            print(f"Mixed video saved: {path}")
         elif args.command == "export-otio":
             path = build_editable_timeline(_read_json(args.project), args.output)
             print(f"Editable OTIO timeline saved: {path}")
