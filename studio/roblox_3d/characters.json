@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hero": {
+    "id": "LunaHero",
+    "display_name": "Luna",
+    "x": -0.85,
+    "body_color": [0.08, 0.42, 0.52],
+    "accent_color": [0.95, 0.62, 0.16],
+    "skin_color": [0.88, 0.62, 0.40]
+  },
+  "friend": {
+    "id": "StoryFriend",
+    "display_name": "Kai",
+    "x": 1.05,
+    "body_color": [0.95, 0.62, 0.16],
+    "accent_color": [0.08, 0.42, 0.52],
+    "skin_color": [0.88, 0.62, 0.40]
+  }
+}
