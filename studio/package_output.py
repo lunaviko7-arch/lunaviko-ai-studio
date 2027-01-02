@@ -161,6 +161,12 @@ def main() -> None:
                 if asset_path.is_relative_to(ROOT) and asset_path.is_file():
                     candidates.append(asset_path)
 
+    preproduction = output_dir / "preproduction"
+    if preproduction.is_dir():
+        for item in sorted(preproduction.iterdir()):
+            if item.is_file() and item.suffix.lower() in {".json", ".csv"}:
+                candidates.append(item)
+
     hyperframes_project = output_dir / "hyperframes_project"
     if hyperframes_project.is_dir():
         root = hyperframes_project.resolve()
