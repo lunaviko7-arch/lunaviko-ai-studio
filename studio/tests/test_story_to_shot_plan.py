@@ -50,6 +50,15 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["total_duration_seconds"], 20.0)
         self.assertTrue(all(shot["visual_prompt"] for shot in plan["shots"]))
 
+    def test_motion_presets_are_inferred_from_character_motion(self):
+        for phrase, expected in (("walks toward the map", "walk"), ("runs away", "run"),
+                                 ("points at the glowing door", "point"), ("reacts in surprise", "react")):
+            with self.subTest(phrase=phrase):
+                plan = build_shot_plan({"scene_duration_seconds": 3, "scenes": [
+                    {"caption": "A story beat", "character_motion": phrase}
+                ]})
+                self.assertEqual(plan["shots"][0]["motion_preset"], expected)
+
     def test_tracking_camera_direction_selects_tracking_preset(self):
         plan = build_shot_plan({
             "scene_duration_seconds": 2,
