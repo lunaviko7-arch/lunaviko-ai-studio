@@ -1,0 +1,5 @@
+# Install only the optional providers you intend to use.
+# Edge TTS is an online service client; eSpeak remains the offline fallback.
+edge-tts>=7.0.0
+# Faster-Whisper runs inference locally after its model has been downloaded.
+faster-whisper>=1.1.0
