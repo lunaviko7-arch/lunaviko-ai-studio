@@ -3,7 +3,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 from unittest.mock import patch
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
 
 from creative_tools import (
     DEFAULT_MEMORY_DATA, MOTION_PRESETS, load_project_memory,
