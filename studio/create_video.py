@@ -82,12 +82,12 @@ def motion_frame(
     if not math.isfinite(progress):
         progress = 0.0
     progress = max(0.0, min(1.0, progress))
-    camera = str(camera_direction).lower()
+    camera = str(camera_direction).lower().replace("_", " ").replace("-", " ")
     if any(word in camera for word in ("orbit", "arc", "circular")):
         preset = "orbit"
-    elif any(word in camera for word in ("pull-back", "pull back", "dolly out", "zoom out", "retreat")):
+    elif any(word in camera for word in ("pull back", "dolly out", "zoom out", "retreat")):
         preset = "pull"
-    elif any(word in camera for word in ("push-in", "push in", "dolly in", "zoom in", "approach")):
+    elif any(word in camera for word in ("push in", "dolly in", "zoom in", "approach", "focus reveal")):
         preset = "push"
     elif any(word in camera for word in ("tracking left", "pan left", "move left", "leftward")):
         preset = "left"
@@ -374,7 +374,7 @@ def render(config_path: Path, output_path: Path) -> None:
                 progress = frame_index / max(1, frames_per_scene - 1)
                 if animation_frames:
                     animated = sample_animation(animation_frames, progress)
-                    moving = motion_frame(cover(animated, (width, height)), progress, index, scene.get("camera_direction", ""))
+                    moving = motion_frame(cover(animated, (width, height)), progress, index, scene.get("motion_preset") or scene.get("camera_direction", ""))
                 else:
                     moving = motion_frame(background, progress, index, scene.get("camera_direction", ""))
                 current = caption_frame(moving, str(scene.get("caption", "")), progress)
