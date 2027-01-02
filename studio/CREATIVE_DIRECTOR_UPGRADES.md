@@ -47,10 +47,15 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Require a rendered audio/video sync review; metadata tests alone are insufficient.
 
 ### 5. Intelligent sound design
-- Represent ambience, foley, music, and dialogue as separate timed audio events with source and rights metadata.
-- Duck background music under speech and avoid clipping or abrupt ends.
-- Validate timeline coverage and audio stream presence; retain a silent fallback only as an explicitly flagged draft.
-- Test sync boundaries and rights-manifest inclusion for every audio asset.
+- Model ambience, foley, music, and dialogue as separate, timestamped audio events, each with source, attribution, licence, and provenance metadata.
+- Add a procedural SFX generator for simple original sounds (for example, soft whooshes, footsteps, UI-style tones, and stylized impacts). Keep generation deterministic, parameter-bounded, and offline-capable; do not imitate a specific copyrighted recording.
+- Add an Openverse discovery adapter for finding candidate sound effects. Treat search results as candidates only: retrieve and verify each asset's individual licence, attribution requirements, source URL, creator, and allowed-use conditions before it can enter a render package. Do not assume every Openverse result is free for every use.
+- Add a frame-aware cue mapper that converts story/animation events into audio timestamps using the actual render frame rate and frame index. Support explicit offsets and duration, with deterministic tie-breaking for events on the same frame.
+- Provide editable cue overrides so a creator can replace, mute, move, or adjust any generated sound.
+- Duck background music under dialogue, manage fades, and prevent clipping or abrupt ends.
+- Validate timeline coverage, audio/video duration alignment, sample rate, audio stream presence, and rights-manifest inclusion for every audio asset.
+- Test frame-to-time conversion at multiple frame rates, event ordering, missing assets, invalid licences, overlapping cues, and audio mix limits.
+- Keep external discovery optional; no automatic downloading or inclusion of an asset whose rights have not been checked.
 
 ### 6. AI quality inspector
 - Produce an objective report for file integrity, full decode, portrait aspect ratio, duration, audio presence, subtitle timing, black/frozen frames, and audio silence/clipping where measurable.
@@ -73,7 +78,7 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 1. Character identity lock and continuity regression tests.
 2. Emotion normalization and smart shot selection.
 3. Objective quality-inspection report.
-4. Audio event timeline and sound checks.
+4. Audio event timeline, procedural SFX, Openverse discovery with licence verification, and frame-accurate cue mapping.
 5. Phoneme/viseme lip-sync prototype.
 6. Environment profiles and lighting transitions.
 7. Cross-episode canon conflict review.
