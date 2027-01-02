@@ -496,8 +496,17 @@ def main():
                 elif "point" in description: motion = "point"
                 elif "react" in description or "surprise" in description: motion = "react"
             target = str(shot.get("motion_target") or "both").strip().lower()
-            hero_names = {hero_id.lower(), str(hero_profile.get("display_name", "")).lower(), "hero"}
-            friend_names = {friend_id.lower(), str(friend_profile.get("display_name", "")).lower(), "friend"}
+            # The AI story writer uses stable character_1 / character_2 speaker IDs.
+            # Map those IDs to the reusable hero/friend rigs so dialogue animation
+            # still targets the correct character in AI-generated episodes.
+            hero_names = {
+                hero_id.lower(), str(hero_profile.get("display_name", "")).lower(),
+                "hero", "character_1", "character1", "speaker_1",
+            }
+            friend_names = {
+                friend_id.lower(), str(friend_profile.get("display_name", "")).lower(),
+                "friend", "character_2", "character2", "speaker_2",
+            }
             if camera_id != "tracking":
                 camera_target = {
                     "wide": (0, 0, 1.17),
