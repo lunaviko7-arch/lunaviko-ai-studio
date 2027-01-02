@@ -128,6 +128,8 @@ def main() -> None:
     parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5% or -10%.")
     parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
+    parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
+    parser.add_argument("--3d-quality", choices=("preview", "premium"), default="preview", help="Quality preset for the optional Blender render.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
@@ -150,7 +152,7 @@ def main() -> None:
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
         "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
         "pipeline_status.json", "whisper_validation.json", "creative_review.json",
-        "lunaviko_hyperframes.mp4",
+        "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
     ):
         path = OUTPUT / name
         if path.is_file():
@@ -232,6 +234,24 @@ def main() -> None:
     else:
         record_stage("whisper_validation", "skipped", "Opt in with --whisper-check; no model downloaded.")
     run("studio/create_video.py")
+    if args.blender_3d:
+        blender_command = [
+            "studio/generate_3d_short.py", "--idea", args.idea,
+            "--output", str(OUTPUT / "lunaviko_3d_short.mp4"),
+            "--story-json", str(ROOT / "story.json"),
+            "--quality", args.__dict__["3d_quality"],
+        ]
+        timing_file = OUTPUT / "narration_timing.json"
+        if timing_file.is_file():
+            blender_command.extend(["--narration-timing", str(timing_file)])
+        if narration_file.is_file() and narration_file.stat().st_size:
+            blender_command.extend(["--narration-audio", str(narration_file)])
+            music_file = OUTPUT / "background_music.wav"
+            if music_file.is_file() and music_file.stat().st_size:
+                blender_command.extend(["--music-audio", str(music_file)])
+        run(*blender_command, optional=True, stage_name="blender_3d_renderer")
+    else:
+        record_stage("blender_3d_renderer", "skipped", "Enable with --blender-3d; standard 2D renderer remains default.")
     run("studio/creative_tools.py", "--video", str(OUTPUT / "lunaviko_short.mp4"),
         "--out", str(OUTPUT / "creative_review.json"), optional=True)
     if args.renderer == "hyperframes":
