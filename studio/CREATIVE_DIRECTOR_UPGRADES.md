@@ -27,6 +27,7 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Added tests and CLI documentation for these workflows.
 - Added persistent character-registry snapshots to project memory with approval gates for appearance/ID/name changes and removals; retired characters remain in episode history.
 - Added clamped Bezier interpolation for keyed Blender motion curves and expanded Openverse metadata discovery to image as well as audio candidates.
+- Added opt-in native `.blend` scene saving (objects, rigs, lights, cameras, and animation curves) and included the scene file in the editable review package when present; OTIO still represents the MP4 as a flattened picture clip with separate audio/caption references.
 - Expanded creative review with explainable shot pacing, caption-density, emotional-range, motion-coverage, and camera-variety recommendations.
 - These are foundations only. The new motion profiles do not yet drive a complete advanced Blender rig; Openverse results are not automatically downloaded or rights-approved; procedural SFX are simple synthesized tones; and OTIO output still requires validation in a target editor. Full multi-episode canon persistence, advanced phoneme/viseme lip-sync, and render-based quality review remain future work.
 - GitHub Actions must pass, and rendered motion/audio/editable-project outputs must be reviewed before any feature is considered production-ready.
