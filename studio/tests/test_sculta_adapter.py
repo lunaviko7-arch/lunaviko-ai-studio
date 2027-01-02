@@ -44,6 +44,24 @@ class ScultaAdapterTests(unittest.TestCase):
             self.assertTrue(report["critique"])
             self.assertEqual(report["observation"]["parts"], 1)
 
+    def test_stale_outputs_are_removed_before_a_new_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "asset.sculta"
+            source.write_text("part = box(1, 1, 1)\\n", encoding="utf-8")
+            output = root / "out"
+            output.mkdir()
+            for name in ("asset.glb", "asset.png", "asset.sculta-report.json"):
+                (output / name).write_bytes(b"stale")
+            completed = type("Result", (), {
+                "returncode": 0, "stdout": "{}", "stderr": ""})()
+            with patch.object(sculta_adapter, "find_sculta", return_value="/usr/bin/sculta"), \\
+                 patch.object(sculta_adapter.subprocess, "run", return_value=completed):
+                with self.assertRaisesRegex(RuntimeError, "did not create a non-empty GLB"):
+                    sculta_adapter.run_sculta_asset(source, output)
+            self.assertFalse((output / "asset.glb").exists())
+            self.assertFalse((output / "asset.png").exists())
+
     def test_missing_cli_has_actionable_message(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
