@@ -257,7 +257,8 @@ def main() -> None:
                        "duration_seconds": project_duration}] if (output_dir / "subtitles.srt").is_file() else []),
         "metadata": {"rights_manifest": "asset_rights_manifest.json",
                      "shot_plan": "lunaviko_3d_short.shot_plan.json",
-                     "note": "Video is a flattened picture track; separate audio/caption tracks are editable references."},
+                     "native_scene": "lunaviko_3d_short.blend" if (output_dir / "lunaviko_3d_short.blend").is_file() else None,
+                     "note": "Video is a flattened picture track; separate audio/caption tracks are editable references; optional native Blender scene is included when present."},
     }
     editable_project_path = output_dir / "editable_project.json"
     editable_project_path.write_text(json.dumps(editable_project, indent=2) + "\n", encoding="utf-8")
