@@ -48,7 +48,7 @@ class ScultaAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / "asset.sculta"
-            source.write_text("part = box(1, 1, 1)\\n", encoding="utf-8")
+            source.write_text("part = box(1, 1, 1)\n", encoding="utf-8")
             output = root / "out"
             output.mkdir()
             for name in ("asset.glb", "asset.png", "asset.sculta-report.json"):
