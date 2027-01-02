@@ -40,6 +40,7 @@ class OnePromptTests(unittest.TestCase):
                 [
                     "studio/generate_story.py",
                     "studio/generate_art.py",
+                    "studio/export_story_preproduction.py",
                     "studio/check_story.py",
                     "studio/generate_narration.py",
                     "studio/generate_music.py",
@@ -87,6 +88,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/generate_ai_story.py",
                     "studio/generate_ai_art.py",
                     "studio/generate_ai_animation.py",
+                    "studio/export_story_preproduction.py",
                     "studio/check_story.py",
                     "studio/generate_narration.py",
                     "studio/generate_music.py",
