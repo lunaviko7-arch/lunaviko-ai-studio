@@ -288,6 +288,15 @@ def apply_canon_update(canon: dict[str, Any], episode_update: dict[str, Any], *,
         raise ValueError(f"Canon update conflicts require approval: {fields}")
     merged = dict(canon)
     merged.update(episode_update)
+    log = list(canon.get("_change_log", [])) if isinstance(canon.get("_change_log", []), list) else []
+    changed_fields = sorted(episode_update)
+    log.append({
+        "changed_fields": changed_fields,
+        "conflicts": [item["field"] for item in conflicts],
+        "conflicts_approved": bool(conflicts and approve_conflicts),
+        "decision": "approved" if approve_conflicts or not conflicts else "blocked",
+    })
+    merged["_change_log"] = log
     return merged
 
 
