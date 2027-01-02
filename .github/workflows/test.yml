@@ -1,39 +1,103 @@
-name: LUNAVIKO pipeline checks
+name: LUNAVIKO first-short pipeline
 
 on:
   push:
     branches:
-      - main
+      - production/first-short
   pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
-# Keep only the newest run for a branch/PR to prevent duplicate queue buildup.
+# One active run per branch; newer commits supersede older attempts.
 concurrency:
-  group: blender-smoke-v2-${{ github.head_ref || github.ref }}
+  group: lunaviko-first-short-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Temporarily make the first deliverable the only CI task.
-  # This avoids unrelated test/Sculta jobs competing with the Blender render.
-  blender-smoke:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  checks:
+    name: Python and pipeline checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install speech engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r studio/requirements.txt
+      - name: Validate Colab notebook structure
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path("studio/LUNAVIKO_Colab.ipynb").read_text(encoding="utf-8"))
+          cells = notebook.get("cells", [])
+          assert cells and cells[-1]["cell_type"] == "markdown"
+          code = "\\n".join("".join(c.get("source", [])) for c in cells if c.get("cell_type") == "code")
+          required = ["git", "clone", "lunaviko-ai-studio", "studio/requirements.txt", "torch.cuda.is_available()"]
+          missing = [x for x in required if x not in code]
+          assert not missing, f"Missing Colab setup items: {missing}"
+          print("Colab notebook structure is valid.")
+          PY
+      - name: Compile production entry points
+        run: |
+          python -m py_compile studio/run_studio.py studio/generate_3d_short.py studio/roblox_3d/blender_scene.py studio/roblox_3d/story_to_shot_plan.py
+      - name: Run pipeline tests
+        run: python -m unittest discover -s studio/tests -v
+      - name: Validate sample story
+        run: python studio/check_story.py
+
+  blender-render:
+    name: Render first vertical 3D Short
+    runs-on: ubuntu-22.04
+    needs: checks
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg libegl1 libgl1
-      - name: Render and validate a real vertical Blender preview
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1 espeak-ng
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r studio/requirements.txt
+      - name: Render vertical 3D story
         run: |
           mkdir -p studio/output
-          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/ci_blender_smoke.mp4
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/ci_blender_smoke.mp4
-      - name: Upload the rendered vertical preview
+          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/lunaviko_first_short.mp4
+      - name: Validate video and audio streams
+        run: |
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/lunaviko_first_short.mp4 | tee studio/output/ffprobe.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("studio/output/ffprobe.json").read_text())
+          video = next(s for s in data["streams"] if s["codec_type"] == "video")
+          duration = float(data["format"]["duration"])
+          assert video["codec_name"] == "h264", video
+          assert (video["width"], video["height"]) == (720, 1280), video
+          assert 4 <= duration <= 6, duration
+          print(f"Validated vertical H.264 video: 720x1280, {duration:.2f}s")
+          PY
+      - name: Upload first Short
         uses: actions/upload-artifact@v4
         with:
-          name: lunaviko-first-vertical-preview
-          path: studio/output/ci_blender_smoke.mp4
+          name: lunaviko-first-vertical-short
+          path: studio/output/lunaviko_first_short.mp4
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
