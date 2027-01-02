@@ -263,7 +263,7 @@ def review_video(video: Path, output: Path, sample_count: int = 8) -> dict[str, 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run free local LUNAVIKO creative checks.")
-    parser.add_argument("--video", required=True, help="MP4 to review")
+    parser.add_argument("--video", help="MP4 to review")
     parser.add_argument("--out", default=str(ROOT / "output" / "creative_review.json"))
     parser.add_argument("--samples", type=int, default=8)
     parser.add_argument("--print-motion-presets", action="store_true")
@@ -271,6 +271,8 @@ def main() -> None:
     if args.print_motion_presets:
         print(json.dumps(MOTION_PRESETS, indent=2))
         return
+    if not args.video:
+        parser.error("--video is required unless --print-motion-presets is used.")
     report = review_video(Path(args.video), Path(args.out), args.samples)
     print(f"Creative review: {args.out}")
     print(f"Sampled {report['sampled_frames']} frames; {len(report['findings'])} findings.")
