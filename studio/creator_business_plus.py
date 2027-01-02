@@ -208,6 +208,8 @@ def add_client_project(data: dict[str, Any], *, project_name: str, scope_summary
                        milestones: list[str], adult_review_required: bool = True) -> dict[str, Any]:
     if not project_name.strip() or not scope_summary.strip() or not milestones:
         raise ValueError("Project name, scope and at least one milestone are required")
+    if adult_review_required is not True:
+        raise ValueError("Adult review must remain enabled for creator business projects.")
     record = {
         "project_name": project_name.strip(), "scope_summary": scope_summary.strip(),
         "milestones": [{"name": item.strip(), "status": "not_started"} for item in milestones if item.strip()],
