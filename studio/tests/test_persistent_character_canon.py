@@ -46,7 +46,7 @@ class PersistentCharacterCanonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unapproved character identity"):
                 seed_character_registry(state, path)
             seed_character_registry(state, path, approve_identity_changes=True)
-        self.assertNotIn("Friend", state["characters"])
+        self.assertEqual(state["characters"]["Friend"]["registry_status"], "retired")
 
     def test_seed_blocks_unapproved_appearance_change_and_accepts_approval(self):
         state = {"characters": {}}
