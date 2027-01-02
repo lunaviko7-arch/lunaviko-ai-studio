@@ -175,6 +175,24 @@ def apply_environment_keyframes(scene, sun, key, rim, data):
     """Apply bounded story environment changes to world and light energy."""
     if not isinstance(data, dict):
         raise ValueError("Environment keyframe file must contain an object.")
+    fog_object = None
+    fog_density_socket = None
+    if data.get("keyframes"):
+        fog_material = bpy.data.materials.new("LUNAVIKO_Atmosphere_Volume")
+        fog_material.use_nodes = True
+        nodes = fog_material.node_tree.nodes
+        nodes.clear()
+        volume = nodes.new("ShaderNodeVolumePrincipled")
+        output = nodes.new("ShaderNodeOutputMaterial")
+        fog_material.node_tree.links.new(volume.outputs["Volume"], output.inputs["Volume"])
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 5))
+        fog_object = bpy.context.object
+        fog_object.name = "LUNAVIKO_Atmosphere_Fog"
+        fog_object.dimensions = (24, 24, 12)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        fog_object.data.materials.append(fog_material)
+        fog_density_socket = volume.inputs["Density"]
+        fog_density_socket.default_value = 0.0
     for item in data.get("keyframes", []):
         profile = item.get("profile", {})
         frame = max(1, int(item.get("frame", 1)) + 1)
@@ -196,6 +214,9 @@ def apply_environment_keyframes(scene, sun, key, rim, data):
         key.data.keyframe_insert(data_path="energy", frame=frame)
         rim.data.energy = max(100.0, 900.0 * (0.4 + ambient))
         rim.data.keyframe_insert(data_path="energy", frame=frame)
+        if fog_density_socket is not None:
+            fog_density_socket.default_value = min(0.025, max(0.0, float(profile.get("fog_density", 0.0)) * 0.025))
+            fog_density_socket.keyframe_insert(data_path="default_value", frame=frame)
 
 
 def animate_dialogue_expression(mouth, brows, start_frame, end_frame, emotion="neutral"):
