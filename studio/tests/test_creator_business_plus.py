@@ -119,12 +119,25 @@ class CreatorBusinessPlusTests(unittest.TestCase):
         data["content_metrics"].append({"measured_on": "2027-01-01",
             "platform": "<script>alert(1)</script>", "content_id": "clip",
             "views": 5, "watch_time_minutes": 1, "subscribers_gained": 0})
+        data["opportunities"].append({"name": "Contest", "category": "competition",
+            "status": "unverified", "checked_on": "2027-01-01"})
+        data["digital_assets"].append({"title": "Motion Pack", "asset_type": "preset",
+            "version": "1.0", "distribution_status": "catalogued_not_published"})
+        data["client_projects"].append({"project_name": "Sample", "status": "planning_only",
+            "milestones": [{"name": "Storyboard"}], "adult_review_required": True})
+        data["sponsorship_drafts"].append({"channel_name": "LUNAVIKO",
+            "content_focus": "Animation", "status": "draft_only",
+            "adult_review": "Required"})
         with tempfile.TemporaryDirectory() as folder:
             path = render_dashboard(data, Path(folder) / "dashboard.html")
             document = path.read_text(encoding="utf-8")
         self.assertNotIn("<script>alert(1)</script>", document)
         self.assertIn(html.escape("<script>alert(1)</script>"), document)
         self.assertIn("No account connection", document)
+        for section in ("Opportunity leads", "Digital asset catalogue",
+                        "Project planning", "Sponsorship drafts"):
+            self.assertIn(section, document)
+        self.assertIn("Motion Pack", document)
 
     def test_monetization_readiness_rejects_non_finite_metrics(self):
         policy = {"thresholds": {"subscribers": 1, "public_uploads_90d": 1,
