@@ -6,7 +6,7 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 ## Run in Google Colab (AI mode)
 
-1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/fix/optional-pipeline-audit/studio/LUNAVIKO_Colab.ipynb).
+1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/local-creative-review-motion-memory/studio/LUNAVIKO_Colab.ipynb).
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
@@ -124,7 +124,8 @@ See the repository-root [ROADMAP.md](../ROADMAP.md) for the six-stage progress t
 - `studio/generate_subtitles.py` — SRT subtitle export.
 - `studio/prepare_publish.py` — review-only thumbnail and metadata drafts.
 - `studio/package_output.py` — ZIP review package.
-- `studio/run_studio.py` — one-prompt pipeline orchestration.\n- `studio/discover_trends.py` — public trend signal collection for India.
+- `studio/run_studio.py` — one-prompt pipeline orchestration.
+- `studio/discover_trends.py` — public trend signal collection for India.
 
 ## Original story inspiration and visual styles
 
