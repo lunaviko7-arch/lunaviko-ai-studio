@@ -34,6 +34,8 @@ class PipelineTests(unittest.TestCase):
             folder = Path(tmp)
             (folder / "lunaviko_short.mp4").write_bytes(b"standard-draft")
             (folder / "lunaviko_3d_short.mp4").write_bytes(b"3d-draft")
+            (folder / "lunaviko_3d_short.production_project.json").write_text('{"schema_version": 1}', encoding="utf-8")
+            (folder / "lunaviko_3d_short.shot_plan.json").write_text('{"shots": []}', encoding="utf-8")
             story = folder / "story.json"
             story.write_text(json.dumps({"scenes": []}), encoding="utf-8")
             with patch.object(sys, "argv", [
@@ -42,6 +44,8 @@ class PipelineTests(unittest.TestCase):
                 package_output.main()
             with zipfile.ZipFile(folder / "lunaviko_review_package.zip") as archive:
                 self.assertIn("lunaviko_3d_short.mp4", archive.namelist())
+                self.assertIn("lunaviko_3d_short.production_project.json", archive.namelist())
+                self.assertIn("lunaviko_3d_short.shot_plan.json", archive.namelist())
 
     def test_offline_art_varies_between_repeated_story_beats(self):
         first = generate_art.make_scene(0, "LUNAVIKO", "A robot finds a river")
