@@ -251,6 +251,7 @@ def render_dashboard(data: dict[str, Any], output_path: str | Path) -> Path:
         "subs": sum(int(x.get("subscribers_gained", 0)) for x in metrics),
     }
     finance = summarize_transactions(data)
+    insight_items = "".join(f"<li>{html.escape(item)}</li>" for item in growth_insights(metrics))
     rows = "".join(
         "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in (
             x.get("measured_on", ""), x.get("platform", ""), x.get("content_id", ""),
@@ -298,7 +299,7 @@ small{{color:#b8c3d9}}a{{color:#ffd34a}}</style><main><h1>LUNAVIKO Creator Dashb
 <article><small>Recorded views*</small><br><big>{totals['views']:,}</big></article>
 <article><small>Watch time*</small><br><big>{totals['watch']:.1f} min</big></article>
 <article><small>Subscribers gained*</small><br><big>{totals['subs']:,}</big></article></div>
-<section><h2>Content performance</h2><table><tr><th>Date</th><th>Platform</th><th>Content ID</th><th>Views</th><th>Watch min</th><th>Subs gained</th></tr>{rows}</table></section>
+<section><h2>Growth observations</h2><ul>{insight_items}</ul></section>\n<section><h2>Content performance</h2><table><tr><th>Date</th><th>Platform</th><th>Content ID</th><th>Views</th><th>Watch min</th><th>Subs gained</th></tr>{rows}</table></section>
 <section><h2>Financial records</h2><table><tr><th>Currency</th><th>Estimated income</th><th>Received income</th><th>Planned expenses</th><th>Paid expenses</th></tr>{finance_rows}</table></section>
 <section><h2>Opportunity leads</h2><table><tr><th>Name</th><th>Category</th><th>Status</th><th>Checked</th></tr>{opportunity_rows}</table></section>\n<section><h2>Digital asset catalogue</h2><table><tr><th>Asset</th><th>Type</th><th>Version</th><th>Status</th></tr>{asset_rows}</table></section>\n<section><h2>Project planning</h2><table><tr><th>Project</th><th>Status</th><th>Milestones</th><th>Review</th></tr>{project_rows}</table></section>\n<section><h2>Sponsorship drafts</h2><table><tr><th>Channel</th><th>Focus</th><th>Status</th><th>Review note</th></tr>{sponsorship_rows}</table></section>\n<p><small>*Snapshot totals may double-count views if multiple exports overlap. Estimates are not received payments. This dashboard is not financial or legal advice.</small></p></main></html>"""
     target = Path(output_path)
