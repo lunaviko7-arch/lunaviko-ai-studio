@@ -4,7 +4,7 @@ This is the first dedicated 3D production path for original, block-style story S
 
 ## Current prototype
 
-- Builds two original toy-like block characters from Blender primitives.
+- Builds two original toy-like block characters from Blender primitives, with reusable RGB appearance profiles stored in `characters.json`.
 - Creates a simple outdoor environment with trees, ground, materials and area lighting.
 - Adds keyframed arm-waving gestures and three timed cinematic camera cuts (wide establishing shot, hero close-up, friend close-up).
 - Renders a vertical 720 × 1280 H.264 MP4 at 24 fps.
@@ -23,11 +23,14 @@ From the repository root:
 
     python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12 --output studio/output/lunaviko_3d_short.mp4
 
+# Supply a different reusable character appearance profile JSON
+python studio/generate_3d_short.py --idea "A new adventure" --characters-json studio/roblox_3d/characters.json
+
 Duration must be between 5 and 30 seconds. The output directory is created automatically.
 
 ## Next development steps
 
-1. Replace primitive-only characters with reusable rigged character assets and a character profile format.
+1. Replace primitive-only characters with reusable rigged character assets; the initial JSON appearance-profile format is now in place.
 2. Convert story beats into multiple camera shots and scene changes.
 3. Add dialogue timing, voice tracks, subtitles and mouth-shape animation.
 4. Add preview rendering and automated media validation.
