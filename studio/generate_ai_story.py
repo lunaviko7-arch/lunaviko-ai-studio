@@ -43,7 +43,7 @@ def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[s
     performance_block = f"\n{performance_guidance}\n" if performance_guidance else ""
     return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
 {idea}
-{trend_block}
+{trend_block}{performance_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
