@@ -6,7 +6,7 @@ This is the first dedicated 3D production path for original, block-style story S
 
 - Builds two original toy-like block characters from Blender primitives, with reusable RGB appearance profiles stored in `characters.json`.
 - Creates a simple outdoor environment with trees, ground, materials and area lighting.
-- Adds keyframed arm-waving gestures and three timed cinematic camera cuts (wide establishing shot, hero close-up, friend close-up).
+- Adds keyframed arm-waving gestures, simple alternating mouth-expression animation (not dialogue lip-sync), and three timed cinematic camera cuts (wide establishing shot, hero close-up, friend close-up).
 - Renders a vertical 720 × 1280 H.264 MP4 at 24 fps.
 - Uses Blender's FFmpeg output; no external asset downloads are required.
 - Does not upload or publish anything.
