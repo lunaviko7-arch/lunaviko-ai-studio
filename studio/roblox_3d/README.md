@@ -5,8 +5,11 @@ This is the first dedicated 3D production path for original, block-style story S
 ## Current prototype
 
 - Builds two original toy-like block characters from Blender primitives, with reusable RGB appearance profiles stored in `characters.json`.
-- Creates an outdoor environment with separate foreground, character mid-ground and distant tree layers.\n- Uses warm golden-hour sunlight, soft area fill, AgX color grading, and camera depth-of-field lens blur.\n- Adds a moving tracking camera with a target-follow constraint; story shot plans can select it with tracking/follow camera directions.
-- Adds keyframed arm-waving gestures, simple alternating mouth-expression animation (not dialogue lip-sync), and cinematic camera cuts.\n- Can convert an existing generated story JSON into a timed shot plan (`--story-json`); each story scene becomes a timed shot and its camera direction selects a matching available camera. Prompt-only runs retain the three-shot template.
+- Creates an outdoor environment with separate foreground, character mid-ground and distant tree layers.
+- Uses warm golden-hour sunlight, soft area fill, AgX color grading, and camera depth-of-field lens blur.
+- Adds a moving tracking camera with a target-follow constraint; story shot plans can select it with tracking/follow camera directions.
+- Adds arm-waving, blinking eyes, eyebrow expression changes, stylized mouth movement (not speech-accurate lip-sync), and secondary hair/accessory sway.
+- Can convert an existing generated story JSON into a timed shot plan (`--story-json`); each story scene becomes a timed shot and its camera direction selects a matching available camera. Prompt-only runs retain the three-shot template.
 - Renders a vertical 720 × 1280 H.264 MP4 at 24 fps.
 - Uses Blender's FFmpeg output; no external asset downloads are required.
 - Does not upload or publish anything.
@@ -21,7 +24,10 @@ Install Blender and FFmpeg (including `ffprobe`) with their command-line executa
 
 From the repository root:
 
-    python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12 --output studio/output/lunaviko_3d_short.mp4\n\n# Drive shot timing and camera cuts from an existing generated story JSON\npython studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --output studio/output/story_driven_short.mp4
+    python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12 --output studio/output/lunaviko_3d_short.mp4
+
+# Drive shot timing and camera cuts from an existing generated story JSON
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --output studio/output/story_driven_short.mp4
 
 # Supply a different reusable character appearance profile JSON
 python studio/generate_3d_short.py --idea "A new adventure" --characters-json studio/roblox_3d/characters.json
