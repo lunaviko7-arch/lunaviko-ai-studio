@@ -249,6 +249,9 @@ def main() -> None:
             music_file = OUTPUT / "background_music.wav"
             if music_file.is_file() and music_file.stat().st_size:
                 blender_command.extend(["--music-audio", str(music_file)])
+        subtitle_file = OUTPUT / "subtitles.srt"
+        if subtitle_file.is_file() and subtitle_file.stat().st_size:
+            blender_command.extend(["--subtitles", str(subtitle_file)])
         run(*blender_command, optional=True, stage_name="blender_3d_renderer")
     else:
         record_stage("blender_3d_renderer", "skipped", "Enable with --blender-3d; standard 2D renderer remains default.")
