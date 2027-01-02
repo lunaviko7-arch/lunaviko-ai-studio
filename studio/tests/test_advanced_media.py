@@ -1,9 +1,10 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, viseme_for_phoneme, review_openverse_rights
+from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, viseme_for_phoneme, review_openverse_rights, phonemize_words_with_espeak
 
 
 class AdvancedMediaTests(unittest.TestCase):
@@ -18,6 +19,31 @@ class AdvancedMediaTests(unittest.TestCase):
                                      fps=24, duration_seconds=1)
         self.assertEqual([e["viseme"] for e in events], ["closed", "open", "closed"])
         self.assertTrue(all(e["end_frame"] > e["frame"] for e in events))
+
+    def test_espeak_phonemizer_attaches_ipa_tokens_to_timed_words(self):
+        fake = type("Result", (), {"returncode": 0, "stdout": "m_æ_p", "stderr": ""})()
+        with patch("advanced_media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("advanced_media.subprocess.run", return_value=fake):
+            result = phonemize_words_with_espeak([{"text": "map", "start": 0.1, "end": 0.6}])
+        self.assertEqual(result[0]["phonemes"], ["m", "æ", "p"])
+        self.assertEqual(result[0]["phonemizer"], "espeak-ng")
+
+    def test_audio_mixer_uses_sidechain_ducking_and_limiter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            video, narration, music = root / "in.mp4", root / "voice.wav", root / "music.wav"
+            output = root / "out.mp4"
+            for path in (video, narration, music):
+                path.write_bytes(b"fixture")
+            def fake_run(command, **kwargs):
+                output.write_bytes(b"mixed")
+                return type("Result", (), {"returncode": 0, "stderr": ""})()
+            with patch("advanced_media.shutil.which", return_value="/usr/bin/ffmpeg"), \
+                 patch("advanced_media.subprocess.run", side_effect=fake_run) as runner:
+                mix_audio_tracks(video, output, narration=narration, music=music, duration=4)
+            graph = runner.call_args.args[0][runner.call_args.args[0].index("-filter_complex") + 1]
+            self.assertIn("sidechaincompress", graph)
+            self.assertIn("alimiter", graph)
 
     def test_word_fallback_is_labelled(self):
         events = build_viseme_events([{"text": "hello", "start": 0, "end": 0.4}],
