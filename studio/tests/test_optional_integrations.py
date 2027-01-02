@@ -89,6 +89,31 @@ class HyperFramesAudioTests(unittest.TestCase):
                     root / 'missing.wav', root / 'missing-music.wav')
 
 class HyperFramesValidationTests(unittest.TestCase):
+    def test_final_export_validation_checks_dimensions_audio_and_duration(self):
+        metadata = {
+            "streams": [
+                {"codec_type": "video", "width": 720, "height": 1280},
+                {"codec_type": "audio"},
+            ],
+            "format": {"duration": "12.0"},
+        }
+        render_hyperframes.validate_output_metadata(
+            metadata, 720, 1280, expected_duration=12.0, expect_audio=True
+        )
+        for invalid, message in (
+            ({**metadata, "streams": [{"codec_type": "video", "width": 720, "height": 1280}]},
+             "missing its expected audio"),
+            ({**metadata, "streams": [{"codec_type": "video", "width": 640, "height": 1280},
+                                      {"codec_type": "audio"}]},
+             "dimensions do not match"),
+            ({**metadata, "format": {"duration": "2.0"}}, "duration changed unexpectedly"),
+            ({**metadata, "format": {"duration": "nan"}}, "invalid duration"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message):
+                render_hyperframes.validate_output_metadata(
+                    invalid, 720, 1280, expected_duration=12.0, expect_audio=True
+                )
+
     def test_node_prerelease_and_minimum_version_parser(self):
         self.assertTrue(render_hyperframes.node_version_supported("v22.19.0"))
         self.assertFalse(render_hyperframes.node_version_supported("v20.12.0"))
