@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """Optional online Edge TTS narration; eSpeak remains the offline fallback."""
 from __future__ import annotations
-import argparse, asyncio, json, shutil, subprocess, tempfile
+import argparse, asyncio, json, subprocess, tempfile
 from array import array
 from pathlib import Path
-import edge_tts
 import imageio_ffmpeg
 from generate_narration import write_narration_outputs, wav_info
 
 ROOT = Path(__file__).resolve().parent
 
-async def synthesize(text: str, voice: str, target: Path) -> None:
-    await edge_tts.Communicate(text=text, voice=voice).save(str(target))
+async def synthesize(text: str, voice: str, rate: str, target: Path, timeout: float) -> None:
+    try:
+        import edge_tts
+    except ImportError as exc:
+        raise SystemExit("Optional Edge TTS dependency missing. Install studio/requirements-optional.txt.") from exc
+    await asyncio.wait_for(
+        edge_tts.Communicate(text=text, voice=voice, rate=rate).save(str(target)),
+        timeout=timeout,
+    )
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate optional Edge TTS narration.")
@@ -19,10 +25,18 @@ def main() -> None:
     parser.add_argument("--out-dir", default=str(ROOT / "output"))
     parser.add_argument("--voice", default="en-US-AriaNeural")
     parser.add_argument("--rate", default="+0%")
+    parser.add_argument("--timeout", type=float, default=45.0, help="Maximum seconds per scene TTS request.")
     args = parser.parse_args()
-    story = json.loads(Path(args.story).read_text(encoding="utf-8"))
-    scenes = story.get("scenes", [])
-    if not scenes:
+    if not 1 <= args.timeout <= 300:
+        raise SystemExit("--timeout must be between 1 and 300 seconds.")
+    try:
+        story = json.loads(Path(args.story).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"Cannot read story JSON: {exc}") from exc
+    if not isinstance(story, dict) or not isinstance(story.get("scenes"), list):
+        raise SystemExit("Story JSON must contain a scenes list.")
+    scenes = story["scenes"]
+    if not scenes or any(not isinstance(scene, dict) for scene in scenes):
         raise SystemExit("No scenes found in story.json.")
     output = Path(args.out_dir)
     scene_seconds = float(story.get("scene_duration_seconds", 4))
@@ -31,10 +45,17 @@ def main() -> None:
     durations = []
     with tempfile.TemporaryDirectory(prefix="lunaviko_edge_") as temp:
         for index, scene in enumerate(scenes, 1):
-            text = str(scene.get("narration") or scene.get("caption") or "").strip() or " "
+            text = str(scene.get("narration") or scene.get("caption") or "").strip()
+            if not text:
+                # Preserve the scene slot without making a network request for blank speech.
+                silence_seconds = max(scene_seconds, 0.1)
+                durations.append(silence_seconds)
+                combined.extend([0] * round(silence_seconds * 24000))
+                print(f"Scene {index}: no narration; inserting silence for {silence_seconds:.1f}s")
+                continue
             mp3 = Path(temp) / f"scene_{index}.mp3"
             wav = Path(temp) / f"scene_{index}.wav"
-            asyncio.run(synthesize(text, args.voice, mp3))
+            asyncio.run(synthesize(text, args.voice, args.rate, mp3, args.timeout))
             subprocess.run([ffmpeg, "-y", "-v", "error", "-i", str(mp3),
                             "-ac", "1", "-ar", "24000", "-sample_fmt", "s16", str(wav)],
                            check=True, timeout=90)
