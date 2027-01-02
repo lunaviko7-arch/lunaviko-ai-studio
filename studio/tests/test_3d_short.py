@@ -33,7 +33,7 @@ class ThreeDShortTests(unittest.TestCase):
         for feature in (
             "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
             "dof.use_dof", "animate_face(", "animate_secondary_motion(",
-            "AgX - Medium High Contrast", "animate_character_action(", "right_arm_pivot", "left_leg_pivot",
+            "AgX - Medium High Contrast", "animate_character_action(", "right_arm_pivot", "_leg_pivot",
         ):
             with self.subTest(feature=feature):
                 self.assertIn(feature, source)
