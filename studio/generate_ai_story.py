@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -27,6 +29,29 @@ def extract_json(text: str) -> dict:
         raise ValueError("The AI story response must be a JSON object.")
     return data
 
+
+
+def atomic_write_json(target: Path, payload: dict) -> None:
+    """Validate and atomically replace the generated story document."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=target.name + ".", suffix=".tmp", dir=target.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.write("\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Parse the staged file before replacing a previous valid story.
+        parsed = json.loads(temporary.read_text(encoding="utf-8"))
+        if parsed != payload:
+            raise ValueError("Generated story failed JSON round-trip validation.")
+        temporary.replace(target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None) -> str:
     count = 10 if length == "short" else 20
@@ -201,8 +226,7 @@ def main() -> None:
             print(f"Trend brief not found; continuing with the original idea only: {brief_path}")
     story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources)
     target = Path(args.output)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    atomic_write_json(target, story)
     print(f"AI story saved: {target} ({len(story['scenes'])} scenes)")
 
 
