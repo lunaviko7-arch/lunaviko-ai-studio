@@ -30,6 +30,29 @@ The adapter invokes Sculta with strict geometry validation, craftsmanship critiq
 
 Default units are millimetres. Select another supported unit with --unit. No geometry is approved for a finished video until the preview and report have been reviewed.
 
+## 2A. Feed a Sculta prop into the Blender Shorts renderer
+
+The dedicated 3D Shorts renderer can generate the asset first and then import its GLB into the Blender scene:
+
+~~~bash
+python studio/generate_3d_short.py \
+  --idea "Two friends discover an ancient map" \
+  --sculta-script studio/roblox_3d/sculta_assets/example.sculta \
+  --output studio/output/lunaviko_3d_short.mp4 \
+  --quality preview
+~~~
+
+For the full one-prompt pipeline, add both flags:
+
+~~~bash
+python studio/run_studio.py \
+  --idea "Two friends discover an ancient map" \
+  --blender-3d \
+  --sculta-script studio/roblox_3d/sculta_assets/example.sculta
+~~~
+
+The GLB is imported with its authored transforms. Design the prop's dimensions and position in the Sculta source so it fits the scene. The renderer includes the GLB hash in its frame-cache signature, so changing the asset invalidates old frame checkpoints. Sculta generation is only invoked when the optional source argument is supplied.
+
 ## 3. Optional MCP connection for AI agents
 
 Sculta's MCP server exposes modelling, inspection, transaction and export tools. Configure a compatible local agent with a project-scoped server entry. Merge this entry into the agent's existing MCP configuration; do not overwrite other servers:
