@@ -604,7 +604,7 @@ def main():
     if previous_signature != signature:
         for stale in frame_dir.glob("frame_*.png"):
             stale.unlink()
-        manifest.write_text(json.dumps({"signature": signature, "settings": signature_data}, indent=2) + "\\n",
+        manifest.write_text(json.dumps({"signature": signature, "settings": signature_data}, indent=2) + "\n",
                             encoding="utf-8")
         print("[LUNAVIKO 3D] Render settings changed; cleared incompatible frame checkpoints.", flush=True)
     scene.render.filepath = str(frame_dir / "frame_")
@@ -614,7 +614,7 @@ def main():
         valid_png = frame_path.is_file() and frame_path.stat().st_size > 1024
         if valid_png:
             try:
-                valid_png = frame_path.read_bytes()[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+                valid_png = frame_path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
             except OSError:
                 valid_png = False
         if valid_png:
