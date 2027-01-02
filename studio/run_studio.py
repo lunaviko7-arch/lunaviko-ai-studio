@@ -63,7 +63,7 @@ def main() -> None:
         "narration.wav", "narration_timing.json", "background_music.wav",
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-        "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
+        "lunaviko_review_package.zip", "trend_brief.json", "performance_insights.json", "animation_status.json",
     ):
         path = OUTPUT / name
         if path.is_file():
