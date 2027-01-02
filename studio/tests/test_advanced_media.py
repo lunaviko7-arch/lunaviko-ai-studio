@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, viseme_for_phoneme
+from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, viseme_for_phoneme, review_openverse_rights
 
 
 class AdvancedMediaTests(unittest.TestCase):
@@ -28,6 +28,25 @@ class AdvancedMediaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_viseme_events([{"text": "bad", "start": 0.8, "end": 1.2}],
                                 fps=24, duration_seconds=1)
+
+    def test_ipa_viseme_mapping(self):
+        self.assertEqual(viseme_for_phoneme("æ"), "open")
+        self.assertEqual(viseme_for_phoneme("m"), "closed")
+        self.assertEqual(viseme_for_phoneme("θ"), "tongue")
+
+    def test_noncommercial_licence_blocked_for_commercial_project(self):
+        report = review_openverse_rights({
+            "license": "by-nc", "source_url": "https://example.org/source",
+            "attribution": "Creator name",
+        }, commercial_use=True, modifications=True, creator_approved=True)
+        self.assertFalse(report["eligible_for_requested_use"])
+        self.assertTrue(report["manual_source_review_required"])
+
+    def test_attribution_and_creator_approval_are_required(self):
+        candidate = {"license": "by", "source_url": "https://example.org/source"}
+        report = review_openverse_rights(candidate)
+        self.assertFalse(report["eligible_for_requested_use"])
+        self.assertFalse(report["creator_approved"])
 
     def test_inspector_handles_missing_media(self):
         report = inspect_media("not-a-real-video.mp4")
