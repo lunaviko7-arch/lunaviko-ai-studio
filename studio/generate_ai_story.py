@@ -76,7 +76,7 @@ Visual style: {style_block}. Keep this visual treatment consistent across all sc
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
-  "character_bible": ["Detailed stable 3D appearance description of each main character"],
+  "character_bible": ["Detailed stable appearance description of each main character, suited to the selected visual style"],
   "scenes": [
     {{
       "caption": "short on-screen subtitle, maximum 10 words",
@@ -90,13 +90,13 @@ Return ONLY valid JSON, no markdown, with this exact shape:
 Requirements:
 - Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
 - For short videos, make each scene one fast visual beat: narration must be concise (about 3-7 words), captions punchy, and each shot designed to read in roughly 2 seconds. Vary shot scale and angle so the edit feels lively without becoming confusing.
-- Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
+- Design original characters that fit the selected visual style. Keep their defining features, silhouette, proportions, clothing and colours specific and repeatable; do not force a 3D or blocky look when another style is selected.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
 - Use varied cinematic shots across the story: wide establishing shots, medium tracking shots, low-angle hero shots, over-the-shoulder shots, overhead views and expressive close-ups. Do not use the same shot type in consecutive scenes.
 - camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
 - character_motion must describe visible movement, not just emotion or a static pose.
-- Use rich cinematic lighting, depth, detailed environments, strong foreground/background separation and clear composition.
+- Use lighting, texture, depth, detailed environments and composition appropriate to the selected visual style. Keep foreground/background separation clear and readable.
 - No text, captions, letters, logos or watermarks inside generated images.
 - Keep the story coherent, original, age-appropriate and suitable for a general audience.
 - The output video layout is {video_format}; compose every scene for {composition}.
