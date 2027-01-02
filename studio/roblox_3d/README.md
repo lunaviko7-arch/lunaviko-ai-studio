@@ -5,13 +5,13 @@ This is the first dedicated 3D production path for original, block-style story S
 ## Current prototype
 
 - Builds two original toy-like block characters from Blender primitives, with reusable RGB appearance profiles stored in `characters.json`.
-- Creates a simple outdoor environment with trees, ground, materials and area lighting.
+- Creates an outdoor environment with separate foreground, character mid-ground and distant tree layers.\n- Uses warm golden-hour sunlight, soft area fill, AgX color grading, and camera depth-of-field lens blur.\n- Adds a moving tracking camera with a target-follow constraint; story shot plans can select it with tracking/follow camera directions.
 - Adds keyframed arm-waving gestures, simple alternating mouth-expression animation (not dialogue lip-sync), and cinematic camera cuts.\n- Can convert an existing generated story JSON into a timed shot plan (`--story-json`); each story scene becomes a timed shot and its camera direction selects a matching available camera. Prompt-only runs retain the three-shot template.
 - Renders a vertical 720 × 1280 H.264 MP4 at 24 fps.
 - Uses Blender's FFmpeg output; no external asset downloads are required.
 - Does not upload or publish anything.
 
-This is a proof-of-workflow prototype, not a finished character animation system. Characters use primitive geometry and motion is basic. The camera cuts are fixed template shots; the story premise is currently logged rather than converted into a multi-shot screenplay. There is no voice, lip-sync, subtitles, advanced rigging, or guaranteed character continuity yet.
+This is a proof-of-workflow prototype, not a finished character animation system. Characters use primitive geometry and motion is basic. Facial motion is stylized expression animation, not speech-accurate lip-sync. The tracking camera and lens blur are basic presets; story action text is retained in the shot plan but is not yet converted into bespoke character choreography or new generated locations. There is no voice track or subtitle rendering in this Blender-only prototype.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ Duration must be between 5 and 30 seconds. The output directory is created autom
 ## Next development steps
 
 1. Replace primitive-only characters with reusable rigged character assets; the initial JSON appearance-profile format is now in place.
-2. Extend story-driven shots into character-specific actions and scene changes; the first timed shot-plan and camera-cut bridge is now implemented.
+2. Convert shot-plan action text into character-specific choreography and scene changes; basic tracking, depth, facial-expression and secondary-motion presets are now in place.
 3. Add dialogue timing, voice tracks, subtitles and mouth-shape animation.
 4. Add preview rendering and automated media validation.
 5. Test the full workflow on the target Colab runtime and review the rendered MP4 before calling it ready.
