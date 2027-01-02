@@ -96,6 +96,36 @@ def mux_audio(video: Path, output: Path, ffmpeg: str, narration: Path, music: Pa
         temporary.unlink(missing_ok=True)
         raise
 
+
+def validate_output_metadata(metadata: dict, width: int, height: int, *,
+                             expected_duration: float | None = None,
+                             expect_audio: bool = False) -> None:
+    """Reject final renders whose streams, dimensions, or duration are invalid."""
+    if not isinstance(metadata, dict) or not isinstance(metadata.get("streams"), list):
+        raise RuntimeError("FFprobe returned an invalid stream report.")
+    streams = metadata["streams"]
+    video = next((stream for stream in streams
+                  if isinstance(stream, dict) and stream.get("codec_type") == "video"), None)
+    if video is None:
+        raise RuntimeError("Final HyperFrames output has no video stream.")
+    if video.get("width") != width or video.get("height") != height:
+        raise RuntimeError("Final HyperFrames output dimensions do not match the requested resolution.")
+    if expect_audio and not any(
+        isinstance(stream, dict) and stream.get("codec_type") == "audio"
+        for stream in streams
+    ):
+        raise RuntimeError("Final HyperFrames output is missing its expected audio stream.")
+    try:
+        duration = float(metadata.get("format", {}).get("duration", 0))
+    except (AttributeError, TypeError, ValueError):
+        duration = 0.0
+    if not math.isfinite(duration) or duration <= 0:
+        raise RuntimeError("Final HyperFrames output has an invalid duration.")
+    if expected_duration is not None:
+        tolerance = max(1.0, expected_duration * 0.02)
+        if not math.isfinite(expected_duration) or expected_duration <= 0 or abs(duration - expected_duration) > tolerance:
+            raise RuntimeError("Final HyperFrames output duration changed unexpectedly during audio muxing.")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build and render an optional HyperFrames composition.")
     parser.add_argument("--story", default=str(ROOT / "story.json"))
@@ -224,15 +254,20 @@ data-duration="{cursor:.3f}" data-width="{width}" data-height="{height}" data-no
         print("No narration/music WAV found; output has no audio track.")
     final_probe = _run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type,width,height",
                         "-show_entries", "format=duration", "-of", "json", str(destination)], timeout=30, env=env)
-    final_meta = json.loads(final_probe.stdout)
-    final_streams = final_meta.get("streams", [])
-    if not any(stream.get("codec_type") == "video" for stream in final_streams):
+    try:
+        final_meta = json.loads(final_probe.stdout)
+        validate_output_metadata(
+            final_meta, width, height,
+            expected_duration=duration,
+            expect_audio=(narration.is_file() and narration.stat().st_size > 0)
+                         or (music.is_file() and music.stat().st_size > 0),
+        )
+        # Metadata checks are not enough: decode the complete final file as a
+        # final corruption check after muxing, not just the silent render.
+        _run([ffmpeg, "-v", "error", "-i", str(destination), "-f", "null", "-"], timeout=300, env=env)
+    except (json.JSONDecodeError, RuntimeError, subprocess.SubprocessError, OSError):
         destination.unlink(missing_ok=True)
-        raise RuntimeError("Final HyperFrames output has no video stream.")
-    if (narration.is_file() or music.is_file()) and not any(stream.get("codec_type") == "audio" for stream in final_streams):
-        destination.unlink(missing_ok=True)
-        raise RuntimeError("Final HyperFrames output is missing its expected audio stream.")
-    _run([ffmpeg, "-v", "error", "-i", str(destination), "-f", "null", "-"], timeout=300, env=env)
+        raise
     print(f"HyperFrames draft rendered and validated: {destination}")
 
 if __name__ == "__main__":
