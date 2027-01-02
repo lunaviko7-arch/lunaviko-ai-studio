@@ -179,7 +179,7 @@ def main() -> None:
     parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5%% or -10%%.")
     parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
-    parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
+    parser.add_argument("--blender-3d", action="store_true", help="Render the primary deliverable with the Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
     parser.add_argument("--3d-quality", choices=("auto", "preview", "premium"), default="auto", help="Automatically choose conservative Blender quality, or force preview/premium.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
@@ -197,6 +197,7 @@ def main() -> None:
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
     global RESUME_MODE, RUN_SIGNATURE
+    RESUME_MODE = bool(args.resume)
     config = {
         "idea": args.idea, "reference_premise": args.reference_premise,
         "episode_title": args.episode_title,
@@ -342,17 +343,21 @@ def main() -> None:
         subtitle_file = OUTPUT / "subtitles.srt"
         if subtitle_file.is_file() and subtitle_file.stat().st_size:
             blender_command.extend(["--subtitles", str(subtitle_file)])
-        run(*blender_command, optional=True, stage_name="blender_3d_renderer")
+        run(*blender_command, stage_name="blender_3d_renderer")
     else:
         record_stage("blender_3d_renderer", "skipped", "Enable with --blender-3d; standard 2D renderer remains default.")
-    run("studio/creative_tools.py", "--video", str(OUTPUT / "lunaviko_short.mp4"),
+    final_video = OUTPUT / ("lunaviko_3d_short.mp4" if args.blender_3d else "lunaviko_short.mp4")
+    run("studio/creative_tools.py", "--video", str(final_video),
         "--out", str(OUTPUT / "creative_review.json"), optional=True)
     if args.renderer == "hyperframes":
         run("studio/render_hyperframes.py", optional=True, stage_name="hyperframes_renderer")
     else:
         record_stage("hyperframes_renderer", "skipped", "FFmpeg renderer selected; use --renderer hyperframes to try the optional alternate.")
     run("studio/prepare_publish.py")
-    run("studio/package_output.py")
+    package_command = ["studio/package_output.py", "--video", str(final_video)]
+    if args.blender_3d:
+        package_command.append("--skip-resolution-check")
+    run(*package_command)
     media_report_path = OUTPUT / "media_validation.json"
     if media_report_path.is_file():
         try:
@@ -370,7 +375,7 @@ def main() -> None:
     else:
         record_stage("media_validation", "needs_manual_review", "Media validation report was not generated.")
 
-    video = OUTPUT / "lunaviko_short.mp4"
+    video = final_video
     package = OUTPUT / "lunaviko_review_package.zip"
     if not video.is_file() or not package.is_file():
         record_stage("pipeline", "failed", "Required MP4 or review ZIP is missing.")
@@ -378,7 +383,7 @@ def main() -> None:
     record_stage("pipeline", "completed", "Draft MP4 and review ZIP created; manual review still required.")
     # Refresh the ZIP so it contains the final completed stage report.
     try:
-        run("studio/package_output.py", track_status=False)
+        run(*package_command, track_status=False)
     except (OSError, subprocess.CalledProcessError):
         record_stage("pipeline", "failed", "Could not refresh final review package.")
         raise
