@@ -158,12 +158,18 @@ def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
                          (end_frame, 0.75)):
         mouth.scale.z = scale
         mouth.keyframe_insert(data_path="scale", frame=frame)
-    for eye in eyes:
+    # Repeat quick blinks through the shot instead of blinking only once.
+    for eye_index, eye in enumerate(eyes):
         base = eye.scale.copy()
-        for frame, factor in ((start_frame + 20, 1.0), (start_frame + 22, 0.08),
-                              (start_frame + 24, 1.0), (end_frame, 1.0)):
-            eye.scale = base * factor
-            eye.keyframe_insert(data_path="scale", frame=frame)
+        blink_frame = start_frame + 18 + eye_index * 3
+        while blink_frame + 3 < end_frame:
+            for frame, factor in ((blink_frame, 1.0), (blink_frame + 1, 0.08),
+                                  (blink_frame + 2, 0.08), (blink_frame + 3, 1.0)):
+                eye.scale = base * factor
+                eye.keyframe_insert(data_path="scale", frame=frame)
+            blink_frame += 62 + (eye_index * 5)
+        eye.scale = base
+        eye.keyframe_insert(data_path="scale", frame=end_frame)
     for index, brow in enumerate(brows):
         for frame, angle in ((start_frame, 0), (start_frame + 10, 8 if index == 0 else -8),
                              (start_frame + 20, 0), (end_frame, 0)):
@@ -216,13 +222,35 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             left_arm.rotation_euler[1] = -angle
             right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+    else:
+        # Subtle breathing/weight shift keeps idle characters from looking frozen.
+        frame = start_frame
+        while frame <= end_frame:
+            cycle = (frame - start_frame + phase) / 30 * math.tau
+            root.location.z = math.sin(cycle) * 0.018
+            root.keyframe_insert(data_path="location", frame=frame)
+            right_arm.rotation_euler[0] = math.sin(cycle) * math.radians(2.5)
+            left_arm.rotation_euler[0] = -math.sin(cycle) * math.radians(2.5)
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            frame += 6
+        root.location.z = 0
+        root.keyframe_insert(data_path="location", frame=end_frame)
+        for pivot in (right_arm, left_arm):
+            pivot.rotation_euler = (0, 0, 0)
+            pivot.keyframe_insert(data_path="rotation_euler", frame=end_frame)
 
 
 def animate_secondary_motion(tuft, end_frame, phase=0):
-    for frame, angle in ((1 + phase, -4), (9 + phase, 5), (17 + phase, -3),
-                         (25 + phase, 4), (end_frame, 0)):
-        tuft.rotation_euler[1] = math.radians(angle)
+    """Loop a restrained accessory sway for the duration of the scene."""
+    frame = 1 + phase
+    while frame < end_frame:
+        cycle = (frame - 1 + phase) / 18 * math.tau
+        tuft.rotation_euler[1] = math.radians(math.sin(cycle) * 3.5)
         tuft.keyframe_insert(data_path="rotation_euler", frame=frame)
+        frame += 6
+    tuft.rotation_euler[1] = 0
+    tuft.keyframe_insert(data_path="rotation_euler", frame=end_frame)
 
 
 def add_tree(x, y, trunk_mat, leaf_mat, size=1.0):
