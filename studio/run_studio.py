@@ -211,7 +211,7 @@ def main() -> None:
         stale_project = OUTPUT / "hyperframes_project"
         if stale_project.is_dir():
             shutil.rmtree(stale_project)
-    run_config_path.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\\n", encoding="utf-8")
+    run_config_path.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\n", encoding="utf-8")
     record_stage("pipeline", "running", f"episode={episode_id}; format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
 
     trend_brief = OUTPUT / "trend_brief.json"
