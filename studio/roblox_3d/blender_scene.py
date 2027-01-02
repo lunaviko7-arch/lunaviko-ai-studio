@@ -21,6 +21,7 @@ def arguments():
     parser.add_argument("--shot-plan", default=None)
     parser.add_argument("--viseme-json", default=None)
     parser.add_argument("--environment-json", default=None)
+    parser.add_argument("--project-file", default=None)
     parser.add_argument("--quality", choices=("preview", "premium"), default="premium")
     return parser.parse_args(values)
 
@@ -744,6 +745,11 @@ def main():
         temporary_manifest.replace(manifest)
         print("[LUNAVIKO 3D] Render settings changed; cleared incompatible frame checkpoints.", flush=True)
     scene.render.filepath = str(frame_dir / "frame_")
+    if args.project_file:
+        project_file = Path(args.project_file).resolve()
+        project_file.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(project_file))
+        print(f"[LUNAVIKO 3D] Editable Blender project saved: {project_file}", flush=True)
     print(f"[LUNAVIKO 3D] Rendering/resuming {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
     for frame in range(scene.frame_start, scene.frame_end + 1):
         frame_path = frame_dir / f"frame_{frame:04d}.png"
