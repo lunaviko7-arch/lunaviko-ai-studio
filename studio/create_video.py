@@ -156,8 +156,12 @@ def anime_action_frame(
     cy = height * (0.44 + 0.06 * math.cos(scene_index * 1.3))
     line_alpha = int(24 + 62 * intensity)
     reach = math.hypot(width, height) * 0.72
+    # The phase drifts across the shot so streaks feel like motion, not a static overlay.
+    phase = (progress - 0.5) * 0.34
+    pulse = 0.82 + 0.18 * math.sin(progress * math.tau * 2)
+    line_alpha = int(line_alpha * pulse)
     for ray in range(32):
-        angle = (math.tau * ray / 32) + scene_index * 0.11
+        angle = (math.tau * ray / 32) + scene_index * 0.11 + phase
         inner = 0.22 + (ray % 4) * 0.035
         outer = 0.72 + (ray % 3) * 0.045
         x1 = cx + math.cos(angle) * reach * inner
