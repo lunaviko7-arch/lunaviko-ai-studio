@@ -103,6 +103,9 @@ class CreatorBusinessPlusTests(unittest.TestCase):
         self.assertEqual(project["status"], "planning_only")
         self.assertTrue(project["adult_review_required"])
         self.assertTrue(project["no_contract_or_payment_handling"])
+        with self.assertRaises(ValueError):
+            add_client_project(data, project_name="Unsafe", scope_summary="Test",
+                               milestones=["Plan"], adult_review_required=False)
 
     def test_monthly_report_separates_estimated_and_received(self):
         data = empty_business_data()
