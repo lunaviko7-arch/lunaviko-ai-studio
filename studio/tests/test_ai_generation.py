@@ -130,6 +130,32 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertEqual(len(scenes), 1)
         self.assertEqual(identity, "Milo is a blue owl.; Nori is a fox.")
 
+    def test_atomic_scene_image_save_preserves_previous_image_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene1.png"
+            target.write_bytes(b"previous-good-image")
+            temporary = target.with_name("scene1_generating.png")
+            image = generate_ai_art.Image.new("RGB", (8, 8), "red")
+            with unittest.mock.patch.object(
+                generate_ai_art.Image.Image, "save",
+                side_effect=OSError("simulated image encoder failure")
+            ):
+                with self.assertRaisesRegex(OSError, "encoder failure"):
+                    generate_ai_art.save_scene_image_atomic(image, target)
+            self.assertEqual(target.read_bytes(), b"previous-good-image")
+            self.assertFalse(temporary.exists())
+
+    def test_atomic_scene_image_save_replaces_target_only_after_complete_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scene1.png"
+            target.write_bytes(b"previous-image")
+            image = generate_ai_art.Image.new("RGB", (8, 8), "blue")
+            generate_ai_art.save_scene_image_atomic(image, target)
+            with generate_ai_art.Image.open(target) as saved:
+                self.assertEqual(saved.size, (8, 8))
+                self.assertEqual(saved.getpixel((0, 0)), (0, 0, 255))
+            self.assertFalse(target.with_name("scene1_generating.png").exists())
+
     def test_save_clip_rejects_empty_animation_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "empty.mp4"

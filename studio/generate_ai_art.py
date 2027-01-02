@@ -82,6 +82,22 @@ def build_prompt(story: dict, scene: dict) -> str:
     )
 
 
+def save_scene_image_atomic(image: Image.Image, target: Path) -> Path:
+    """Install a complete scene PNG without damaging a previous good image."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.stem + "_generating" + target.suffix)
+    temporary.unlink(missing_ok=True)
+    try:
+        image.save(temporary, format="PNG")
+        if not temporary.is_file() or temporary.stat().st_size == 0:
+            raise RuntimeError("AI artwork encoder produced an empty scene image.")
+        temporary.replace(target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return target
+
+
 def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
              steps: int = 20, seed: int = 2027) -> list[Path]:
     story = json.loads(story_path.read_text(encoding="utf-8"))
@@ -118,8 +134,7 @@ def generate(story_path: Path, model_id: str = DEFAULT_MODEL,
             )
             image = portrait_canvas(result.images[0], video_format)
             target = ROOT / scene.get("image", f"assets/scenes/scene{index}.png")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            image.save(target, format="PNG")
+            save_scene_image_atomic(image, target)
             output_paths.append(target)
             print(f"Saved AI scene: {target.relative_to(ROOT)}")
             del result, image, generator
