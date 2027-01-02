@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parent
 SCENE = ROOT / "roblox_3d" / "blender_scene.py"
 sys.path.insert(0, str(ROOT))
 from roblox_3d.story_to_shot_plan import build_shot_plan
-from production_services import detect_hardware, hardware_quality\nfrom production_contract import (
+from production_services import detect_hardware, hardware_quality
+from production_contract import (
     adapt_existing_pipeline,
     production_project_to_shot_plan,
     write_production_project,
@@ -83,9 +84,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
     parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
     parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json to align shot durations with generated voice segments; requires --story-json.")
-    parser.add_argument("--quality", choices=tuple(QUALITY_PRESETS), default="premium",
-                        help="Premium 1080x1920 render or faster 720x1280 preview.")
+    parser.add_argument("--quality", choices=("auto", *QUALITY_PRESETS), default="auto",
+                        help="Automatically choose conservative quality, or force preview/premium.")
     args = parser.parse_args(argv)
+    hardware = detect_hardware()
+    args.quality = hardware_quality(hardware, args.quality)
+    print(f"[LUNAVIKO 3D] Hardware: {hardware}; selected: {args.quality}", flush=True)
     if not args.idea.strip():
         parser.error("--idea cannot be empty")
     if not 5 <= args.duration <= 30:
