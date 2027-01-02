@@ -38,6 +38,7 @@ def main() -> None:
         description="Transcribe narration locally with faster-whisper."
     )
     parser.add_argument("--audio", default=str(ROOT / "output" / "narration.wav"))
+    parser.add_argument("--out-dir", default=None, help="Directory for whisper_validation.json (defaults to the audio directory).")
     parser.add_argument("--story", default=str(ROOT / "story.json"))
     parser.add_argument("--out-dir", default=str(ROOT / "output"),
                         help="Directory for whisper_validation.json (independent of audio location).")
@@ -66,7 +67,8 @@ def main() -> None:
         ) from exc
 
     print(f"Loading Whisper model '{args.model}'. First use may download model files.")
-    model = WhisperModel(args.model, device="cpu", compute_type="int8")
+    model = WhisperModel(args.model, device="cpu", compute_type="int8",
+                          local_files_only=args.local_files_only)
     language = None if args.language.casefold() == "auto" else args.language
     segments, info = model.transcribe(str(audio), language=language, vad_filter=True)
     rows = [
@@ -79,6 +81,8 @@ def main() -> None:
     transcript_clean = clean(transcript)
     # Empty normalized strings must never compare as a successful match.
     text_match = bool(expected_clean and transcript_clean and expected_clean == transcript_clean)
+    expected_clean, transcript_clean = clean(expected), clean(transcript)
+    comparable = bool(expected_clean and transcript_clean)
     report = {
         "engine": "faster-whisper",
         "model": args.model,
