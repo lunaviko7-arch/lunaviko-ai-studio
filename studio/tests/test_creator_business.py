@@ -61,6 +61,19 @@ class CreatorBusinessTests(unittest.TestCase):
             save_business_data(path, data)
             self.assertEqual(load_business_data(path), data)
 
+
+    def test_older_schema_one_records_gain_new_empty_collections(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "legacy.json"
+            path.write_text(
+                '{"schema_version":1,"transactions":[],"content_metrics":[],"asset_licenses":[],"opportunities":[]}',
+                encoding="utf-8",
+            )
+            data = load_business_data(path)
+        self.assertEqual(data["digital_assets"], [])
+        self.assertEqual(data["client_projects"], [])
+        self.assertEqual(data["sponsorship_drafts"], [])
+
     def test_invalid_currency_and_amount_are_rejected(self):
         data = empty_business_data()
         with self.assertRaises(ValueError):
