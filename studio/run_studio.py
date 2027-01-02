@@ -74,6 +74,17 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
 
 def run(*command: str, optional: bool = False, track_status: bool = True, stage_name: str | None = None) -> bool:
     step_name = stage_name or (Path(command[0]).stem if command else "pipeline_step")
+    if RESUME_MODE:
+        try:
+            saved = json.loads(PIPELINE_STATUS.read_text(encoding="utf-8"))
+            previous = saved.get("stages", {}).get(step_name, {})
+            required = stage_artifacts(step_name)
+            if (previous.get("status") == "completed" and required
+                    and all(path.is_file() and path.stat().st_size > 0 for path in required)):
+                print(f"[LUNAVIKO] Resume: reusing completed stage {step_name}.", flush=True)
+                return True
+        except (OSError, json.JSONDecodeError, AttributeError):
+            pass
     print(f"\n[LUNAVIKO] Starting: {step_name}", flush=True)
     if track_status:
         record_stage(step_name, "running")
