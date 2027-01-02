@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-HYPERFRAMES_PACKAGE = os.environ.get("LUNAVIKO_HYPERFRAMES_PACKAGE", "hyperframes")
+HYPERFRAMES_VERSION = os.environ.get("LUNAVIKO_HYPERFRAMES_VERSION", "0.10.85")
 
 def node_version_supported(version: str) -> bool:
     match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?", version.strip())
@@ -155,7 +155,14 @@ data-duration="{cursor:.3f}" data-width="{width}" data-height="{height}" data-no
     env = os.environ.copy()
     env.update({"HYPERFRAMES_NO_UPDATE_CHECK": "1", "HYPERFRAMES_SKIP_SKILLS": "1",
                 "HYPERFRAMES_NO_TELEMETRY": "1"})
-    package = HYPERFRAMES_PACKAGE
+    package = f"hyperframes@{HYPERFRAMES_VERSION}"
+    doctor = _run([npx, "--yes", package, "doctor", "--json"], timeout=240, env=env)
+    try:
+        doctor_report = json.loads(doctor.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError("HyperFrames doctor did not return valid JSON.") from None
+    if not doctor_report.get("renderReady", False):
+        raise SystemExit("HyperFrames doctor reports renderReady=false; install/configure Chrome, FFmpeg, FFprobe and required system resources.")
     _run([npx, "--yes", package, "lint", str(project)], timeout=180, env=env)
     _run([npx, "--yes", package, "render", str(project), "--output", str(temporary),
           "--fps", str(fps)], timeout=1800, env=env)
