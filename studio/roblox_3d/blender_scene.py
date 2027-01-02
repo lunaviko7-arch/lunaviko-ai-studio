@@ -58,13 +58,14 @@ def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
     cube(prefix + "_right_leg", (x + 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
     for side, offset in (("left", -0.23), ("right", 0.23)):
         sphere(prefix + "_" + side + "_eye", (x + offset, -0.337, 2.62), (0.075, 0.035, 0.105), eye_mat)
+    mouth = cube(prefix + "_mouth", (x, -0.355, 2.34), (0.24, 0.045, 0.07), eye_mat, 0.025)
     # A separate shoulder pivot gives a simple readable wave gesture.
     bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + 0.62, 0, 2.15))
     pivot = bpy.context.object
     pivot.name = prefix + "_wave_pivot"
     arm.parent = pivot
     arm.matrix_parent_inverse = pivot.matrix_world.inverted()
-    return pivot
+    return pivot, mouth
 
 def animate_wave(pivot, end_frame, start_frame=1):
     for frame, angle in ((start_frame, 0), (start_frame + 12, -62),
@@ -72,6 +73,17 @@ def animate_wave(pivot, end_frame, start_frame=1):
                          (end_frame, 0)):
         pivot.rotation_euler[1] = math.radians(angle)
         pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+def animate_mouth(mouth, end_frame, start_frame=1):
+    frame = start_frame
+    opened = False
+    while frame <= end_frame:
+        mouth.scale.z = 2.1 if opened else 0.8
+        mouth.keyframe_insert(data_path="scale", frame=frame)
+        opened = not opened
+        frame += 7
+    mouth.scale.z = 0.8
+    mouth.keyframe_insert(data_path="scale", frame=end_frame)
 
 def add_tree(x, y, trunk_mat, leaf_mat, size=1.0):
     cube("Tree trunk", (x, y, 1.1 * size), (0.34 * size, 0.34 * size, 2.2 * size), trunk_mat)
@@ -126,10 +138,12 @@ def main():
 
     hero_id = str(hero_profile.get("id", "LunaHero"))
     friend_id = str(friend_profile.get("id", "StoryFriend"))
-    hero = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
-    friend = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
-    animate_wave(hero, scene.frame_end, 1)
-    animate_wave(friend, scene.frame_end, 18)
+    hero_pivot, hero_mouth = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
+    friend_pivot, friend_mouth = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
+    animate_wave(hero_pivot, scene.frame_end, 1)
+    animate_wave(friend_pivot, scene.frame_end, 18)
+    animate_mouth(hero_mouth, scene.frame_end, 1)
+    animate_mouth(friend_mouth, scene.frame_end, 30)
 
     bpy.ops.object.light_add(type="AREA", location=(0, -5, 8))
     key = bpy.context.object
