@@ -172,5 +172,37 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         self.assertIn("Expected about 12s", message)
 
 
+
+    def test_invalid_mux_preserves_original_blender_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "draft.mp4"
+            narration = root / "narration.wav"
+            narration.write_bytes(b"audio")
+            muxed = root / "draft_audio_mux.mp4"
+
+            def fake_run(command, check=False, **kwargs):
+                if command[0] == "/usr/bin/blender":
+                    output.write_bytes(b"original-blender-render")
+                else:
+                    muxed.write_bytes(b"invalid-mux")
+                return type("Result", (), {"returncode": 0})()
+
+            with (
+                patch.object(generate_3d_short.shutil, "which", side_effect=lambda name: "/usr/bin/blender" if name == "blender" else "/usr/bin/ffprobe" if name == "ffprobe" else "/usr/bin/ffmpeg"),
+                patch.object(generate_3d_short, "detect_hardware", return_value={"recommended_quality": "premium"}),
+                patch.object(generate_3d_short.subprocess, "run", side_effect=fake_run),
+                patch.object(generate_3d_short, "validate_video", return_value=(False, "duration mismatch")),
+            ):
+                result = generate_3d_short.main([
+                    "--idea", "A short test story",
+                    "--duration", "12",
+                    "--output", str(output),
+                    "--narration-audio", str(narration),
+                ])
+            self.assertEqual(result, 5)
+            self.assertEqual(output.read_bytes(), b"original-blender-render")
+            self.assertFalse(muxed.exists())
+
 if __name__ == "__main__":
     unittest.main()
