@@ -130,6 +130,60 @@ def motion_frame(
     return frame
 
 
+def anime_action_frame(
+    image: Image.Image, progress: float, scene_index: int,
+    intensity: float = 0.45, impact: bool = False
+) -> Image.Image:
+    """Add original, restrained anime-action accents without copying a franchise look."""
+    try:
+        progress = float(progress)
+        intensity = float(intensity)
+    except (TypeError, ValueError, OverflowError):
+        progress, intensity = 0.0, 0.0
+    if not math.isfinite(progress):
+        progress = 0.0
+    if not math.isfinite(intensity):
+        intensity = 0.0
+    progress = max(0.0, min(1.0, progress))
+    intensity = max(0.0, min(1.0, intensity))
+    if intensity <= 0:
+        return image.convert("RGB")
+
+    width, height = image.size
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    cx = width * (0.50 + 0.08 * math.sin(scene_index * 1.7))
+    cy = height * (0.44 + 0.06 * math.cos(scene_index * 1.3))
+    line_alpha = int(24 + 62 * intensity)
+    reach = math.hypot(width, height) * 0.72
+    for ray in range(32):
+        angle = (math.tau * ray / 32) + scene_index * 0.11
+        inner = 0.22 + (ray % 4) * 0.035
+        outer = 0.72 + (ray % 3) * 0.045
+        x1 = cx + math.cos(angle) * reach * inner
+        y1 = cy + math.sin(angle) * reach * inner
+        x2 = cx + math.cos(angle) * reach * outer
+        y2 = cy + math.sin(angle) * reach * outer
+        colour = (235, 246, 255, line_alpha) if ray % 3 else (255, 211, 74, line_alpha)
+        draw.line((x1, y1, x2, y2), fill=colour, width=max(1, round(min(width, height) / 420)))
+
+    vignette_alpha = int(38 * intensity)
+    band = max(2, int(min(width, height) * 0.045))
+    for inset in range(band):
+        alpha = int(vignette_alpha * (1 - inset / band))
+        draw.rectangle((inset, inset, width - 1 - inset, height - 1 - inset),
+                       outline=(3, 7, 18, alpha), width=1)
+
+    if impact:
+        flash_strength = max(0.0, 1.0 - abs(progress - 0.52) / 0.075)
+        if flash_strength:
+            flash_alpha = int(105 * flash_strength * intensity)
+            flash = Image.new("RGBA", image.size, (230, 245, 255, flash_alpha))
+            overlay = Image.alpha_composite(overlay, flash)
+
+    return Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+
+
 def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Image.Image:
     """Render bold word-highlighted captions inside safe margins, even for long words."""
     frame = image.convert("RGBA")
@@ -377,6 +431,12 @@ def render(config_path: Path, output_path: Path) -> None:
                     moving = motion_frame(cover(animated, (width, height)), progress, index, scene.get("motion_preset") or scene.get("camera_direction", ""))
                 else:
                     moving = motion_frame(background, progress, index, scene.get("motion_preset") or scene.get("camera_direction", ""))
+                if config.get("visual_style") == "anime_action":
+                    moving = anime_action_frame(
+                        moving, progress, index,
+                        intensity=0.9 if scene.get("action_beat") else 0.45,
+                        impact=bool(scene.get("action_beat")),
+                    )
                 current = caption_frame(moving, str(scene.get("caption", "")), progress)
                 if frame_index < transition_frames:
                     alpha = (frame_index + 1) / (transition_frames + 1)
