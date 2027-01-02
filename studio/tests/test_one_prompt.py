@@ -90,6 +90,7 @@ class OnePromptTests(unittest.TestCase):
                     "studio/generate_music.py",
                     "studio/generate_subtitles.py",
                     "studio/create_video.py",
+                    "studio/creative_tools.py",
                     "studio/prepare_publish.py",
                     "studio/package_output.py",
                     "studio/package_output.py",
