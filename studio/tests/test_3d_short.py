@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
+import generate_3d_short
+
+
+class ThreeDShortTests(unittest.TestCase):
+    def test_command_keeps_arguments_separate(self):
+        command = generate_3d_short.build_command(
+            "/usr/bin/blender", "A robot finds a map", Path("output/test.mp4"), 12
+        )
+        self.assertEqual(command[0], "/usr/bin/blender")
+        self.assertIn("--background", command)
+        self.assertIn("--idea", command)
+        self.assertIn("A robot finds a map", command)
+        self.assertIn("--duration", command)
+        self.assertIn("12", command)
+
+    def test_blender_scene_script_is_syntax_valid_without_bpy(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        compile(source, "blender_scene.py", "exec")
+
+    def test_empty_idea_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            generate_3d_short.main(["--idea", "   "])
+
+    def test_duration_outside_supported_range_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            generate_3d_short.main(["--idea", "A short story", "--duration", "60"])
+
+
+if __name__ == "__main__":
+    unittest.main()
