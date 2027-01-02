@@ -10,6 +10,7 @@ import zipfile
 
 import imageio_ffmpeg
 from pathlib import Path
+from production_services import audit_asset_rights
 
 ROOT = Path(__file__).resolve().parent
 
