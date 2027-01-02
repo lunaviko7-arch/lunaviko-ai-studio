@@ -102,6 +102,12 @@ class ProductionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "start_offset_seconds"):
             validate_production_project(project)
 
+    def test_rejects_non_string_dialogue_emotion(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["dialogue"][0]["emotion"] = ["happy"]
+        with self.assertRaisesRegex(ValueError, "emotion is unsupported"):
+            validate_production_project(project)
+
     def test_rejects_unsupported_dialogue_emotion(self):
         project = adapt_existing_pipeline(*inputs())
         project["scenes"][0]["dialogue"][0]["emotion"] = "telepathy"
