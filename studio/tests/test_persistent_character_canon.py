@@ -35,6 +35,19 @@ class PersistentCharacterCanonTests(unittest.TestCase):
             seed_character_registry(state, path)
         self.assertEqual(state["characters"]["Hero"]["registry_profile"]["display_name"], "Ari")
 
+    def test_removing_canonical_character_requires_approval(self):
+        state = {"characters": {}}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "characters.json"
+            path.write_text(json.dumps(self.registry), encoding="utf-8")
+            seed_character_registry(state, path)
+            reduced = {"version": 1, "hero": copy.deepcopy(self.registry["hero"])}
+            path.write_text(json.dumps(reduced), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unapproved character identity"):
+                seed_character_registry(state, path)
+            seed_character_registry(state, path, approve_identity_changes=True)
+        self.assertNotIn("Friend", state["characters"])
+
     def test_seed_blocks_unapproved_appearance_change_and_accepts_approval(self):
         state = {"characters": {}}
         with tempfile.TemporaryDirectory() as temp:
