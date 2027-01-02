@@ -100,8 +100,7 @@ def main() -> None:
         raise SystemExit("The Blender Shorts prototype supports shot plans up to 30 seconds.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(args.output.suffix + ".tmp")
-    temporary.write_text(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "
-", encoding="utf-8")
+    temporary.write_text(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + chr(10), encoding="utf-8")
     temporary.replace(args.output)
     print(f"Shot plan saved: {args.output} ({plan['shot_count']} shots, {plan['total_duration_seconds']:.2f}s)")
 
