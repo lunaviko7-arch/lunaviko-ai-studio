@@ -141,6 +141,17 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual([shot["motion_target"] for shot in plan["shots"]],
                          ["character_1", "character_2", "both"])
 
+    def test_story_intent_camera_selection_avoids_adjacent_repetition(self):
+        plan = build_shot_plan({"scene_duration_seconds": 2, "scenes": [
+            {"caption": "A calm opening"},
+            {"caption": "Another calm moment"},
+            {"caption": "A sudden surprise", "emotion": "surprised"},
+        ]})
+        camera_ids = [shot["camera"]["id"] for shot in plan["shots"]]
+        self.assertNotEqual(camera_ids[0], camera_ids[1])
+        self.assertEqual(camera_ids[2], "detail")
+        self.assertTrue(all(shot["motion_profile"]["deterministic"] for shot in plan["shots"]))
+
     def test_tracking_camera_direction_selects_tracking_preset(self):
         plan = build_shot_plan({
             "scene_duration_seconds": 2,
