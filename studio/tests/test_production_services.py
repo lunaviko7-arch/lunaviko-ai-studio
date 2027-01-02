@@ -70,9 +70,13 @@ class ProductionServicesTests(unittest.TestCase):
             "attribution_required": True, "attribution_text": "Texture by Example",
         }])
         self.assertEqual(report["attributions"], ["Texture by Example"])
-        missing = dict(report)
-        del missing["attributions"]
         self.assertTrue(report["publish_allowed"])
+        without_credit = audit_asset_rights([{
+            "name": "texture", "source": "artist page", "license": "CC BY",
+            "permitted_use": "commercial with credit", "commercial_use": True,
+            "attribution_required": True,
+        }])
+        self.assertFalse(without_credit["publish_allowed"])
 
     def test_external_provider_requires_explicit_opt_in(self):
         self.assertEqual(local_first_config({})["provider"], "local")
