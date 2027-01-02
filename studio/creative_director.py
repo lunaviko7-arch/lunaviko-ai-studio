@@ -292,7 +292,7 @@ def apply_canon_update(canon: dict[str, Any], episode_update: dict[str, Any], *,
 
 
 def creative_review(shot_plan: dict[str, Any], *, audio_events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Provide explainable structural and editorial recommendations, not an AI taste verdict."""
+    """Provide explainable editorial/taste suggestions from shot metadata, not pixel-level AI."""
     shots = shot_plan.get("shots", []) if isinstance(shot_plan, dict) else []
     issues = []
     if not shots:
@@ -303,17 +303,45 @@ def creative_review(shot_plan: dict[str, Any], *, audio_events: list[dict[str, A
         if len(cameras) > 1 and repeated:
             issues.append({"severity": "suggestion", "check": "shot_variety",
                            "message": f"{repeated} adjacent shot transition(s) repeat the same camera preset."})
+        durations, emotions, moving = [], set(), 0
         for index, shot in enumerate(shots):
-            if not shot.get("caption"):
+            caption = str(shot.get("caption") or shot.get("narration") or "")
+            duration = shot.get("duration_seconds")
+            if isinstance(duration, (int, float)) and not isinstance(duration, bool) and math.isfinite(duration):
+                durations.append(float(duration))
+                if duration > 5.0:
+                    issues.append({"severity": "suggestion", "check": "pacing", "shot": index,
+                                   "message": "Long shot hold; consider a reaction insert or motivated camera change."})
+                elif duration < 0.8:
+                    issues.append({"severity": "warning", "check": "pacing", "shot": index,
+                                   "message": "Very short shot; check that the action and caption remain readable."})
+            if not caption.strip():
                 issues.append({"severity": "warning", "check": "caption", "shot": index,
                                "message": "Shot has no caption or narration text."})
-            if shot.get("motion_preset") in (None, "", "idle") and shot.get("action_beat"):
+            elif len(caption) > 90:
+                issues.append({"severity": "suggestion", "check": "caption_density", "shot": index,
+                               "message": "Caption text is dense; split or shorten it for vertical-screen readability."})
+            emotion = str(shot.get("emotion") or "neutral")
+            emotions.add(emotion)
+            if shot.get("motion_preset") not in (None, "", "idle", "gentle_idle"):
+                moving += 1
+            if shot.get("motion_preset") in (None, "", "idle", "gentle_idle") and shot.get("action_beat"):
                 issues.append({"severity": "suggestion", "check": "motion",
                                "shot": index, "message": "Action beat uses a low-energy motion preset."})
+        if len(shots) >= 3 and len(emotions) == 1:
+            issues.append({"severity": "suggestion", "check": "emotional_range",
+                           "message": "All shots share one emotion label; check whether the story needs a reaction or reveal beat."})
+        if len(shots) >= 3 and moving == 0:
+            issues.append({"severity": "suggestion", "check": "motion_energy",
+                           "message": "No explicit character motion is present in the shot plan."})
     if audio_events is not None and not audio_events:
         issues.append({"severity": "warning", "check": "audio_coverage",
                        "message": "No audio cues are mapped; confirm silence is intentional."})
     errors = sum(issue["severity"] == "error" for issue in issues)
     return {"schema_version": 1, "status": "needs_review" if issues else "passed",
             "automated_publish_approval": False, "shot_count": len(shots),
+            "taste_review": {"basis": "shot-plan metadata only; not visual pixel analysis",
+                             "camera_variety": round(len(set(cameras)) / len(cameras), 3) if shots else 0,
+                             "emotion_variety": len(emotions) if shots else 0,
+                             "motion_coverage": round(moving / len(shots), 3) if shots else 0},
             "issues": issues, "summary": {"errors": errors, "recommendations": len(issues)}}
