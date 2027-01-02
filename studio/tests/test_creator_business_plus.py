@@ -63,7 +63,7 @@ class CreatorBusinessPlusTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sponsorship_draft(channel_name="", content_focus="x", audience_summary="x",
                 proposed_deliverable="x", disclosure_plan="x")
-\n
+
     def test_sponsorship_draft_can_be_saved_locally_without_sending(self):
         data = empty_business_data()
         draft = save_sponsorship_draft(data, channel_name="LUNAVIKO",
