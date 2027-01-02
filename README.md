@@ -65,6 +65,14 @@ Example:
 python studio/run_studio.py --idea "A brave little cloud learns to make rainbows" --format shorts --length short
 ```
 
+## Character-aware voice casting
+
+AI-generated stories can include a stable `speaker_id` and a fictional voice profile for each speaking character. The optional online Edge TTS provider selects a synthetic voice by age group and voice-gender presentation, then applies bounded rate and pitch adjustments. The offline eSpeak provider remains free and local: it applies pitch and speaking-rate direction per speaker while retaining the base voice selected with `--voice`. It does not provide the same gender-based voice catalogue as Edge TTS.
+
+Supported fictional performance directions include vocal quality (warm, bright, soft, deep, raspy, clear or airy), delivery condition (natural, tired, hoarse, breathy, whispering or strained), and energy (low, medium or high). These are acting notes, not health assessments. The generated `narration_timing.json` records the profiles and the voice/delivery settings actually assigned to each speaker. Review the audio before publishing; synthetic voices can mispronounce names and may not convey every emotion naturally.
+
+Use `--tts-provider edge` for character-specific Edge voices (internet required), or keep the default `espeak` provider for offline narration. If Edge TTS fails, the pipeline attempts the offline fallback.
+
 ## Creator business system
 
 The local-first creator business record module is `studio/creator_business.py`. It provides reusable functions to:
