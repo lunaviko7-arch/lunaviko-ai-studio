@@ -14,24 +14,27 @@ SCENE = ROOT / "roblox_3d" / "blender_scene.py"
 sys.path.insert(0, str(ROOT))
 from roblox_3d.story_to_shot_plan import build_shot_plan
 
+QUALITY_PRESETS = {"preview": (720, 1280), "premium": (1080, 1920)}
+
 
 def build_command(blender: str, idea: str, output: Path, duration: int,
-                  characters_json: Path, shot_plan: Path | None = None) -> list[str]:
+                  characters_json: Path, shot_plan: Path | None = None,
+                  quality: str = "premium") -> list[str]:
     command = [blender, "--background", "--python", str(SCENE), "--",
                "--idea", idea, "--output", str(output.resolve()),
-               "--duration", str(duration), "--characters-json", str(characters_json.resolve())]
+               "--duration", str(duration), "--characters-json", str(characters_json.resolve()),
+               "--quality", quality]
     if shot_plan is not None:
         command.extend(["--shot-plan", str(shot_plan.resolve())])
     return command
 
 
-def validate_video(ffprobe: str, output: Path, expected_duration: int) -> tuple[bool, str]:
+def validate_video(ffprobe: str, output: Path, expected_duration: int,
+                   expected_dimensions: tuple[int, int] = (1080, 1920)) -> tuple[bool, str]:
     """Check that the rendered file is a readable vertical H.264 video."""
-    command = [
-        ffprobe, "-v", "error", "-show_entries",
-        "format=duration:stream=codec_type,codec_name,width,height",
-        "-of", "json", str(output),
-    ]
+    command = [ffprobe, "-v", "error", "-show_entries",
+               "format=duration:stream=codec_type,codec_name,width,height",
+               "-of", "json", str(output)]
     try:
         probe = subprocess.run(command, capture_output=True, text=True, check=False)
     except OSError as exc:
@@ -49,11 +52,11 @@ def validate_video(ffprobe: str, output: Path, expected_duration: int) -> tuple[
     if video.get("codec_name") != "h264":
         return False, f"Expected H.264 video, got {video.get('codec_name')!r}."
     dimensions = (video.get("width"), video.get("height"))
-    if dimensions != (720, 1280):
-        return False, f"Expected 720x1280 vertical video, got {dimensions[0]}x{dimensions[1]}."
+    if dimensions != expected_dimensions:
+        return False, f"Expected {expected_dimensions[0]}x{expected_dimensions[1]} vertical video, got {dimensions[0]}x{dimensions[1]}."
     if abs(duration - expected_duration) > 1.0:
         return False, f"Expected about {expected_duration}s, got {duration:.2f}s."
-    return True, f"Validated H.264 720x1280 video, {duration:.2f}s."
+    return True, f"Validated H.264 {dimensions[0]}x{dimensions[1]} video, {duration:.2f}s."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
     parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
+    parser.add_argument("--quality", choices=tuple(QUALITY_PRESETS), default="premium",
+                        help="Premium 1080x1920 render or faster 720x1280 preview.")
     args = parser.parse_args(argv)
     if not args.idea.strip():
         parser.error("--idea cannot be empty")
@@ -95,16 +100,16 @@ def main(argv: list[str] | None = None) -> int:
     if not ffprobe:
         parser.error("ffprobe was not found. Install FFmpeg (including ffprobe) and put it on PATH.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    print("[LUNAVIKO 3D] Starting Blender render...", flush=True)
+    print(f"[LUNAVIKO 3D] Starting {args.quality} render...", flush=True)
     result = subprocess.run(build_command(blender, args.idea.strip(), args.output, args.duration,
-                                          args.characters_json, shot_plan_path), check=False)
+                                          args.characters_json, shot_plan_path, args.quality), check=False)
     if result.returncode:
         print(f"Blender failed with exit code {result.returncode}.", file=sys.stderr)
         return result.returncode
     if not args.output.is_file() or args.output.stat().st_size == 0:
         print("Blender exited without creating the MP4.", file=sys.stderr)
         return 2
-    valid, message = validate_video(ffprobe, args.output, args.duration)
+    valid, message = validate_video(ffprobe, args.output, args.duration, QUALITY_PRESETS[args.quality])
     if not valid:
         print(f"Rendered file failed validation: {message}", file=sys.stderr)
         return 3
