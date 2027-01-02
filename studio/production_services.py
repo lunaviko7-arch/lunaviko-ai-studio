@@ -243,6 +243,8 @@ def apply_continuity_to_story(story: dict[str, Any], state: dict[str, Any],
         for scene in story["scenes"]:
             if isinstance(scene, dict):
                 prompt = str(scene.get("visual_prompt", "")).strip()
+                if " SERIES CONTINUITY:" in prompt:
+                    prompt = prompt.split(" SERIES CONTINUITY:", 1)[0].rstrip()
                 scene["visual_prompt"] = (prompt + suffix).strip()
     return story
 
