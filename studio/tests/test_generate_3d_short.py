@@ -102,7 +102,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
                 if "-show_entries" in command:
                     metadata = {
                         "format": {"duration": "12.0"},
-                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920}],
                     }
                     return type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
                 output.write_bytes(b"mock-mp4")
@@ -159,7 +159,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
     def test_validate_video_rejects_wrong_duration(self):
         metadata = {
             "format": {"duration": "7.0"},
-            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920}],
         }
         result = type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
         with patch.object(generate_3d_short.subprocess, "run", return_value=result):
