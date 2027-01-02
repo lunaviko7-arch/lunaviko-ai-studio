@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 import tempfile
 import unicodedata
 from pathlib import Path
