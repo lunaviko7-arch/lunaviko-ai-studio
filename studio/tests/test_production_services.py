@@ -96,6 +96,30 @@ class ProductionServicesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update_job_checkpoint(Path(temp) / "jobs.json", "job", "render", "done")
 
+
+    def test_hardware_detection_reads_linux_ram_without_psutil(self):
+        import builtins
+        from types import SimpleNamespace
+        original_import = builtins.__import__
+
+        def import_without_psutil(name, *args, **kwargs):
+            if name == "psutil":
+                raise ImportError("psutil intentionally unavailable")
+            return original_import(name, *args, **kwargs)
+
+        with (
+            patch("builtins.__import__", side_effect=import_without_psutil),
+            patch("production_services.Path.read_text", return_value="MemTotal: 16777216 kB\\n"),
+            patch("production_services.shutil.which", return_value="/usr/bin/nvidia-smi"),
+            patch("production_services.subprocess.run", return_value=SimpleNamespace(
+                returncode=0, stdout="NVIDIA Test GPU, 8192\\n"
+            )),
+        ):
+            profile = detect_hardware()
+        self.assertEqual(profile["ram_gb"], 16.0)
+        self.assertEqual(profile["vram_gb"], 8.0)
+        self.assertEqual(profile["recommended_quality"], "premium")
+
     def test_hardware_auto_is_conservative(self):
         self.assertEqual(hardware_quality({"recommended_quality": "preview"}), "preview")
         self.assertEqual(hardware_quality({"recommended_quality": "premium"}), "premium")
