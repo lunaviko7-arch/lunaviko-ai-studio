@@ -61,9 +61,8 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
         character_id = str(profile["id"])
         existing = state.setdefault("characters", {}).get(character_id)
         if isinstance(existing, dict):
-            existing.setdefault("name", str(profile.get("display_name") or character_id))
-            if not str(existing.get("appearance") or "").strip():
-                existing["appearance"] = appearance
+            existing["name"] = str(profile.get("display_name") or character_id)
+            existing["appearance"] = appearance
             existing.setdefault("outfit", "")
             existing.setdefault("voice_profile", "")
             existing.setdefault("notes", "Stable character registry ID")
