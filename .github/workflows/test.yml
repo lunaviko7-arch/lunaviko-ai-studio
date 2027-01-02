@@ -127,3 +127,18 @@ jobs:
           assert 4.0 <= duration <= 6.0, f"Unexpected output duration: {duration}"
           print(f"Validated story-driven 720x1280 H.264 short with audio: {duration:.2f}s")
           PY
+      - name: Package the 3D Short and enforce the asset-rights gate
+        run: |
+          python studio/package_output.py --output-dir studio/output --story studio/output/ci_story.json --video studio/output/ci_blender_smoke.mp4 --skip-resolution-check
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          output = Path("studio/output")
+          package = output / "lunaviko_review_package.zip"
+          report = json.loads((output / "media_validation.json").read_text(encoding="utf-8"))
+          assert zipfile.is_zipfile(package), "Review ZIP was not created"
+          assert "ci_blender_smoke.mp4" in zipfile.ZipFile(package).namelist(), "Primary 3D video is missing from review ZIP"
+          assert report["asset_rights"]["publish_allowed"] is False, "Missing rights manifest must block publication"
+          assert report["review_status"] == "needs_manual_review", "Unverified rights must require manual review"
+          print("Review package created; missing asset-rights evidence correctly blocks publication.")
+          PY
