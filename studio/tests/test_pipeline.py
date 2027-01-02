@@ -18,6 +18,7 @@ sys.path.insert(0, str(STUDIO))
 
 import create_video
 import generate_story
+import generate_ai_story
 import generate_art
 import prepare_publish
 import package_output
@@ -27,6 +28,16 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+
+    def test_ai_story_json_write_is_atomic_and_keeps_unicode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "nested" / "story.json"
+            target.parent.mkdir()
+            target.write_text('{"previous": true}\\n', encoding="utf-8")
+            payload = {"title": "தமிழ் கதை", "scenes": [{"caption": "नमस्ते"}]}
+            generate_ai_story.atomic_write_json(target, payload)
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), payload)
+            self.assertEqual([p.name for p in target.parent.iterdir()], ["story.json"])
     def test_failed_video_render_preserves_previous_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
