@@ -220,6 +220,77 @@ def build_editable_timeline(project: dict[str, Any], output: str | Path) -> Path
     return target
 
 
+
+ENVIRONMENT_PRESETS = {
+    "clear_day": {"time_of_day": "day", "weather": "clear", "ambient_strength": 0.45, "fog_density": 0.0},
+    "golden_hour": {"time_of_day": "golden_hour", "weather": "clear", "ambient_strength": 0.35, "fog_density": 0.0},
+    "night_mist": {"time_of_day": "night", "weather": "mist", "ambient_strength": 0.12, "fog_density": 0.18},
+    "storm": {"time_of_day": "overcast", "weather": "storm", "ambient_strength": 0.2, "fog_density": 0.08},
+    "magic_glow": {"time_of_day": "night", "weather": "clear", "ambient_strength": 0.25, "fog_density": 0.04},
+}
+
+
+def validate_environment_profile(profile: dict[str, Any]) -> dict[str, Any]:
+    """Validate bounded scene atmosphere settings before passing them to a renderer."""
+    if not isinstance(profile, dict):
+        raise ValueError("environment profile must be an object")
+    preset = profile.get("preset", "clear_day")
+    if preset not in ENVIRONMENT_PRESETS:
+        raise ValueError(f"Unsupported environment preset: {preset}")
+    result = {**ENVIRONMENT_PRESETS[preset], **profile}
+    for key in ("ambient_strength", "fog_density"):
+        value = result.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+            raise ValueError(f"{key} must be finite and between 0 and 1")
+    if result.get("weather") not in {"clear", "mist", "rain", "snow", "storm"}:
+        raise ValueError("weather must be clear, mist, rain, snow, or storm")
+    return result
+
+
+def build_environment_keyframes(changes: list[dict[str, Any]], *, fps: int, duration_seconds: float) -> list[dict[str, Any]]:
+    """Create ordered, bounded environment changes for a scene timeline."""
+    if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+        raise ValueError("fps must be a positive integer")
+    if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, (int, float)) or not math.isfinite(duration_seconds) or duration_seconds <= 0:
+        raise ValueError("duration_seconds must be positive")
+    if not isinstance(changes, list):
+        raise ValueError("environment changes must be a list")
+    result = []
+    for index, change in enumerate(changes):
+        if not isinstance(change, dict):
+            raise ValueError(f"changes[{index}] must be an object")
+        at = change.get("at_seconds", 0)
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at) or not 0 <= at < duration_seconds:
+            raise ValueError(f"changes[{index}].at_seconds is outside the timeline")
+        profile = validate_environment_profile(change.get("profile", {}))
+        result.append({"frame": round(at * fps), "at_seconds": round(at, 6), "profile": profile})
+    return sorted(result, key=lambda item: (item["frame"], item["at_seconds"]))
+
+
+def detect_canon_conflicts(canon: dict[str, Any], episode_update: dict[str, Any]) -> list[dict[str, Any]]:
+    """Report conflicting top-level canon values without silently overwriting them."""
+    if not isinstance(canon, dict) or not isinstance(episode_update, dict):
+        raise ValueError("canon and episode update must be objects")
+    conflicts = []
+    for key, value in episode_update.items():
+        if key in canon and canon[key] != value:
+            conflicts.append({"field": key, "canonical": canon[key], "proposed": value,
+                              "requires_approval": True})
+    return conflicts
+
+
+def apply_canon_update(canon: dict[str, Any], episode_update: dict[str, Any], *,
+                       approve_conflicts: bool = False) -> dict[str, Any]:
+    """Return a new canon snapshot; conflicting values need explicit approval."""
+    conflicts = detect_canon_conflicts(canon, episode_update)
+    if conflicts and not approve_conflicts:
+        fields = ", ".join(item["field"] for item in conflicts)
+        raise ValueError(f"Canon update conflicts require approval: {fields}")
+    merged = dict(canon)
+    merged.update(episode_update)
+    return merged
+
+
 def creative_review(shot_plan: dict[str, Any], *, audio_events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Provide explainable structural and editorial recommendations, not an AI taste verdict."""
     shots = shot_plan.get("shots", []) if isinstance(shot_plan, dict) else []
