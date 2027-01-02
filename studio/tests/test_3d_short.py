@@ -72,7 +72,7 @@ class ThreeDShortTests(unittest.TestCase):
             "animate_dialogue_mouth(", "shot.get(\"narration\"", "audio waveform/phoneme alignment is not implemented yet",
             "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
             "dof.use_dof", "animate_face(", "animate_secondary_motion(",
-            "AgX - Medium High Contrast", "animate_character_action(", "right_arm_pivot", "_leg_pivot",
+            "AgX - Medium High Contrast", "animate_character_action(", "animate_camera_move(", "animate_camera_move(camera, camera_target, frame, end_frame, camera_id, shot_index)", "right_arm_pivot", "_leg_pivot",
         ):
             with self.subTest(feature=feature):
                 self.assertIn(feature, source)
