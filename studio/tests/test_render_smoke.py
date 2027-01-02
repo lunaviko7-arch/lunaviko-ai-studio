@@ -64,7 +64,7 @@ class RenderSmokeTests(unittest.TestCase):
                 self.assertTrue(video.is_file())
                 self.assertGreater(video.stat().st_size, 0)
 
-                report = package_output.build_media_report(video, output_dir)
+                report = package_output.build_media_report(video, output_dir, story)
                 self.assertEqual(report["probe"]["status"], "passed", report)
                 self.assertEqual(report["decode"]["status"], "passed", report)
                 self.assertTrue(report["probe"]["has_audio"], report)
