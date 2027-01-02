@@ -229,6 +229,14 @@ Pass the generated cues and optional environment keyframes into the Blender laun
 python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --viseme-json studio/output/visemes.json --environment-json studio/output/environment_keyframes.json --output studio/output/lunaviko_3d_short.mp4
 ```
 
+Save an editable native Blender scene alongside the rendered MP4:
+
+```bash
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --save-blend --output studio/output/lunaviko_3d_short.mp4
+```
+
+This preserves the procedural 3D scene, character objects, lights, cameras, and animation curves in a `.blend` file. The exported MP4 is still a flattened video; external audio and captions remain separate timeline references in the OTIO project.
+
 Inspect a completed render for full decode, black/frozen intervals, audio levels, stream presence, portrait dimensions and subtitle cue bounds:
 
 ```bash
