@@ -69,7 +69,8 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
             report["warnings"].append(f"Media probe unavailable: {type(exc).__name__}.")
 
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-                 "narration.wav", "background_music.wav"):
+                 "narration.wav", "background_music.wav", "whisper_validation.json",
+                 "lunaviko_hyperframes.mp4"):
         path = output_dir / name
         report["assets"][name] = {"present": path.is_file(),
                                   "size_bytes": path.stat().st_size if path.is_file() else 0}
@@ -113,6 +114,8 @@ def main() -> None:
         output_dir / "trend_brief.json",
         Path(args.story),
         ROOT / "REVIEW_CHECKLIST.md",
+        output_dir / "whisper_validation.json",
+        output_dir / "lunaviko_hyperframes.mp4",
     ]
 
     # Include the exact scene images referenced by the final story, not every
@@ -140,6 +143,10 @@ def main() -> None:
                 # entries from escaping the studio assets directory.
                 if asset_path.is_relative_to(ROOT) and asset_path.is_file():
                     candidates.append(asset_path)
+
+    hyperframes_project = output_dir / "hyperframes_project"
+    if hyperframes_project.is_dir():
+        candidates.extend(sorted(path for path in hyperframes_project.rglob("*") if path.is_file()))
 
     package = output_dir / "lunaviko_review_package.zip"
     temporary_package = package.with_name(package.name + ".tmp")
