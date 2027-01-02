@@ -179,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
             if music_index is not None:
                 command.extend([
                     "-filter_complex",
-                    f"[{narration_index}:a]volume=1.0[narr];[{music_index}:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                    f"[{narration_index}:a]volume=1.0[narr];[{music_index}:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]",
                     "-map", "[aout]",
                 ])
             else:
@@ -202,6 +202,14 @@ def main(argv: list[str] | None = None) -> int:
                 muxed.unlink()
             print("Media mux failed; keeping the Blender render for diagnosis.", file=sys.stderr)
             return 4
+        muxed_valid, muxed_message = validate_video(
+            ffprobe, muxed, args.duration, QUALITY_PRESETS[args.quality],
+            require_audio=bool(args.narration_audio),
+        )
+        if not muxed_valid:
+            muxed.unlink(missing_ok=True)
+            print(f"Audio/subtitle mux failed validation; original Blender render preserved: {muxed_message}", file=sys.stderr)
+            return 5
         muxed.replace(args.output)
     valid, message = validate_video(ffprobe, args.output, args.duration,
                                     QUALITY_PRESETS[args.quality],
