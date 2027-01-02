@@ -163,9 +163,29 @@ def adapt_existing_pipeline(
         speaker_aliases[character_id.lower()] = character_id
         speaker_aliases[display_name.lower()] = character_id
         speaker_aliases[key] = character_id
+        if key == "hero":
+            speaker_aliases.update({
+                "character_1": character_id, "character1": character_id,
+                "speaker_1": character_id,
+            })
+        elif key == "friend":
+            speaker_aliases.update({
+                "character_2": character_id, "character2": character_id,
+                "speaker_2": character_id,
+            })
         target_aliases[character_id.lower()] = character_id
         target_aliases[display_name.lower()] = character_id
         target_aliases[key] = character_id
+        if key == "hero":
+            target_aliases.update({
+                "character_1": character_id, "character1": character_id,
+                "speaker_1": character_id,
+            })
+        elif key == "friend":
+            target_aliases.update({
+                "character_2": character_id, "character2": character_id,
+                "speaker_2": character_id,
+            })
     for profile in profile_items:
         character_id = _text(profile.get("id"), "character.id")
         display_name = _text(profile.get("display_name"), "character.display_name")
@@ -197,7 +217,7 @@ def adapt_existing_pipeline(
             cast = [item["id"] for item in characters]
         dialogue = []
         raw_lines = shot.get("dialogue_lines")
-        if raw_lines is not None:
+        if raw_lines:
             if not isinstance(raw_lines, list):
                 raise ValueError(f"shot_plan.shots[{index}].dialogue_lines must be a list.")
             for line_index, line in enumerate(raw_lines):

@@ -111,6 +111,13 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("root.location.z = base_z", idle_branch)
         self.assertNotIn("root.location.z = 0", idle_branch)
 
+    def test_ai_speaker_ids_map_to_reusable_character_rigs(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn('"character_1"', source)
+        self.assertIn('"character_2"', source)
+        self.assertIn('"speaker_1"', source)
+        self.assertIn('"speaker_2"', source)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])

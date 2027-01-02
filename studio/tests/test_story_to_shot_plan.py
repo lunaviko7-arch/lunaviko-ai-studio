@@ -132,6 +132,15 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["shots"][0]["motion_target"], "Kai")
         self.assertEqual(plan["shots"][0]["motion_preset"], "point")
 
+    def test_ai_speaker_id_defaults_to_matching_motion_target(self):
+        plan = build_shot_plan({"scene_duration_seconds": 2, "scenes": [
+            {"caption": "Hero speaks", "speaker_id": "character_1"},
+            {"caption": "Friend replies", "speaker_id": "character_2"},
+            {"caption": "Narrator speaks", "speaker_id": None},
+        ]})
+        self.assertEqual([shot["motion_target"] for shot in plan["shots"]],
+                         ["character_1", "character_2", "both"])
+
     def test_tracking_camera_direction_selects_tracking_preset(self):
         plan = build_shot_plan({
             "scene_duration_seconds": 2,
