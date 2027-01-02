@@ -38,6 +38,14 @@ class ThreeDShortTests(unittest.TestCase):
             with self.subTest(feature=feature):
                 self.assertIn(feature, source)
 
+    def test_story_motion_is_scoped_and_does_not_accumulate_root_drift(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn("root.location.z = math.sin(cycle * 2)", source)
+        self.assertNotIn("root.location.x = root.location.x +", source)
+        self.assertIn('if camera_id == "tracking":', source)
+        self.assertIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=frame)", source)
+        self.assertNotIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=scene.frame_end)", source)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])
