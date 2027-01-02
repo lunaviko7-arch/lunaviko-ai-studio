@@ -24,7 +24,7 @@ Install Blender and ensure its executable is on PATH, then run from the reposito
 
     python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12
 
-See [the 3D Shorts notes](roblox_3d/README.md) for requirements and limitations. This is an early proof of workflow: primitive characters and simple gestures only. Multi-shot story adaptation, reusable rigged characters, dialogue, voice, lip-sync, subtitles, and Colab runtime verification are still pending. The existing image-based pipeline remains unchanged. Use `--blender-3d` with the one-prompt runner to also attempt the Blender render; this stage is optional and records a skip if Blender is unavailable. When narration/music files exist, the 3D launcher muxes them into the Blender MP4 and validates the audio stream.
+See [the 3D Shorts notes](roblox_3d/README.md) for requirements and limitations. This is an early proof of workflow: primitive characters and simple gestures only. Multi-shot story adaptation, reusable rigged characters, dialogue, voice, lip-sync, subtitles, and Colab runtime verification are still pending. The existing image-based pipeline remains unchanged. Use `--blender-3d` with the one-prompt runner to also attempt the Blender render; this stage is optional and records a skip if Blender is unavailable. When narration/music files exist, the 3D launcher muxes them into the Blender MP4; available SRT subtitles are added as a selectable MP4 text track.
 
 ## Run in Google Colab (AI mode)
 
