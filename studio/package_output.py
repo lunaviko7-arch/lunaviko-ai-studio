@@ -166,7 +166,7 @@ def main() -> None:
         raise SystemExit("Finished MP4 not found. Run studio/create_video.py first.")
 
     media_report_path = output_dir / "media_validation.json"
-    media_report_path.write_text(json.dumps(build_media_report(video, output_dir), indent=2) + "\n", encoding="utf-8")
+    media_report_path.write_text(json.dumps(build_media_report(video, output_dir, Path(args.story)), indent=2) + "\n", encoding="utf-8")
 
     candidates = [
         video,
