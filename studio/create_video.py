@@ -178,14 +178,25 @@ def anime_action_frame(
         draw.rectangle((inset, inset, width - 1 - inset, height - 1 - inset),
                        outline=(3, 7, 18, alpha), width=1)
 
+    base = image.convert("RGB")
     if impact:
         flash_strength = max(0.0, 1.0 - abs(progress - 0.52) / 0.075)
         if flash_strength:
+            # Brief, deterministic impact jolt; no random frame-to-frame jitter.
+            shake = flash_strength * intensity
+            dx = round(math.sin(scene_index + 1) * 7 * shake)
+            dy = round(math.cos(scene_index + 1) * 5 * shake)
+            base = base.transform(
+                image.size, Image.Transform.AFFINE,
+                (1, 0, dx, 0, 1, dy),
+                resample=Image.Resampling.BICUBIC,
+                fillcolor=(5, 8, 18),
+            )
             flash_alpha = int(105 * flash_strength * intensity)
             flash = Image.new("RGBA", image.size, (230, 245, 255, flash_alpha))
             overlay = Image.alpha_composite(overlay, flash)
 
-    return Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    return Image.alpha_composite(base.convert("RGBA"), overlay).convert("RGB")
 
 
 def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Image.Image:
