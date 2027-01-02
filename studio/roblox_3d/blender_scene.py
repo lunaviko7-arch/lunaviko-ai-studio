@@ -225,11 +225,20 @@ def main():
     tracking_camera.data.dof.focus_object = tracking_target
     tracking_camera.data.dof.aperture_fstop = 5.6
     tracking_camera.data.dof.aperture_blades = 6
+    tracking_constraint = tracking_camera.constraints.new(type="TRACK_TO")
+    tracking_constraint.name = "Follow_Action_Target"
+    tracking_constraint.target = tracking_target
+    tracking_constraint.track_axis = "TRACK_NEGATIVE_Z"
+    tracking_constraint.up_axis = "UP_Y"
     tracking_camera.location = (-0.85, -9.5, 3.6)
     aim(tracking_camera, tracking_target.location)
     tracking_camera.keyframe_insert(data_path="location", frame=1)
+    tracking_target.location.x = -0.85
+    tracking_target.keyframe_insert(data_path="location", frame=1)
     tracking_camera.location.x = 0.85
     tracking_camera.keyframe_insert(data_path="location", frame=scene.frame_end)
+    tracking_target.location.x = 0.85
+    tracking_target.keyframe_insert(data_path="location", frame=scene.frame_end)
     for frame in (1, scene.frame_end):
         tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
     tracking_camera.data.lens = 52
