@@ -241,6 +241,19 @@ Mix separate narration, ducked background music and timed SFX into a new MP4 (th
 python studio/creative_director_cli.py mix-audio --video studio/output/lunaviko_3d_short.mp4 --narration studio/output/narration.wav --music studio/output/background_music.wav --effects studio/output/audio_effects.json --output studio/output/lunaviko_mixed.mp4
 ```
 
+Search image candidates for props/background references (metadata only; no downloads):
+
+```bash
+python studio/creative_director_cli.py openverse --media-type images --query "stylized forest clearing" --output studio/output/image_candidates.json
+```
+
+Character canon is stored with the series project memory. A changed appearance, ID, name, or removed canonical character is blocked unless the creator explicitly approves it:
+
+```bash
+python studio/apply_project_memory.py --seed-only
+python studio/apply_project_memory.py --seed-only --approve-character-changes
+```
+
 Review an Openverse candidate's known licence restrictions before creator approval:
 
 ```bash
