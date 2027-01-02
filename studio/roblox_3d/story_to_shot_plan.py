@@ -48,12 +48,12 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
             preset = CAMERA_PRESETS[0]
         elif "over-the-shoulder" in camera_text or "over the shoulder" in camera_text:
             preset = CAMERA_PRESETS[3]
-        elif "close" in camera_text:
-            preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
         elif "friend" in camera_text:
             preset = CAMERA_PRESETS[2]
         elif "low-angle" in camera_text or "low angle" in camera_text:
             preset = {**CAMERA_PRESETS[1], "angle": "low-angle"}
+        elif "close" in camera_text:
+            preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
         start = round(cursor, 3)
         end = round(start + duration, 3)
         shots.append({
