@@ -31,7 +31,7 @@ class ThreeDShortTests(unittest.TestCase):
     def test_scene_contains_requested_cinematic_feature_hooks(self):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
         for feature in (
-            "animate_dialogue_mouth(", "dialogue_text", "phoneme sync is not implemented",
+            "animate_dialogue_mouth(", "shot.get(\"narration\"", "audio waveform/phoneme alignment is not implemented yet",
             "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
             "dof.use_dof", "animate_face(", "animate_secondary_motion(",
             "AgX - Medium High Contrast", "animate_character_action(", "right_arm_pivot", "_leg_pivot",
