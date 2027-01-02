@@ -77,6 +77,7 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
             "caption": caption.strip(),
             "narration": str(scene.get("narration") or caption).strip(),
             "speaker_id": str(scene.get("speaker_id") or "").strip() or None,
+            "dialogue_text": str(scene.get("narration") or caption).strip(),
             "camera": {**preset, "source_direction": camera_direction or None},
             "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
