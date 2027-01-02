@@ -29,6 +29,7 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual([shot["start_seconds"] for shot in plan["shots"]], [0.0, 2.5, 5.0])
         self.assertEqual(plan["shots"][1]["camera"]["id"], "friend_close")
         self.assertEqual(plan["shots"][0]["speaker_id"], "luna")
+        self.assertEqual(plan["shots"][0]["dialogue_text"], "Look at that!")
         self.assertEqual(plan["shots"][2]["character_motion"], "both characters run forward")
 
     def test_respects_explicit_scene_duration_and_camera_direction(self):
