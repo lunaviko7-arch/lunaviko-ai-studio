@@ -54,6 +54,15 @@ def atomic_write_json(target: Path, payload: dict) -> None:
         temporary.unlink(missing_ok=True)
         raise
 
+def scene_duration_for_length(length: str) -> float:
+    """Return target scene timing; 20 long-form scenes produce about 3m40s."""
+    if length == "short":
+        return 2.2
+    if length == "long":
+        return 11.0
+    raise ValueError("length must be short or long")
+
+
 def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None, reference_premise: str | None = None, visual_style: str = 'cinematic_3d') -> str:
     count = 10 if length == "short" else 20
     composition = (
@@ -241,7 +250,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "character_bible": bible,
         "character_voice_profiles": voice_profiles,
         "fps": 24,
-        "scene_duration_seconds": 2.2 if length == "short" else 6,
+        "scene_duration_seconds": scene_duration_for_length(length),
         "resolution": [1080, 1920] if video_format == "shorts" else [1920, 1080],
         "scenes": scenes
     }
