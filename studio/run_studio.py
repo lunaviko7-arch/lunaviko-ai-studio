@@ -116,7 +116,7 @@ def main() -> None:
     )
     parser.add_argument("--idea", required=True, help="Your new story idea")
     parser.add_argument("--reference-premise", default=None, help="Optional short, high-level manhwa/comic premise reference; never paste panels or chapters.")
-    parser.add_argument("--visual-style", choices=("cinematic_3d", "anime_inspired", "manhwa_panel", "comic_ink", "watercolor", "stop_motion", "claymation", "pixel_art", "paper_cutout", "storybook_2d", "realistic_cinematic"), default="cinematic_3d")
+    parser.add_argument("--visual-style", choices=("cinematic_3d", "anime_inspired", "anime_action", "manhwa_panel", "comic_ink", "watercolor", "stop_motion", "claymation", "pixel_art", "paper_cutout", "storybook_2d", "realistic_cinematic"), default="cinematic_3d")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--voice", default="en-us", help="eSpeak voice name (used when --tts-provider espeak).")
