@@ -289,6 +289,7 @@ def main() -> None:
         output_dir / "lunaviko_3d_short.mp4",
         output_dir / "lunaviko_3d_short.production_project.json",
         output_dir / "lunaviko_3d_short.shot_plan.json",
+        output_dir / "lunaviko_3d_short.blend",
         editable_project_path,
         editable_timeline_path,
         output_dir / "creative_review.json",
