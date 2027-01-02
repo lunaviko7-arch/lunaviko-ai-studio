@@ -57,11 +57,12 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Test frame-to-time conversion at multiple frame rates, event ordering, missing assets, invalid licences, overlapping cues, and audio mix limits.
 - Keep external discovery optional; no automatic downloading or inclusion of an asset whose rights have not been checked.
 
-### 6. AI quality inspector
+### 6. AI quality inspector and Creative Quality Director
 - Produce an objective report for file integrity, full decode, portrait aspect ratio, duration, audio presence, subtitle timing, black/frozen frames, and audio silence/clipping where measurable.
-- Separate machine-checkable failures from subjective review items such as acting, story clarity, and visual appeal.
-- Never mark a video publish-ready solely because automated checks pass.
-- Include sampled frames and timestamps in the review package when the inspection backend supports it.
+- Add a creative review pass for motion smoothness, shot variety, visual hierarchy, character consistency, subtitle readability, sound timing, and story clarity.
+- Separate measurable defects from subjective recommendations; show evidence, timestamps, confidence, and suggested fixes where possible.
+- Offer safe, reversible correction suggestions and require creator approval before changing the project.
+- Never mark a video publish-ready solely because automated checks pass; final approval remains human.
 
 ### 7. Dynamic environments
 - Add bounded, reusable environment profiles for time of day, weather, atmosphere, and story-driven lighting changes.
@@ -73,24 +74,54 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Add explicit canon-vs-episode-state handling, conflict detection, and a human-reviewable change log.
 - Test two- and three-episode round trips, deduplication, and conflicting updates.
 
+### 9. Professional animation and motion polish
+- Improve timing, spacing, anticipation, follow-through, easing, foot contact, body weight, and secondary motion while preserving the stylized Roblox-inspired character language.
+- Select motion behaviours from story intent and character state rather than repeating generic idle/walk/gesture loops.
+- Add continuity checks for position, facing, contact, and motion transitions between shots.
+- Keep procedural motion deterministic and provide quality/performance presets for constrained GPUs.
+- Test motion curves and transition metadata; require reviewed renders to assess whether movement actually looks natural.
+
+### 10. Intelligent media picker
+- Build a scene-aware asset search and selection layer for permitted footage, stills, textures, props, and sound assets.
+- Rank candidates by story relevance, visual style, aspect ratio, resolution, technical quality, and licence suitability.
+- Show source, creator, licence, attribution text, and usage restrictions before approval.
+- Distinguish generated 3D scene assets from externally sourced media; do not silently mix incompatible visual styles.
+- Require explicit approval before downloading or adding external assets to a project. Never bypass paywalls, access controls, or licence restrictions.
+
+### 11. Creative taste engine
+- Evaluate composition, visual hierarchy, subject readability, colour harmony, shot pacing, negative space, subtitle safe zones, and consistency across a Short.
+- Provide explainable recommendations (for example, suggest a closer reaction shot or reduce competing background detail) with evidence and confidence.
+- Use a consistent visual style guide for the series while allowing deliberate story-driven variation.
+- Keep recommendations advisory and reversible; do not present subjective taste scores as objective truth.
+
+### 12. Editable project export
+- Export a portable project package alongside the final MP4, with separate timeline tracks for rendered video/shot segments, dialogue, music, ambience, foley, captions, and effect metadata where supported.
+- Include source assets, rights manifest, project settings, shot plan, timing, and a human-readable README.
+- Prefer an interchange format supported by common editors (for example, an OpenTimelineIO timeline plus media references) and document any editor-specific limitations.
+- Preserve frame rate, resolution, audio sample rate, offsets, and track names; verify that the project reopens and media references resolve.
+- Keep the rendered MP4 as a dependable fallback. Do not claim native editable layers if the package only contains a flattened video.
+
 ## Delivery order
 
 1. Character identity lock and continuity regression tests.
-2. Emotion normalization and smart shot selection.
-3. Objective quality-inspection report.
-4. Audio event timeline, procedural SFX, Openverse discovery with licence verification, and frame-accurate cue mapping.
-5. Phoneme/viseme lip-sync prototype.
-6. Environment profiles and lighting transitions.
-7. Cross-episode canon conflict review.
+2. Professional animation foundations and emotion-aware smart shot selection.
+3. Creative taste guidance and objective/creative quality inspection.
+4. Intelligent media picker with rights-aware approval.
+5. Audio event timeline, procedural SFX, Openverse discovery with licence verification, and frame-accurate cue mapping.
+6. Phoneme/viseme lip-sync prototype.
+7. Environment profiles and lighting transitions.
+8. Editable project export and reopen validation.
+9. Cross-episode canon conflict review.
 
 ## Release gates
 
 - Run the full Python test suite and GitHub Actions checks.
 - Render at least one complete 9:16 Blender story with the intended settings.
-- Inspect the exported MP4 from beginning to end, including audio and subtitles.
+- Inspect the exported MP4 from beginning to end, including motion, audio and subtitles.
 - Test character continuity across two distinct episodes.
 - Verify recovery after an interrupted render.
-- Confirm all assets have reviewed rights evidence.
+- Confirm all external assets have reviewed rights evidence.
+- Reopen an exported editable project and verify that tracks and media references resolve.
 - Keep the result as a draft until a person approves that exact export.
 
 This document is an implementation plan, not a claim that these upgrades are already complete.
