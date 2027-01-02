@@ -40,6 +40,24 @@ class PreproductionTests(unittest.TestCase):
             self.assertEqual(rows[0]["episode_id"], "ep01")
             self.assertEqual(rows[0]["speaker_ids"], "character_1")
 
+
+    def test_adapts_generated_story_for_one_prompt_pipeline(self):
+        from preproduction import build_story_preproduction
+        story = {
+            "title": "Pilot",
+            "idea": "A young inventor finds a signal.",
+            "scene_duration_seconds": 4,
+            "scenes": [
+                {"caption": "The city wakes.", "motion_preset": "scene_push_in"},
+                {"narration": "A signal appears.", "duration_seconds": 5}
+            ]
+        }
+        data = build_story_preproduction(story)
+        self.assertEqual(len(data["shot_list"]), 2)
+        self.assertEqual(data["animatic"]["duration_seconds"], 9.0)
+        self.assertEqual(data["shot_list"][1]["start_seconds"], 4.0)
+        self.assertEqual(data["storyboard"]["panels"][0]["camera"], "scene_push_in")
+
     def test_rejects_invalid_project_before_export(self):
         project = sample()
         project["episodes"][0]["scenes"][0]["shots"][0]["duration_seconds"] = -1
