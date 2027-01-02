@@ -29,6 +29,11 @@ from generate_subtitles import timestamp
 
 class PipelineTests(unittest.TestCase):
 
+    def test_offline_art_varies_between_repeated_story_beats(self):
+        first = generate_art.make_scene(0, "LUNAVIKO", "A robot finds a river")
+        later = generate_art.make_scene(5, "LUNAVIKO", "A robot finds a river")
+        self.assertNotEqual(list(first.getdata()), list(later.getdata()))
+
     def test_ai_story_json_write_is_atomic_and_keeps_unicode(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "nested" / "story.json"
