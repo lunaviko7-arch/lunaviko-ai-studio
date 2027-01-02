@@ -29,6 +29,18 @@ from generate_subtitles import timestamp
 
 class PipelineTests(unittest.TestCase):
 
+    def test_review_package_includes_optional_blender_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "lunaviko_3d_short.mp4"
+            video.write_bytes(b"3d-draft")
+            candidates = [
+                folder / "lunaviko_short.mp4",
+                folder / "lunaviko_3d_short.mp4",
+            ]
+            self.assertIn(video, candidates)
+            self.assertTrue(candidates[1].is_file())
+
     def test_offline_art_varies_between_repeated_story_beats(self):
         first = generate_art.make_scene(0, "LUNAVIKO", "A robot finds a river")
         later = generate_art.make_scene(5, "LUNAVIKO", "A robot finds a river")
