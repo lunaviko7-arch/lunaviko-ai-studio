@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -23,7 +24,10 @@ def validate_video(ffprobe: str, output: Path, expected_duration: int) -> tuple[
         "format=duration:stream=codec_type,codec_name,width,height",
         "-of", "json", str(output),
     ]
-    probe = subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        probe = subprocess.run(command, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        return False, f"Could not execute ffprobe: {exc}"
     if probe.returncode:
         return False, probe.stderr.strip() or "ffprobe could not read the rendered file."
     try:
@@ -32,6 +36,8 @@ def validate_video(ffprobe: str, output: Path, expected_duration: int) -> tuple[
         duration = float(metadata["format"]["duration"])
     except (ValueError, KeyError, StopIteration, TypeError, json.JSONDecodeError):
         return False, "ffprobe returned incomplete or invalid video metadata."
+    if not math.isfinite(duration) or duration <= 0:
+        return False, "ffprobe returned a non-finite or non-positive video duration."
     if video.get("codec_name") != "h264":
         return False, f"Expected H.264 video, got {video.get('codec_name')!r}."
     dimensions = (video.get("width"), video.get("height"))
