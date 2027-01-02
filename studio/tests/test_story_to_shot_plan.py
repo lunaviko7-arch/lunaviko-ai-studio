@@ -51,6 +51,37 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["total_duration_seconds"], 20.0)
         self.assertTrue(all(shot["visual_prompt"] for shot in plan["shots"]))
 
+    def test_narration_timing_overrides_scene_durations_and_builds_cumulative_offsets(self):
+        story = {"scene_duration_seconds": 2, "scenes": [
+            {"caption": "First line", "narration": "Hello"},
+            {"caption": "Second line", "narration": "Let's go"},
+            {"caption": "Third line"},
+        ]}
+        plan = build_shot_plan(story, {"scene_durations": [1.25, 2.5, 3.0]})
+        self.assertEqual([shot["duration_seconds"] for shot in plan["shots"]], [1.25, 2.5, 3.0])
+        self.assertEqual([shot["start_seconds"] for shot in plan["shots"]], [0.0, 1.25, 3.75])
+        self.assertEqual([shot["end_seconds"] for shot in plan["shots"]], [1.25, 3.75, 6.75])
+        self.assertEqual(plan["total_duration_seconds"], 6.75)
+
+    def test_narration_timing_requires_matching_scene_count_and_valid_durations(self):
+        story = {"scenes": [{"caption": "One"}, {"caption": "Two"}]}
+        for timing in (
+            {"scene_durations": [2]},
+            {"scene_durations": [2, 0]},
+            {"scene_durations": [2, -1]},
+            {"scene_durations": [2, float("nan")]},
+            {"scene_durations": [2, True]},
+            {"scene_durations": [2, 61]},
+        ):
+            with self.subTest(timing=timing):
+                with self.assertRaises(ValueError):
+                    build_shot_plan(story, timing)
+
+    def test_narration_timing_is_optional_and_default_plan_is_unchanged(self):
+        story = {"scene_duration_seconds": 2, "scenes": [{"caption": "One"}, {"caption": "Two"}]}
+        plan = build_shot_plan(story)
+        self.assertEqual([shot["duration_seconds"] for shot in plan["shots"]], [2.0, 2.0])
+
     def test_motion_presets_are_inferred_from_character_motion(self):
         for phrase, expected in (("walks toward the map", "walk"), ("runs away", "run"),
                                  ("points at the glowing door", "point"), ("reacts in surprise", "react")):
