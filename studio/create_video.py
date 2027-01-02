@@ -376,7 +376,7 @@ def render(config_path: Path, output_path: Path) -> None:
                     animated = sample_animation(animation_frames, progress)
                     moving = motion_frame(cover(animated, (width, height)), progress, index, scene.get("motion_preset") or scene.get("camera_direction", ""))
                 else:
-                    moving = motion_frame(background, progress, index, scene.get("camera_direction", ""))
+                    moving = motion_frame(background, progress, index, scene.get("motion_preset") or scene.get("camera_direction", ""))
                 current = caption_frame(moving, str(scene.get("caption", "")), progress)
                 if frame_index < transition_frames:
                     alpha = (frame_index + 1) / (transition_frames + 1)
