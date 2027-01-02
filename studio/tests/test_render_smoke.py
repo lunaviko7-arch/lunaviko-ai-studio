@@ -72,6 +72,18 @@ class RenderSmokeTests(unittest.TestCase):
                 self.assertEqual(report["probe"]["height"], resolution[1], report)
                 self.assertEqual(report["review_status"], "checks_passed", report)
 
+                # Deliberately wrong delivery requirements must downgrade the QA result.
+                story.write_text(json.dumps({
+                    "resolution": [999, 999],
+                    "scenes": [{"caption": "Mismatch check"}],
+                }), encoding="utf-8")
+                (output_dir / "narration_timing.json").write_text(
+                    json.dumps({"scene_durations": [4.0]}), encoding="utf-8"
+                )
+                mismatch = package_output.build_media_report(video, output_dir, story)
+                self.assertEqual(mismatch["expectations"]["status"], "failed", mismatch)
+                self.assertEqual(mismatch["review_status"], "needs_manual_review", mismatch)
+
 
 if __name__ == "__main__":
     unittest.main()
