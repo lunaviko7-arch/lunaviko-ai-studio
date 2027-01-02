@@ -1,0 +1,2 @@
+# Optional dependency-free Claude API integration; uses Python standard library.
+# Configure ANTHROPIC_API_KEY as an environment secret.

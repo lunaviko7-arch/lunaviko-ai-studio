@@ -44,6 +44,7 @@ def main() -> None:
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
+    parser.add_argument("--claude-review", action="store_true", help="Optionally send selected pipeline source files to Claude for a read-only review (requires ANTHROPIC_API_KEY).")
     parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
@@ -61,7 +62,7 @@ def main() -> None:
     for name in (
         "narration.wav", "narration_timing.json", "background_music.wav",
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
-        "thumbnail_draft.jpg", "youtube_metadata_draft.json",
+        "thumbnail_draft.jpg", "youtube_metadata_draft.json", "claude_review.md",
         "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
     ):
         path = OUTPUT / name
@@ -92,6 +93,15 @@ def main() -> None:
     run("studio/generate_subtitles.py")
     run("studio/create_video.py")
     run("studio/prepare_publish.py")
+    if args.claude_review:
+        # Explicit opt-in only. Claude receives a small allowlist of project source files;
+        # its output is a report and is never executed or applied to the project.
+        run("studio/claude_reviewer.py", "--task",
+            "Review the video-production pipeline for correctness, reliability, security, and test gaps.",
+            "--files", "studio/run_studio.py", "studio/create_video.py",
+            "studio/generate_ai_story.py", "studio/generate_ai_art.py",
+            "studio/generate_ai_animation.py", "studio/prepare_publish.py",
+            optional=True)
     run("studio/package_output.py")
 
     video = OUTPUT / "lunaviko_short.mp4"

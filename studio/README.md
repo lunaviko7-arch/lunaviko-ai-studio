@@ -45,6 +45,7 @@ python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --ai
 Options:
 
 - `--no-animation` skips the optional AnimateDiff stage when using `--ai`.
+- `--claude-review` optionally asks Claude for a read-only review of selected pipeline source files. It requires `ANTHROPIC_API_KEY`, is off by default, and adds `claude_review.md` to the review ZIP when successful. See [CLAUDE_REVIEW.md](CLAUDE_REVIEW.md) before enabling it; API use may incur charges.
 - `--format shorts` or `--format landscape` (default: `shorts`)
 - `--length short` or `--length long` (default: `short`)
 - `--voice en-us` (eSpeak voice; default: `en-us`)
