@@ -24,6 +24,16 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("--quality", command)
         self.assertIn("premium", command)
 
+    def test_build_command_includes_shot_plan_and_quality(self):
+        command = generate_3d_short.build_command(
+            "/usr/bin/blender", "A robot finds a map", Path("output/test.mp4"), 12,
+            generate_3d_short.SCENE.parent / "characters.json",
+            Path("output/test.shot_plan.json"), "preview"
+        )
+        self.assertIn("--shot-plan", command)
+        self.assertIn("--quality", command)
+        self.assertIn("preview", command)
+
     def test_audio_mux_options_require_narration(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "A short story", "--music-audio", "music.wav"])
