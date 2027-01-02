@@ -110,10 +110,10 @@ class ProductionServicesTests(unittest.TestCase):
 
         with (
             patch("builtins.__import__", side_effect=import_without_psutil),
-            patch("production_services.Path.read_text", return_value="MemTotal: 16777216 kB\\n"),
+            patch("production_services.Path.read_text", return_value="MemTotal: 16777216 kB\n"),
             patch("production_services.shutil.which", return_value="/usr/bin/nvidia-smi"),
             patch("production_services.subprocess.run", return_value=SimpleNamespace(
-                returncode=0, stdout="NVIDIA Test GPU, 8192\\n"
+                returncode=0, stdout="NVIDIA Test GPU, 8192\n"
             )),
         ):
             profile = detect_hardware()
