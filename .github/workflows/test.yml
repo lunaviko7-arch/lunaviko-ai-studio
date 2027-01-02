@@ -37,7 +37,7 @@ jobs:
           notebook = json.loads(path.read_text(encoding="utf-8"))
           cells = notebook.get("cells", [])
           assert cells and cells[-1]["cell_type"] == "markdown", "Optional download instructions must remain last."
-          code = "\\n".join("".join(cell.get("source", [])) for cell in cells if cell.get("cell_type") == "code")
+          code = "\n".join("".join(cell.get("source", [])) for cell in cells if cell.get("cell_type") == "code")
           required = [
               "git", "clone", "lunaviko-ai-studio", "os.chdir(REPO_DIR)",
               "studio/requirements.txt", "studio/requirements-ai.txt",
@@ -88,10 +88,10 @@ jobs:
       - name: Generate and validate a real Sculta GLB and preview
         run: |
           mkdir -p studio/output/sculta_assets
-          npx -y sculta-3d eval --strict --critique --unit mm --json \\
-            --out studio/output/sculta_assets/starter_crate.glb \\
-            --render studio/output/sculta_assets/starter_crate.png \\
-            --view iso studio/roblox_3d/sculta_assets/starter_crate.sculta \\
+          npx -y sculta-3d eval --strict --critique --unit mm --json \
+            --out studio/output/sculta_assets/starter_crate.glb \
+            --render studio/output/sculta_assets/starter_crate.png \
+            --view iso studio/roblox_3d/sculta_assets/starter_crate.sculta \
             > studio/output/sculta_assets/starter_crate.observation.json
           test -s studio/output/sculta_assets/starter_crate.glb
           test -s studio/output/sculta_assets/starter_crate.png
