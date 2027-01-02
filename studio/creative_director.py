@@ -152,10 +152,10 @@ def generate_tone_sfx(path: str | Path, *, kind: str = "ui_tone", duration: floa
                "magic_chime": (880.0, 1320.0)}
     if kind not in presets:
         raise ValueError(f"Unsupported procedural SFX kind: {kind}")
-    if not 0.03 <= duration <= 3.0:
-        raise ValueError("duration must be between 0.03 and 3 seconds")
-    if isinstance(sample_rate, bool) or not 8000 <= sample_rate <= 96000:
-        raise ValueError("sample_rate must be between 8000 and 96000")
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or not 0.03 <= duration <= 3.0:
+        raise ValueError("duration must be finite and between 0.03 and 3 seconds")
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or not 8000 <= sample_rate <= 96000:
+        raise ValueError("sample_rate must be an integer between 8000 and 96000")
     start, end = presets[kind]
     count = int(duration * sample_rate)
     target = Path(path)
