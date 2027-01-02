@@ -214,7 +214,8 @@ def build_editable_timeline(project: dict[str, Any], output: str | Path) -> Path
         "global_start_time": {"OTIO_SCHEMA": "RationalTime.1", "value": 0, "rate": fps},
         "tracks": {"OTIO_SCHEMA": "Stack.1", "name": "Tracks", "children": tracks, "metadata": {}},
         "metadata": {"LUNAVIKO": {"fps": fps, "duration_seconds": duration,
-                                    "note": "Media paths are references; verify them in the target editor."}},
+                                    "note": "Media paths are references; verify them in the target editor.",
+                                    "project_metadata": project.get("metadata", {})}},
     }
     target = Path(output)
     target.parent.mkdir(parents=True, exist_ok=True)
