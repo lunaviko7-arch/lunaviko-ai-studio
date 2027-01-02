@@ -28,6 +28,7 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     }
     expected_resolution = None
     expected_duration = None
+    referenced_assets: list[str] = []
     if story_path is not None and story_path.is_file():
         try:
             story_data = json.loads(story_path.read_text(encoding="utf-8"))
@@ -143,6 +144,32 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
         "file_count": len(project_files),
         "size_bytes": sum(item.stat().st_size for item in project_files),
     }
+    rights_manifest_path = output_dir / "asset_rights_manifest.json"
+    rights_entries = []
+    if rights_manifest_path.is_file():
+        try:
+            manifest_data = json.loads(rights_manifest_path.read_text(encoding="utf-8"))
+            rights_entries = manifest_data.get("assets", []) if isinstance(manifest_data, dict) else []
+            if not isinstance(rights_entries, list):
+                rights_entries = []
+        except (OSError, json.JSONDecodeError):
+            rights_entries = []
+            report["warnings"].append("Asset-rights manifest could not be read.")
+    known_names = {entry.get("name") for entry in rights_entries if isinstance(entry, dict)}
+    for asset_name in referenced_assets:
+        if asset_name not in known_names:
+            rights_entries.append({"name": asset_name})
+    rights_report = audit_asset_rights(rights_entries)
+    report["asset_rights"] = rights_report
+    report["assets"]["asset_rights_manifest.json"] = {
+        "present": rights_manifest_path.is_file(),
+        "size_bytes": rights_manifest_path.stat().st_size if rights_manifest_path.is_file() else 0,
+    }
+    if not rights_report["publish_allowed"]:
+        report["warnings"].append(
+            f"Asset rights review blocked publication for {len(rights_report['issues'])} item(s); "
+            "complete asset_rights_manifest.json and verify licence terms."
+        )
     if report["probe"]["status"] != "passed":
         report["warnings"].append("Review the MP4 manually before using it.")
     report["review_status"] = (
@@ -151,6 +178,7 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
         and report["decode"]["status"] == "passed"
         and report["probe"].get("has_audio")
         and report["expectations"]["status"] in ("passed", "not_checked")
+        and report.get("asset_rights", {}).get("publish_allowed", False)
         else "needs_manual_review"
     )
     return report
@@ -168,11 +196,16 @@ def main() -> None:
         raise SystemExit("Finished MP4 not found. Run studio/create_video.py first.")
 
     media_report_path = output_dir / "media_validation.json"
-    media_report_path.write_text(json.dumps(build_media_report(video, output_dir, Path(args.story)), indent=2) + "\n", encoding="utf-8")
+    media_report = build_media_report(video, output_dir, Path(args.story))
+    media_report_path.write_text(json.dumps(media_report, indent=2) + "\n", encoding="utf-8")
+    rights_report_path = output_dir / "asset_rights_review.json"
+    rights_report_path.write_text(json.dumps(media_report.get("asset_rights", {}), indent=2) + "\n", encoding="utf-8")
 
     candidates = [
         video,
         media_report_path,
+        rights_report_path,
+        output_dir / "asset_rights_manifest.json",
         output_dir / "subtitles.srt",
         output_dir / "thumbnail_draft.jpg",
         output_dir / "youtube_metadata_draft.json",
@@ -212,6 +245,7 @@ def main() -> None:
                 asset_name = scene.get(asset_key)
                 if not isinstance(asset_name, str) or not asset_name.strip():
                     continue
+                referenced_assets.append(asset_name.strip())
                 asset_path = (ROOT / asset_name).resolve()
                 # Resolve symlinks before checking containment to prevent ZIP
                 # entries from escaping the studio assets directory.
