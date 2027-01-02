@@ -139,7 +139,7 @@ def animate_dialogue_mouth(mouth, start_frame, end_frame, narration):
     span = end_frame - start_frame
     cursor = float(start_frame)
     mouth.scale.z = 0.75
-    mouth.keyframe_insert(data_path="scale", frame=start_frame)
+    mouth.keyframe_insert(data_path="scale", index=2, frame=start_frame)
     for word, weight in zip(words, weights):
         word_end = cursor + span * weight / total
         mid = (cursor + word_end) / 2
@@ -170,7 +170,7 @@ def animate_dialogue_expression(mouth, brows, start_frame, end_frame, emotion="n
     # Expression changes mouth width; dialogue animation owns jaw opening (scale.z).
     for frame, scale in ((start_frame, 1.0), (mid, mouth_scale), (end_frame, 1.0)):
         mouth.scale.x = scale
-        mouth.keyframe_insert(data_path="scale", frame=frame)
+        mouth.keyframe_insert(data_path="scale", index=0, frame=frame)
     for brow, angle in zip(brows, (left_angle, right_angle)):
         for frame, value in ((start_frame, 0), (mid, angle), (end_frame, 0)):
             brow.rotation_euler[1] = math.radians(value)
