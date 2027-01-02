@@ -101,6 +101,53 @@ def save_project_memory(data: dict[str, Any], path: Path = DEFAULT_MEMORY) -> No
     temporary.replace(path)
 
 
+def _relative_luminance(hex_color: str) -> float:
+    """Return WCAG relative luminance for a #RRGGBB colour."""
+    if not isinstance(hex_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", hex_color):
+        raise ValueError("Colour must be a six-digit #RRGGBB value.")
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(first: str, second: str) -> float:
+    a, b = sorted((_relative_luminance(first), _relative_luminance(second)), reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
+
+def audit_project_design(memory: dict[str, Any]) -> dict[str, Any]:
+    """Audit editable brand settings for basic contrast and configuration issues."""
+    issues: list[dict[str, str]] = []
+    brand = memory.get("brand", {}) if isinstance(memory, dict) else {}
+    palette = brand.get("palette", {}) if isinstance(brand, dict) else {}
+    fonts = brand.get("fonts", {}) if isinstance(brand, dict) else {}
+    ratios: dict[str, float] = {}
+    for label, foreground, background, minimum in (
+        ("body_text_on_background", "text", "background", 4.5),
+        ("accent_on_background", "accent", "background", 3.0),
+    ):
+        try:
+            ratio = _contrast_ratio(palette[foreground], palette[background])
+            ratios[label] = round(ratio, 2)
+            if ratio < minimum:
+                issues.append({"severity": "warning", "check": label,
+                               "message": f"Contrast ratio {ratio:.2f}:1 is below the {minimum:.1f}:1 target."})
+        except (KeyError, TypeError, ValueError):
+            issues.append({"severity": "error", "check": label,
+                           "message": "Missing or invalid palette colour; expected #RRGGBB values."})
+    for role in ("heading", "body"):
+        if not isinstance(fonts.get(role), str) or not fonts[role].strip():
+            issues.append({"severity": "error", "check": f"{role}_font",
+                           "message": f"Missing {role} font name in project memory."})
+    preferences = memory.get("preferences", {}) if isinstance(memory, dict) else {}
+    if isinstance(preferences, dict) and preferences.get("caption_position") not in (
+        "lower_safe_area", "upper_safe_area", "center"
+    ):
+        issues.append({"severity": "warning", "check": "caption_position",
+                       "message": "Unknown caption position; renderer may use its default placement."})
+    return {"status": "review" if issues else "pass", "contrast_ratios": ratios, "issues": issues}
+
+
 def _parse_media(ffmpeg: str, video: Path) -> tuple[float | None, bool, str]:
     result = subprocess.run(
         [ffmpeg, "-hide_banner", "-i", str(video)],
@@ -201,6 +248,8 @@ def review_video(video: Path, output: Path, sample_count: int = 8) -> dict[str, 
         "audio_stream": has_audio,
         "sampled_frames": sampled,
         "sample_count_requested": sample_count,
+        "project_memory": load_project_memory(),
+        "design_audit": audit_project_design(load_project_memory()),
         "findings": findings,
         "manual_review_required": True,
         "note": "This report cannot judge story meaning, character consistency, lip sync, music taste, or subtitle correctness. Watch and listen to the complete export.",
