@@ -10,7 +10,8 @@ sys.path.insert(0, str(STUDIO))
 from creative_director import (
     build_audio_timeline, build_editable_timeline, creative_review,
     ease_value, frame_to_seconds, generate_tone_sfx, motion_profile,
-    rank_media_candidates,
+    rank_media_candidates, validate_environment_profile, build_environment_keyframes,
+    detect_canon_conflicts, apply_canon_update,
 )
 
 
