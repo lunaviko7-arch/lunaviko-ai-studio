@@ -91,6 +91,13 @@ class StoryToShotPlanTests(unittest.TestCase):
                 ]})
                 self.assertEqual(plan["shots"][0]["motion_preset"], expected)
 
+    def test_explicit_wave_and_celebrate_presets_survive_story_conversion(self):
+        plan = build_shot_plan({"scenes": [
+            {"caption": "Luna greets Kai", "motion_preset": "wave", "motion_target": "hero"},
+            {"caption": "They celebrate", "motion_preset": "celebrate", "motion_target": "both"},
+        ]})
+        self.assertEqual([shot["motion_preset"] for shot in plan["shots"]], ["wave", "celebrate"])
+
     def test_motion_target_is_preserved_for_character_specific_choreography(self):
         plan = build_shot_plan({"scenes": [
             {"caption": "Kai points ahead", "character_motion": "points at the door",
