@@ -26,6 +26,16 @@ class ThreeDShortTests(unittest.TestCase):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
         compile(source, "blender_scene.py", "exec")
 
+    def test_scene_contains_requested_cinematic_feature_hooks(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        for feature in (
+            "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
+            "dof.use_dof", "animate_face(", "animate_secondary_motion(",
+            "AgX - Medium High Contrast",
+        ):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, source)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])
