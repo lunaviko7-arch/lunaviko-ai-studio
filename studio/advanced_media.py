@@ -206,7 +206,6 @@ def mix_audio_tracks(video: str | Path, output: str | Path, *, narration: str | 
         raise ValueError("At least one audio source is required")
     target.parent.mkdir(parents=True, exist_ok=True)
     fade_start = max(0.0, duration - min(1.25, duration / 3))
-    labels.append(f"[{len(audio_labels) and (next_index - 1)}:a]anull[unused_audio_guard]") if False else None
     filtergraph = ";".join(labels) + ";" + "".join(audio_labels) + f"amix=inputs={len(audio_labels)}:duration=longest:normalize=0,alimiter=limit=0.95,afade=t=out:st={fade_start:.3f}:d={min(1.25,duration/3):.3f}[aout]"
     command = [ffmpeg_path, "-y", *inputs, "-filter_complex", filtergraph,
                "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac",
