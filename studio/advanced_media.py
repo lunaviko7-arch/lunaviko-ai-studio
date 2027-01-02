@@ -157,6 +157,18 @@ def mix_audio_tracks(video: str | Path, output: str | Path, *, narration: str | 
     source, target = Path(video), Path(output)
     if not source.is_file():
         raise ValueError("input video does not exist")
+    if duration is None:
+        probe = shutil.which("ffprobe")
+        if not probe:
+            raise ValueError("ffprobe is required when mix duration is not specified")
+        measured = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration",
+                                   "-of", "default=noprint_wrappers=1:nokey=1", str(source)],
+                                  capture_output=True, text=True, timeout=30, check=False)
+        if measured.returncode:
+            raise ValueError("Could not determine source video duration")
+        duration = float(measured.stdout.strip())
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("duration must be a positive finite number")
     inputs = ["-i", str(source)]
     labels = []
     next_index = 1
@@ -170,27 +182,35 @@ def mix_audio_tracks(video: str | Path, output: str | Path, *, narration: str | 
         p = Path(music)
         if not p.is_file(): raise ValueError(f"music asset missing: {p}")
         inputs += ["-stream_loop", "-1", "-i", str(p)]
-        labels.append(f"[{next_index}:a]aresample=48000,volume=0.16,afade=t=out:st={max(0,(duration or 1)-1):.3f}:d=1[music]")
+        labels.append(f"[{next_index}:a]aresample=48000,volume=0.22[music_src]")
         next_index += 1
     for i, effect in enumerate(effects or []):
         p = Path(effect.get("asset", ""))
         if not p.is_file(): raise ValueError(f"effect asset missing: {p}")
         start = float(effect.get("start_seconds", 0))
         gain = float(effect.get("gain_db", 0))
+        if not math.isfinite(start) or start < 0 or start >= duration or not math.isfinite(gain):
+            raise ValueError(f"effect {i} has invalid timing or gain")
         inputs += ["-i", str(p)]
         labels.append(f"[{next_index}:a]aresample=48000,volume={gain}dB,adelay={round(start*1000)}|{round(start*1000)}[fx{i}]")
         next_index += 1
     audio_labels = []
-    if narration: audio_labels.append("[narr]")
-    if music: audio_labels.append("[music]")
+    if narration and music:
+        labels.append("[music_src][narr]sidechaincompress=threshold=0.025:ratio=7:attack=15:release=280[ducked_music]")
+        audio_labels.extend(["[narr]", "[ducked_music]"])
+    else:
+        if narration: audio_labels.append("[narr]")
+        if music: audio_labels.append("[music_src]")
     audio_labels += [f"[fx{i}]" for i in range(len(effects or []))]
     if not audio_labels:
         raise ValueError("At least one audio source is required")
     target.parent.mkdir(parents=True, exist_ok=True)
-    filtergraph = ";".join(labels) + ";" + "".join(audio_labels) + f"amix=inputs={len(audio_labels)}:duration=longest:normalize=0,alimiter=limit=0.95[aout]"
+    fade_start = max(0.0, duration - min(1.25, duration / 3))
+    labels.append(f"[{len(audio_labels) and (next_index - 1)}:a]anull[unused_audio_guard]") if False else None
+    filtergraph = ";".join(labels) + ";" + "".join(audio_labels) + f"amix=inputs={len(audio_labels)}:duration=longest:normalize=0,alimiter=limit=0.95,afade=t=out:st={fade_start:.3f}:d={min(1.25,duration/3):.3f}[aout]"
     command = [ffmpeg_path, "-y", *inputs, "-filter_complex", filtergraph,
                "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac",
-               "-b:a", "192k", "-t", str(duration) if duration else "99999",
+               "-b:a", "192k", "-t", f"{duration:.3f}",
                "-movflags", "+faststart", str(target)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=240, check=False)
     if result.returncode or not target.is_file() or target.stat().st_size == 0:
