@@ -199,6 +199,7 @@ def main() -> None:
     global RESUME_MODE, RUN_SIGNATURE
     config = {
         "idea": args.idea, "reference_premise": args.reference_premise,
+        "episode_title": args.episode_title,
         "format": args.format, "length": args.length,
         "ai": args.ai, "visual_style": args.visual_style,
         "trend_aware": args.trend_aware, "no_animation": args.no_animation,
