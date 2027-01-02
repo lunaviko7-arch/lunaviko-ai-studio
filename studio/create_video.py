@@ -18,7 +18,7 @@ import imageio_ffmpeg
 
 import imageio.v2 as imageio
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 
@@ -178,7 +178,9 @@ def anime_action_frame(
         draw.rectangle((inset, inset, width - 1 - inset, height - 1 - inset),
                        outline=(3, 7, 18, alpha), width=1)
 
-    base = image.convert("RGB")
+    # Give the action treatment a crisp, saturated grade without crushing shadows.
+    base = ImageEnhance.Contrast(image.convert("RGB")).enhance(1.10 + 0.08 * intensity)
+    base = ImageEnhance.Color(base).enhance(1.08 + 0.12 * intensity)
     if impact:
         flash_strength = max(0.0, 1.0 - abs(progress - 0.52) / 0.075)
         if flash_strength:
