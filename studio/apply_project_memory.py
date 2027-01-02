@@ -41,9 +41,14 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
     canonical = {"version": 1, **canonical_roles}
     if canonical_roles:
         enforce_character_identity(canonical, registry, approve_identity_changes=approve_identity_changes)
-    active_slots = {role for role in ("hero", "friend") if isinstance(registry.get(role), dict)}
-    for record in state["characters"].values():
-        if isinstance(record, dict) and record.get("registry_slot") and record["registry_slot"] not in active_slots:
+    active_profiles = {role: registry[role] for role in ("hero", "friend")
+                       if isinstance(registry.get(role), dict)}
+    active_slots = set(active_profiles)
+    active_ids = {str(profile.get("id")) for profile in active_profiles.values()}
+    for character_id, record in state["characters"].items():
+        if isinstance(record, dict) and record.get("registry_slot") and (
+            record["registry_slot"] not in active_slots or character_id not in active_ids
+        ):
             record["registry_status"] = "retired"
     for role in ("hero", "friend"):
         profile = registry.get(role, {})
