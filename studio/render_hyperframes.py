@@ -71,12 +71,21 @@ def mux_audio(video: Path, output: Path, ffmpeg: str, narration: Path, music: Pa
     for source in sources:
         command.extend(["-i", str(source)])
     command.extend(["-map", "0:v:0"])
-    if len(sources) == 2:
-        command.extend(["-filter_complex",
-            "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
-            "-map", "[aout]"])
+    if narration.is_file() and narration.stat().st_size > 0 and music.is_file() and music.stat().st_size > 0:
+        audio_filter = (
+            "[1:a]volume=1.0[voice];"
+            "[2:a]volume=0.16[music];"
+            "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2,"
+            "apad[aout]"
+        )
+    elif narration.is_file() and narration.stat().st_size > 0:
+        audio_filter = "[1:a]apad[aout]"
     else:
-        command.extend(["-map", "1:a:0"])
+        # Music-only renders should remain background-level, not full narration volume.
+        audio_filter = "[1:a]volume=0.16,apad[aout]"
+    command.extend(["-filter_complex", audio_filter, "-map", "[aout]"])
+    # apad lets the finite video determine the output duration. Without it,
+    # -shortest can truncate a video when its narration/music ends early.
     command.extend(["-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(temporary)])
     try:
         subprocess.run(command, check=True, timeout=timeout, capture_output=True, text=True)
