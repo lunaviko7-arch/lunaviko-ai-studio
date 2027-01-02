@@ -12,6 +12,7 @@ import imageio_ffmpeg
 from pathlib import Path
 from production_services import audit_asset_rights
 from creative_director import build_editable_timeline
+from advanced_media import inspect_media
 
 ROOT = Path(__file__).resolve().parent
 
@@ -228,6 +229,12 @@ def main() -> None:
     media_report_path.write_text(json.dumps(media_report, indent=2) + "\n", encoding="utf-8")
     rights_report_path = output_dir / "asset_rights_review.json"
     rights_report_path.write_text(json.dumps(media_report.get("asset_rights", {}), indent=2) + "\n", encoding="utf-8")
+
+    quality_report = inspect_media(
+        video, subtitles=(output_dir / "subtitles.srt") if (output_dir / "subtitles.srt").is_file() else None
+    )
+    quality_report_path = output_dir / "creative_quality_report.json"
+    quality_report_path.write_text(json.dumps(quality_report, indent=2) + "\n", encoding="utf-8")
 
     # Build a portable editable timeline with separate referenced media tracks.
     probe_meta = media_report.get("probe", {})
