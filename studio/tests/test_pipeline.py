@@ -11,7 +11,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
@@ -1023,6 +1023,25 @@ class PipelineTests(unittest.TestCase):
 
             self.assertEqual(output.read_bytes(), original)
             self.assertFalse(render_temp.exists())
+
+
+    def test_generated_scenes_select_motion_recipes_used_by_renderer(self):
+        story = generate_story.make_story("A small robot finds a lost star")
+        presets = [scene["motion_preset"] for scene in story["scenes"]]
+        self.assertEqual(presets, [
+            "scene_push_in", "scene_pan_left", "scene_orbit_soft",
+            "scene_pull_back", "scene_pan_right",
+        ])
+
+        artwork = Image.new("RGB", (120, 200), "navy")
+        draw = ImageDraw.Draw(artwork)
+        for x in range(0, 120, 12):
+            draw.line((x, 0, x, 200), fill="white", width=2)
+        first = create_video.motion_frame(artwork, 0.0, 0, presets[0])
+        last = create_video.motion_frame(artwork, 1.0, 0, presets[0])
+        self.assertEqual(first.size, artwork.size)
+        self.assertIsNotNone(ImageChops.difference(first, last).getbbox())
+
 
 
 if __name__ == "__main__":
