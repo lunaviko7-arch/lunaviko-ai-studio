@@ -6,7 +6,7 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 ## Run in Google Colab (AI mode)
 
-1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/atomic-animation-clips/studio/LUNAVIKO_Colab.ipynb).
+1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/full-media-decode-validation/studio/LUNAVIKO_Colab.ipynb).
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
@@ -75,7 +75,7 @@ The pipeline writes files under `studio/output/`:
 - `youtube_metadata_draft.json` — editable title/description/tags draft.
 - `lunaviko_review_package.zip` — review bundle containing the video, referenced scene artwork and generated animation clips, subtitles, thumbnail, metadata, available audio assets, and stage/animation/trend diagnostic reports.
 - `pipeline_status.json` — per-stage status report, including skipped optional steps and animation fallback information.
-- `media_validation.json` — FFmpeg-readable duration, dimensions, audio-stream presence, and optional asset checks; this is a technical check, not a visual-quality assessment.
+- `media_validation.json` — FFmpeg metadata checks plus a full-file decode check, audio-stream presence, and optional asset checks; these are technical checks, not a visual or listening-quality assessment.
 
 Narration is generated offline with eSpeak NG when available. If it cannot be installed or run, the pipeline can continue without narration. Ambient music is synthesized locally; it is not an AI music-generation model. The renderer mixes available narration and music into the MP4.
 

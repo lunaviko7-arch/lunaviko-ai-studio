@@ -143,6 +143,28 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["review_status"], "checks_passed")
             self.assertFalse(report["assets"]["subtitles.srt"]["present"])
 
+    def test_media_report_requires_full_video_decode_to_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "decode-error.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 1080x1920\\n"
+                "Stream #0:1: Audio: aac, 44100 Hz, stereo"
+            )
+            probe_result = type("ProbeResult", (), {"stderr": details, "stdout": "", "returncode": 1})()
+            decode_result = type("DecodeResult", (), {"stderr": "corrupt frame", "stdout": "", "returncode": 1})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", side_effect=[probe_result, decode_result]),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertEqual(report["probe"]["status"], "passed")
+            self.assertEqual(report["decode"]["status"], "failed")
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("decode errors" in warning for warning in report["warnings"]))
+
     def test_media_report_flags_missing_or_empty_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
