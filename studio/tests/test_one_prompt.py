@@ -38,7 +38,9 @@ class OnePromptTests(unittest.TestCase):
             self.assertEqual(
                 [call[0] for call in calls],
                 [
+                    "studio/apply_project_memory.py",
                     "studio/generate_story.py",
+                    "studio/apply_project_memory.py",
                     "studio/generate_art.py",
                     "studio/export_story_preproduction.py",
                     "studio/check_story.py",
@@ -85,7 +87,9 @@ class OnePromptTests(unittest.TestCase):
             self.assertEqual(
                 [call[0] for call in calls],
                 [
+                    "studio/apply_project_memory.py",
                     "studio/generate_ai_story.py",
+                    "studio/apply_project_memory.py",
                     "studio/generate_ai_art.py",
                     "studio/generate_ai_animation.py",
                     "studio/export_story_preproduction.py",
