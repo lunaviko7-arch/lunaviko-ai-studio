@@ -602,7 +602,11 @@ def main():
         "characters_sha256": hashlib.sha256(Path(args.characters_json).read_bytes()).hexdigest(),
         "shot_plan_sha256": hashlib.sha256(Path(args.shot_plan).read_bytes()).hexdigest()
             if args.shot_plan else "default-template",
+        "blender_version": bpy.app.version_string,
+        "render_engine": scene.render.engine,
         "resolution": [scene.render.resolution_x, scene.render.resolution_y],
+        "resolution_percentage": scene.render.resolution_percentage,
+        "image_format": scene.render.image_settings.file_format,
         "fps": scene.render.fps, "frame_start": scene.frame_start, "frame_end": scene.frame_end,
     }
     signature = hashlib.sha256(json.dumps(signature_data, sort_keys=True).encode("utf-8")).hexdigest()
@@ -616,8 +620,12 @@ def main():
     if previous_signature != signature:
         for stale in frame_dir.glob("frame_*.png"):
             stale.unlink()
-        manifest.write_text(json.dumps({"signature": signature, "settings": signature_data}, indent=2) + "\n",
-                            encoding="utf-8")
+        temporary_manifest = manifest.with_suffix(manifest.suffix + ".tmp")
+        temporary_manifest.write_text(
+            json.dumps({"signature": signature, "settings": signature_data}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        temporary_manifest.replace(manifest)
         print("[LUNAVIKO 3D] Render settings changed; cleared incompatible frame checkpoints.", flush=True)
     scene.render.filepath = str(frame_dir / "frame_")
     print(f"[LUNAVIKO 3D] Rendering/resuming {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
