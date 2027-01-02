@@ -65,10 +65,18 @@ class ProductionContractTests(unittest.TestCase):
     def test_maps_display_name_and_role_speaker_aliases(self):
         story, characters, plan = inputs()
         plan["shots"][0]["speaker_id"] = "Luna"
+        plan["shots"][0]["motion_target"] = "Luna"
+        plan["shots"][0]["visual_prompt"] = "Warm sunset close-up"
+        plan["shots"][0]["action_beat"] = True
         plan["shots"][1]["speaker_id"] = "friend"
         project = adapt_existing_pipeline(story, characters, plan)
         self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
         self.assertEqual(project["scenes"][1]["dialogue"][0]["speaker_id"], "StoryFriend")
+        self.assertEqual(project["scenes"][0]["character_ids"], ["LunaHero"])
+        self.assertEqual(project["scenes"][0]["action"]["target"], "LunaHero")
+        renderer_plan = production_project_to_shot_plan(project)
+        self.assertEqual(renderer_plan["shots"][0]["visual_prompt"], "Warm sunset close-up")
+        self.assertTrue(renderer_plan["shots"][0]["action_beat"])
 
     def test_rejects_unknown_dialogue_speaker(self):
         project = adapt_existing_pipeline(*inputs())
