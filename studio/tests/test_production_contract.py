@@ -78,6 +78,23 @@ class ProductionContractTests(unittest.TestCase):
         self.assertEqual(renderer_plan["shots"][0]["visual_prompt"], "Warm sunset close-up")
         self.assertTrue(renderer_plan["shots"][0]["action_beat"])
 
+    def test_maps_ai_character_speakers_and_fallback_scene_narration(self):
+        story, characters, plan = inputs()
+        plan["shots"][0]["speaker_id"] = "character_1"
+        plan["shots"][1]["speaker_id"] = "character_2"
+        # The shot-plan builder supplies an empty dialogue_lines list when the
+        # AI story only has scene-level narration and a speaker_id.
+        plan["shots"][0]["dialogue_lines"] = []
+        plan["shots"][1]["dialogue_lines"] = []
+        project = adapt_existing_pipeline(story, characters, plan)
+        self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(project["scenes"][1]["dialogue"][0]["speaker_id"], "StoryFriend")
+        renderer_plan = production_project_to_shot_plan(project)
+        self.assertEqual(renderer_plan["shots"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(renderer_plan["shots"][1]["speaker_id"], "StoryFriend")
+        self.assertEqual(renderer_plan["shots"][0]["narration"], "Look at this map!")
+        self.assertEqual(renderer_plan["shots"][1]["narration"], "Let's explore!")
+
     def test_adapts_multiple_timed_dialogue_lines_and_emotions(self):
         story, characters, plan = inputs()
         plan["shots"][0]["dialogue_lines"] = [
