@@ -120,7 +120,7 @@ def validate_production_project(project: dict) -> dict:
             if line_duration is not None and (isinstance(line_duration, bool) or not isinstance(line_duration, (int, float)) or not math.isfinite(line_duration) or line_duration <= 0 or offset + line_duration > duration + 1e-6):
                 raise ValueError(f"scenes[{index}].dialogue[{d_index}].duration_seconds must fit inside the scene.")
             emotion = line.get("emotion", "neutral")
-            if emotion not in {"neutral", "happy", "excited", "surprised", "worried", "sad", "curious", "angry"}:
+            if not isinstance(emotion, str) or emotion not in {"neutral", "happy", "excited", "surprised", "worried", "sad", "curious", "angry"}:
                 raise ValueError(f"scenes[{index}].dialogue[{d_index}].emotion is unsupported: {emotion}")
         shot_count += 1
 
