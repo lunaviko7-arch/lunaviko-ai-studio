@@ -129,6 +129,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             output = Path(tmp) / "missing.mp4"
             with (
                 patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"),
+                patch.object(generate_3d_short, "detect_hardware", return_value={"recommended_quality": "preview"}),
                 patch.object(generate_3d_short.subprocess, "run", return_value=type("Result", (), {"returncode": 0})()),
             ):
                 result = generate_3d_short.main([
