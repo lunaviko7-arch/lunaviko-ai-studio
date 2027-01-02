@@ -396,7 +396,7 @@ def main():
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
     print(f"[LUNAVIKO 3D] Quality preset: {args.quality} ({scene.render.resolution_x}x{scene.render.resolution_y}); cinematic lighting, tracking camera, smooth keyframes and motion blur enabled.")
-    print("[LUNAVIKO 3D] Rendering vertical 720x1280 draft:", scene.render.filepath)
+    print(f"[LUNAVIKO 3D] Rendering vertical {scene.render.resolution_x}x{scene.render.resolution_y} draft:", scene.render.filepath)
     bpy.ops.render.render(animation=True)
 
 if __name__ == "__main__":
