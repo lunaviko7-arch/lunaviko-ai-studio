@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
 
     discover = commands.add_parser("openverse", help="Search Openverse; save candidates for manual rights review")
     discover.add_argument("--query", required=True)
+    discover.add_argument("--media-type", choices=("audio", "images"), default="audio")
     discover.add_argument("--output", type=Path, required=True)
 
     audio = commands.add_parser("audio-timeline", help="Map frame-indexed cues to seconds")
@@ -97,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             path = generate_tone_sfx(args.output, kind=args.kind, duration=args.duration)
             print(f"Procedural SFX written: {path}")
         elif args.command == "openverse":
-            candidates = search_openverse(args.query)
+            candidates = search_openverse(args.query, media_type=args.media_type)
             _write_json({"query": args.query, "results": candidates,
                          "note": "Candidates are not approved; verify each licence and attribution before use."},
                         args.output)
