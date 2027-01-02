@@ -20,6 +20,7 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
         "video": {"path": video.name, "exists": video.is_file(),
                   "size_bytes": video.stat().st_size if video.is_file() else 0},
         "probe": {"status": "not_run"},
+        "decode": {"status": "not_run"},
         "assets": {},
         "warnings": [],
     }
@@ -45,6 +46,17 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
                     "height": int(video_match.group(2)),
                     "has_audio": has_audio,
                 }
+                # Metadata alone does not prove that the entire file decodes.
+                decode_result = subprocess.run(
+                    [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", str(video), "-f", "null", "-"],
+                    capture_output=True, text=True, timeout=120, check=False,
+                )
+                if getattr(decode_result, "returncode", 0) == 0:
+                    report["decode"] = {"status": "passed"}
+                else:
+                    report["decode"] = {"status": "failed"}
+                    report["warnings"].append("FFmpeg reported decode errors while reading the full video.")
+
                 if not has_audio:
                     report["warnings"].append(
                         "No audio stream detected; confirm that silent output is intentional."
@@ -65,7 +77,9 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
         report["warnings"].append("Review the MP4 manually before using it.")
     report["review_status"] = (
         "checks_passed"
-        if report["probe"]["status"] == "passed" and report["probe"].get("has_audio")
+        if report["probe"]["status"] == "passed"
+        and report["decode"]["status"] == "passed"
+        and report["probe"].get("has_audio")
         else "needs_manual_review"
     )
     return report
