@@ -12,6 +12,13 @@ This plan extends the existing original Roblox-inspired 9:16 Shorts pipeline. It
 
 Important current limitation: the Blender dialogue mouth cue is text/word-timed. It is not waveform-, phoneme-, or viseme-accurate lip-sync. Existing camera and emotion cues are stylized foundations, not a learned director or full facial rig.
 
+## Initial implementation in this upgrade branch
+
+- Added deterministic scene-emotion inference to the 3D shot-plan converter. Supported explicit scene emotion takes priority; otherwise conservative text cues select a supported expression, with neutral fallback.
+- Dialogue lines inherit the inferred scene emotion when their own emotion is missing or unsupported; valid explicit line emotions remain authoritative.
+- Added regression tests for inferred emotion, explicit override, and safe fallback.
+- This is a foundation only: the Blender renderer still needs render-based review, and advanced audio/phoneme lip-sync is not implemented by this change.
+
 ## Upgrade workstreams and acceptance criteria
 
 ### 1. Character identity lock
