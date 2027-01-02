@@ -2,8 +2,15 @@ name: LUNAVIKO pipeline checks
 
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
+
+# Keep only the newest run for a branch/PR to prevent duplicate queue buildup.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -46,6 +53,7 @@ jobs:
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story
         run: python studio/check_story.py
+
   blender-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -80,10 +88,10 @@ jobs:
       - name: Generate and validate a real Sculta GLB and preview
         run: |
           mkdir -p studio/output/sculta_assets
-          npx -y sculta-3d eval --strict --critique --unit mm --json \
-            --out studio/output/sculta_assets/starter_crate.glb \
-            --render studio/output/sculta_assets/starter_crate.png \
-            --view iso studio/roblox_3d/sculta_assets/starter_crate.sculta \
+          npx -y sculta-3d eval --strict --critique --unit mm --json \\
+            --out studio/output/sculta_assets/starter_crate.glb \\
+            --render studio/output/sculta_assets/starter_crate.png \\
+            --view iso studio/roblox_3d/sculta_assets/starter_crate.sculta \\
             > studio/output/sculta_assets/starter_crate.observation.json
           test -s studio/output/sculta_assets/starter_crate.glb
           test -s studio/output/sculta_assets/starter_crate.png
