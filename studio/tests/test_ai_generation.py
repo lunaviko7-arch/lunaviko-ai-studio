@@ -104,7 +104,9 @@ class AIGenerationUnitTests(unittest.TestCase):
         story = {
             "character_bible": [
                 "Milo is a small blue owl with amber eyes and a red scarf."
-            ]
+            ],
+            "visual_style": "watercolor",
+            "visual_style_description": "soft watercolor animation with textured washes",
         }
         scene = {
             "visual_prompt": "Milo discovers a glowing seed in a forest."
@@ -112,8 +114,10 @@ class AIGenerationUnitTests(unittest.TestCase):
         prompt = generate_ai_art.build_prompt(story, scene)
         self.assertIn("Milo is a small blue owl", prompt)
         self.assertIn("amber eyes and a red scarf", prompt)
-        self.assertIn("do not redesign characters", prompt)
+        self.assertIn("do not redesign", prompt)
         self.assertIn("glowing seed", prompt)
+        self.assertIn("soft watercolor animation", prompt)
+        self.assertNotIn("blocky game-avatar", prompt)
 
     def test_animation_story_validation_rejects_malformed_scenes_before_gpu(self):
         with self.assertRaisesRegex(ValueError, "JSON object"):
