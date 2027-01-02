@@ -7,7 +7,7 @@ from pathlib import Path
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
-from roblox_3d.story_to_shot_plan import build_shot_plan
+from roblox_3d.story_to_shot_plan import build_shot_plan\nfrom generate_story import make_story
 
 
 class StoryToShotPlanTests(unittest.TestCase):
@@ -41,6 +41,13 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["total_duration_seconds"], 5)
         self.assertEqual(plan["shots"][0]["camera"]["id"], "wide")
         self.assertEqual(plan["shots"][1]["camera"]["angle"], "low-angle")
+
+    def test_existing_offline_story_generator_schema_is_supported(self):
+        story = make_story("Two friends discover a glowing map")
+        plan = build_shot_plan(story)
+        self.assertEqual(plan["shot_count"], 5)
+        self.assertEqual(plan["total_duration_seconds"], 20.0)
+        self.assertTrue(all(shot["visual_prompt"] for shot in plan["shots"]))
 
     def test_tracking_camera_direction_selects_tracking_preset(self):
         plan = build_shot_plan({
