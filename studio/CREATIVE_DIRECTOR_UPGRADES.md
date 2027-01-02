@@ -14,10 +14,13 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 
 ## Initial implementation in this upgrade branch
 
-- Added deterministic scene-emotion inference to the 3D shot-plan converter. Supported explicit scene emotion takes priority; otherwise conservative text cues select a supported expression, with neutral fallback.
-- Dialogue lines inherit the inferred scene emotion when their own emotion is missing or unsupported; valid explicit line emotions remain authoritative.
-- Added regression tests for inferred emotion, explicit override, and safe fallback.
-- This is a foundation only: the Blender renderer still needs render-based review, and advanced audio/phoneme lip-sync is not implemented by this change.
+- Added deterministic scene-emotion inference to the 3D shot-plan converter. Supported explicit scene emotion takes priority; otherwise conservative text cues select a supported expression, with neutral fallback. Dialogue lines inherit scene emotion only when their own value is missing or unsupported.
+- Added character registry validation for stable IDs, display names, RGB appearance palettes, and finite placement values. Added identity-diff and approval-gate helpers; scene-position-only changes do not count as identity changes. The 3D renderer validates the registry before rendering.
+- Added story-intent camera selection, adjacent preset variation, and deterministic motion-polish metadata to generated shot plans.
+- Added an offline-first Creative Director helper module for easing curves, motion-profile metadata, scene-aware candidate ranking, Openverse audio metadata discovery, frame-indexed audio cue timing, original procedural WAV effects, advisory creative review, and separate-track OTIO-shaped timeline export.
+- Added a CLI for those helper workflows, unit tests for core functions, and README usage examples.
+- These are foundations only. The new motion profiles do not yet drive a complete advanced Blender rig; Openverse results are not automatically downloaded or rights-approved; procedural SFX are simple synthesized tones; and OTIO output still requires validation in a target editor. Full multi-episode canon persistence, advanced phoneme/viseme lip-sync, and render-based quality review remain future work.
+- GitHub Actions must pass, and rendered motion/audio/editable-project outputs must be reviewed before any feature is considered production-ready.
 
 ## Upgrade workstreams and acceptance criteria
 
