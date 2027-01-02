@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "project": "LUNAVIKO AI Studio",
+  "default_pipeline": "blender_3d",
+  "integrations": {
+    "rea_video": {
+      "repository": "https://github.com/JuneYaooo/rea-video",
+      "role": "reference_video_analysis_and_shot_planning",
+      "enabled_by_default": false,
+      "status": "optional_cli_adapter",
+      "execution": "rea_video_cli",
+      "license": "Apache-2.0",
+      "notes": "Use creative_tool_adapters.py rea-video for deterministic local breakdowns; no VLM or ASR is enabled by the adapter. First use can download REA Video's local analysis models."
+    },
+    "video_shotcraft": {
+      "repository": "https://github.com/Vincentwei1021/video-shotcraft",
+      "role": "camera_and_motion_recipe_library",
+      "enabled_by_default": false,
+      "status": "read_only_recipe_bridge",
+      "execution": "local_markdown_catalog",
+      "license": "Apache-2.0",
+      "notes": "Searches the checkout's references/shots Markdown and exports scene context; does not execute vendor demos or replace Blender."
+    },
+    "hyperframes": {
+      "repository": "https://github.com/heygen-com/hyperframes",
+      "role": "captions_titles_transitions_and_editable_2d_overlays",
+      "enabled_by_default": false,
+      "status": "existing_renderer_with_gsap_timeline",
+      "execution": "node_cli",
+      "license": "Apache-2.0",
+      "notes": "Existing optional renderer now emits a seekable GSAP timeline; Node.js, FFmpeg, FFprobe and browser prerequisites remain required."
+    },
+    "gsap": {
+      "repository": "https://github.com/greensock/GSAP",
+      "role": "smooth_motion_graphics_and_title_animation",
+      "enabled_by_default": false,
+      "status": "integrated_in_hyperframes_compositions",
+      "execution": "javascript_library",
+      "license": "GSAP_standard_license",
+      "notes": "HyperFrames composition uses a finite paused timeline registered in window.__timelines; Blender character animation remains separate."
+    },
+    "earshot": {
+      "repository": "https://github.com/Leonxlnx/earshot",
+      "role": "procedural_sound_effects_and_ambience",
+      "enabled_by_default": false,
+      "status": "optional_cli_adapter",
+      "execution": "earshot_cli",
+      "license": "MIT",
+      "notes": "Use creative_tool_adapters.py earshot for model-free procedural SFX generation; CPU package is optional and not added to core requirements."
+    }
+  },
+  "safety": {
+    "no_auto_download_of_media": true,
+    "no_auto_publish": true,
+    "require_asset_rights_review": true,
+    "keep_external_tools_optional": true
+  }
+}
