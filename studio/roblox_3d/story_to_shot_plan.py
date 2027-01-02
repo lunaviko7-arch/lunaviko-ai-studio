@@ -51,6 +51,42 @@ def _normalise_emotion(value: Any, fallback: str = "neutral") -> str:
     return label if label in EMOTION_LABELS else fallback
 
 
+def _select_camera_preset(scene: dict[str, Any], index: int, previous_id: str | None) -> dict[str, Any]:
+    """Choose framing from story intent while avoiding needless adjacent repetition."""
+    direction = str(scene.get("camera_direction") or "").strip().lower()
+    emotion = infer_scene_emotion(scene)
+    motion = str(scene.get("motion_action") or scene.get("motion_preset") or
+                 scene.get("character_motion") or "").lower()
+    if "track" in direction or "follow" in direction or "run" in motion:
+        preferred = CAMERA_PRESETS[5]
+    elif "wide" in direction or "establish" in direction:
+        preferred = CAMERA_PRESETS[0]
+    elif "over-the-shoulder" in direction or "over the shoulder" in direction:
+        preferred = CAMERA_PRESETS[3]
+    elif "friend" in direction:
+        preferred = CAMERA_PRESETS[2]
+    elif "low-angle" in direction or "low angle" in direction:
+        preferred = {**CAMERA_PRESETS[1], "angle": "low-angle"}
+    elif "close" in direction:
+        preferred = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
+    elif scene.get("action_beat") or any(word in motion for word in ("run", "walk", "chase")):
+        preferred = CAMERA_PRESETS[5]
+    elif emotion == "surprised":
+        preferred = CAMERA_PRESETS[4]
+    elif emotion in {"worried", "sad"}:
+        preferred = CAMERA_PRESETS[2]
+    elif scene.get("dialogue_lines"):
+        preferred = CAMERA_PRESETS[3]
+    elif index % 2:
+        preferred = CAMERA_PRESETS[1]
+    else:
+        preferred = CAMERA_PRESETS[0]
+    if preferred["id"] == previous_id and not direction:
+        alternatives = [preset for preset in CAMERA_PRESETS if preset["id"] != previous_id]
+        preferred = alternatives[(index - 1) % len(alternatives)]
+    return {**preferred, "source_direction": str(scene.get("camera_direction") or "").strip() or None}
+
+
 def _positive_number(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         raise ValueError(f"{label} must be a positive number.")
@@ -83,21 +119,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
         caption = scene.get("caption") or scene.get("narration") or scene.get("description")
         if not isinstance(caption, str) or not caption.strip():
             raise ValueError(f"scenes[{index - 1}] needs a caption or narration.")
-        preset = CAMERA_PRESETS[(index - 1) % len(CAMERA_PRESETS)]
-        camera_direction = str(scene.get("camera_direction") or "").strip()
-        camera_text = camera_direction.lower()
-        if "track" in camera_text or "follow" in camera_text:
-            preset = CAMERA_PRESETS[5]
-        elif "wide" in camera_text or "establish" in camera_text:
-            preset = CAMERA_PRESETS[0]
-        elif "over-the-shoulder" in camera_text or "over the shoulder" in camera_text:
-            preset = CAMERA_PRESETS[3]
-        elif "friend" in camera_text:
-            preset = CAMERA_PRESETS[2]
-        elif "low-angle" in camera_text or "low angle" in camera_text:
-            preset = {**CAMERA_PRESETS[1], "angle": "low-angle"}
-        elif "close" in camera_text:
-            preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
+        camera_preset = _select_camera_preset(scene, index, shots[-1]["camera"]["id"] if shots else None)
         scene_emotion = infer_scene_emotion(scene)
         start = round(cursor, 3)
         end = round(start + duration, 3)
@@ -147,12 +169,18 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             "speaker_id": str(scene.get("speaker_id") or "").strip() or None,
             "dialogue_text": str(scene.get("narration") or caption).strip(),
             "dialogue_lines": dialogue_lines,
-            "camera": {**preset, "source_direction": camera_direction or None},
+            "camera": camera_preset,
             "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
             "action_beat": scene.get("action_beat") is True,
             "emotion": scene_emotion,
             "motion_preset": motion_preset,
+            "motion_profile": {
+                "interpolation": "smoothstep",
+                "anticipation": motion_preset in {"run", "react", "celebrate"},
+                "follow_through": motion_preset in {"walk", "run", "wave", "celebrate"},
+                "deterministic": True,
+            },
             "motion_target": str(
                 scene.get("motion_target") or scene.get("character_id")
                 or scene.get("speaker_id") or "both"
