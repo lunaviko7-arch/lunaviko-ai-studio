@@ -188,9 +188,6 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     try:
         for index, scene in enumerate(scenes, 1):
             destination = animation_dir / f"scene{index}.mp4"
-            # Never let a failed regeneration leave an older clip looking current.
-            if destination.exists():
-                destination.unlink()
             print(f"[LUNAVIKO] Animating scene {index}/{len(scenes)}...", flush=True)
             try:
                 prompt = build_prompt(story, scene)
@@ -222,8 +219,6 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
                 gc.collect()
                 torch.cuda.empty_cache()
             except Exception as exc:
-                if destination.exists():
-                    destination.unlink()
                 status["failed"].append({"scene": index, "reason": str(exc)[:500]})
                 # Do not leave an old clip referenced after a failed regeneration.
                 scene.pop("animation", None)
