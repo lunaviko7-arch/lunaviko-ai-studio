@@ -58,6 +58,13 @@ class CreativeDirectorFoundationTests(unittest.TestCase):
                 self.assertEqual(wav.getframerate(), 44100)
                 self.assertGreater(wav.getnframes(), 0)
 
+    def test_procedural_sfx_rejects_invalid_parameters(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                generate_tone_sfx(Path(temp) / "bad.wav", duration=float("nan"))
+            with self.assertRaises(ValueError):
+                generate_tone_sfx(Path(temp) / "bad-rate.wav", sample_rate=44100.5)
+
     def test_media_picker_ranks_licensed_relevant_candidates(self):
         results = rank_media_candidates({"caption": "magical forest mystery"}, [
             {"id": "weak", "title": "city traffic", "tags": [], "quality": 0.4},
