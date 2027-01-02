@@ -92,6 +92,29 @@ class CreativeDirectorFoundationTests(unittest.TestCase):
                              ["picture", "dialogue", "music", "ambience", "foley", "captions", "effects"])
             self.assertEqual(tracks[0]["children"][0]["media_reference"]["target_url"], "scene.mp4")
 
+    def test_environment_profile_is_bounded_and_keyframes_are_ordered(self):
+        profile = validate_environment_profile({"preset": "night_mist", "fog_density": 0.3})
+        self.assertEqual(profile["weather"], "mist")
+        frames = build_environment_keyframes([
+            {"at_seconds": 2, "profile": {"preset": "golden_hour"}},
+            {"at_seconds": 1, "profile": {"preset": "night_mist"}},
+        ], fps=24, duration_seconds=5)
+        self.assertEqual([item["frame"] for item in frames], [24, 48])
+
+    def test_environment_profile_rejects_out_of_range_values(self):
+        with self.assertRaises(ValueError):
+            validate_environment_profile({"preset": "clear_day", "fog_density": 1.5})
+
+    def test_story_canon_conflicts_require_explicit_approval(self):
+        canon = {"hero_outfit": "blue jacket", "open_mystery": "glowing map"}
+        update = {"hero_outfit": "red jacket", "new_event": "found a key"}
+        self.assertEqual(detect_canon_conflicts(canon, update)[0]["field"], "hero_outfit")
+        with self.assertRaisesRegex(ValueError, "require approval"):
+            apply_canon_update(canon, update)
+        merged = apply_canon_update(canon, update, approve_conflicts=True)
+        self.assertEqual(merged["hero_outfit"], "red jacket")
+        self.assertEqual(canon["hero_outfit"], "blue jacket")
+
     def test_creative_review_is_advisory_and_never_approves_publish(self):
         report = creative_review({"shots": [
             {"caption": "A", "camera": {"id": "wide"}, "motion_preset": "idle"},
