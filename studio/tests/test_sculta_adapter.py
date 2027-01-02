@@ -55,10 +55,10 @@ class ScultaAdapterTests(unittest.TestCase):
                 (output / name).write_bytes(b"stale")
             completed = type("Result", (), {
                 "returncode": 0, "stdout": "{}", "stderr": ""})()
-            with patch.object(sculta_adapter, "find_sculta", return_value="/usr/bin/sculta"), \\
-                 patch.object(sculta_adapter.subprocess, "run", return_value=completed):
-                with self.assertRaisesRegex(RuntimeError, "did not create a non-empty GLB"):
-                    sculta_adapter.run_sculta_asset(source, output)
+            with patch.object(sculta_adapter, "find_sculta", return_value="/usr/bin/sculta"):
+                with patch.object(sculta_adapter.subprocess, "run", return_value=completed):
+                    with self.assertRaisesRegex(RuntimeError, "did not create a non-empty GLB"):
+                        sculta_adapter.run_sculta_asset(source, output)
             self.assertFalse((output / "asset.glb").exists())
             self.assertFalse((output / "asset.png").exists())
 
