@@ -11,7 +11,7 @@ from creative_director import (
     generate_tone_sfx, search_openverse, build_environment_keyframes,
     apply_canon_update,
 )
-from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks
+from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, phonemize_words_with_espeak
 
 
 def _read_json(path: Path):
@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     visemes.add_argument("--words", type=Path, required=True)
     visemes.add_argument("--fps", type=int, default=24)
     visemes.add_argument("--duration", type=float, required=True)
+    visemes.add_argument("--phonemize", action="store_true", help="Use local eSpeak NG to estimate phoneme sequence within each timed word.")
     visemes.add_argument("--output", type=Path, required=True)
 
     inspector = commands.add_parser("inspect-media", help="Run objective video/audio/subtitle quality checks")
@@ -113,7 +114,10 @@ def main(argv: list[str] | None = None) -> int:
             _write_json(merged, args.output)
             print(f"Approved canon snapshot saved: {args.output}")
         elif args.command == "visemes":
-            cues = build_viseme_events(_read_json(args.words), fps=args.fps, duration_seconds=args.duration)
+            words = _read_json(args.words)
+            if args.phonemize:
+                words = phonemize_words_with_espeak(words)
+            cues = build_viseme_events(words, fps=args.fps, duration_seconds=args.duration)
             _write_json({"fps": args.fps, "duration_seconds": args.duration, "events": cues}, args.output)
             print(f"Viseme cues saved: {args.output} ({len(cues)} events)")
         elif args.command == "inspect-media":
