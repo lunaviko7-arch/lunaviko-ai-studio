@@ -587,6 +587,7 @@ def main():
     frame_dir.mkdir(parents=True, exist_ok=True)
     signature_data = {
         "idea": args.idea, "duration": args.duration, "quality": args.quality,
+        "renderer_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "characters_sha256": hashlib.sha256(Path(args.characters_json).read_bytes()).hexdigest(),
         "shot_plan_sha256": hashlib.sha256(Path(args.shot_plan).read_bytes()).hexdigest()
             if args.shot_plan else "default-template",
