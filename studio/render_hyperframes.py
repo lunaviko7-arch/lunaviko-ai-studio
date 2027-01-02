@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Optional HyperFrames renderer for timed scene cards and caption overlays.
 
-This renderer currently produces silent scene-card output. The main FFmpeg
-renderer remains the supported audio-mixed output path.
+HyperFrames renders scene cards and captions, then muxes available narration and music.
 """
 from __future__ import annotations
 import argparse
@@ -59,6 +58,34 @@ def validate_fps(value):
 def _run(command, *, timeout, env=None):
     return subprocess.run(command, check=True, timeout=timeout, env=env,
                           capture_output=True, text=True)
+
+
+def mux_audio(video: Path, output: Path, ffmpeg: str, narration: Path, music: Path, *, timeout: int = 180) -> None:
+    """Mix available narration/music into a rendered video using an atomic output."""
+    sources = [path for path in (narration, music) if path.is_file() and path.stat().st_size > 0]
+    if not sources:
+        raise RuntimeError("No narration or music WAV exists for audio muxing.")
+    temporary = output.with_name(output.stem + ".audio.tmp.mp4")
+    temporary.unlink(missing_ok=True)
+    command = [ffmpeg, "-y", "-i", str(video)]
+    for source in sources:
+        command.extend(["-i", str(source)])
+    command.extend(["-map", "0:v:0"])
+    if len(sources) == 2:
+        command.extend(["-filter_complex",
+            "[1:a]volume=1.0[voice];[2:a]volume=0.16[music];[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+            "-map", "[aout]"])
+    else:
+        command.extend(["-map", "1:a:0"])
+    command.extend(["-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(temporary)])
+    try:
+        subprocess.run(command, check=True, timeout=timeout, capture_output=True, text=True)
+        if not temporary.is_file() or temporary.stat().st_size == 0:
+            raise RuntimeError("FFmpeg produced no usable audio-mixed MP4.")
+        temporary.replace(output)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build and render an optional HyperFrames composition.")
@@ -178,9 +205,26 @@ data-duration="{cursor:.3f}" data-width="{width}" data-height="{height}" data-no
     if not video or video.get("width") != width or video.get("height") != height or not math.isfinite(duration) or duration <= 0:
         temporary.unlink(missing_ok=True)
         raise RuntimeError("HyperFrames MP4 failed FFprobe dimension/duration validation.")
-    temporary.replace(destination)
-    print(f"HyperFrames draft rendered: {destination}")
-    print("Note: this alternate scene-card renderer is silent; the FFmpeg render is the audio-mixed output.")
+    narration = output / "narration.wav"
+    music = output / "background_music.wav"
+    if narration.is_file() or music.is_file():
+        mux_audio(temporary, destination, ffmpeg, narration, music)
+        temporary.unlink(missing_ok=True)
+    else:
+        temporary.replace(destination)
+        print("No narration/music WAV found; output has no audio track.")
+    final_probe = _run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type,width,height",
+                        "-show_entries", "format=duration", "-of", "json", str(destination)], timeout=30, env=env)
+    final_meta = json.loads(final_probe.stdout)
+    final_streams = final_meta.get("streams", [])
+    if not any(stream.get("codec_type") == "video" for stream in final_streams):
+        destination.unlink(missing_ok=True)
+        raise RuntimeError("Final HyperFrames output has no video stream.")
+    if (narration.is_file() or music.is_file()) and not any(stream.get("codec_type") == "audio" for stream in final_streams):
+        destination.unlink(missing_ok=True)
+        raise RuntimeError("Final HyperFrames output is missing its expected audio stream.")
+    _run([ffmpeg, "-v", "error", "-i", str(destination), "-f", "null", "-"], timeout=300, env=env)
+    print(f"HyperFrames draft rendered and validated: {destination}")
 
 if __name__ == "__main__":
     main()
