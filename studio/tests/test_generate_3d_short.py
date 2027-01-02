@@ -48,7 +48,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             output = Path(tmp) / "draft.mp4"
 
             def fake_blender(command, check=False, **kwargs):
-                if command[0].endswith("ffprobe"):
+                if "-show_entries" in command:
                     metadata = {
                         "format": {"duration": "12.0"},
                         "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
