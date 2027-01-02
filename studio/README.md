@@ -16,6 +16,16 @@ The review package's `media_validation.json` probes the MP4, attempts a full FFm
 
 The offline story builder uses five scenes at four seconds each for a roughly 20-second Short draft. The long-form builder uses twenty scenes at eleven seconds each, targeting about 220 seconds (3 minutes 40 seconds) before any extra time needed for spoken narration. AI story generation uses its own shorter Shorts beats and the same eleven-second long-form target. Actual rendered duration follows the generated narration timing, so always confirm the MP4 duration in `media_validation.json` and review the finished video.
 
+## Experimental block-style 3D Shorts renderer
+
+A separate Blender-based prototype now creates original block-style 3D characters, a simple outdoor environment, basic keyframed waving gestures, and a vertical 720×1280 H.264 draft. It is independent of the Stable Diffusion / AnimateDiff image workflow and does not use Roblox game assets.
+
+Install Blender and ensure its executable is on PATH, then run from the repository root:
+
+    python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12
+
+See [the 3D Shorts notes](roblox_3d/README.md) for requirements and limitations. This is an early proof of workflow: primitive characters and simple gestures only. Multi-shot story adaptation, reusable rigged characters, dialogue, voice, lip-sync, subtitles, and Colab runtime verification are still pending. The existing image-based pipeline remains unchanged.
+
 ## Run in Google Colab (AI mode)
 
 1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/local-creative-review-motion-memory/studio/LUNAVIKO_Colab.ipynb).
