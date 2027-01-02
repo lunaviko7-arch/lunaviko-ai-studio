@@ -104,6 +104,25 @@ class ClaudeReviewerSafetyTests(unittest.TestCase):
             with self.subTest(unsafe=unsafe), self.assertRaises(ValueError):
                 reviewer.safe_output_path(unsafe)
 
+    def test_paid_api_requires_separate_explicit_opt_in(self):
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        import os
+        import sys
+
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                sys, "argv", [str(SCRIPT), "--files", "studio/example.py"],
+            ))
+            stack.enter_context(patch.dict(
+                os.environ, {"ANTHROPIC_API_KEY": "dummy-test-key"}, clear=True
+            ))
+            stack.enter_context(patch.object(
+                reviewer.urllib.request, "urlopen",
+                side_effect=AssertionError("paid API must not be called"),
+            ))
+            self.assertEqual(reviewer.main(), 2)
+
     def test_invalid_output_is_rejected_before_api_key_check(self):
         from contextlib import ExitStack
         from unittest.mock import patch
