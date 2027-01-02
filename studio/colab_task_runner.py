@@ -80,6 +80,27 @@ def run_task(repo: str | Path, task: str, idea: str, confirm_ai: bool = False) -
     if not idea or not idea.strip():
         raise ValueError("IDEA must contain a short story premise.")
 
+    # AI generation can download large model weights and consume substantial GPU
+    # quota/storage. Require an explicit notebook opt-in before creating run files
+    # or starting any installation/download step.
+    if task == "ai_short":
+        if not confirm_ai:
+            raise PermissionError(
+                "AI generation is disabled until you explicitly set "
+                "CONFIRM_AI_RUN = True in the Colab notebook."
+            )
+        try:
+            import torch
+        except ImportError as exc:
+            raise RuntimeError(
+                "AI generation requires the Colab PyTorch runtime. "
+                "Run the GPU check cell and select a CUDA runtime first."
+            ) from exc
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "AI generation requires a CUDA GPU. Select Runtime > Change runtime type > GPU."
+            )
+
     output_root = root / "studio" / "output"
     run_root = output_root / "task_runs"
     _mark_abandoned_runs(run_root)
