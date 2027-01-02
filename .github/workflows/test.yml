@@ -88,6 +88,7 @@ jobs:
                       "duration_seconds": 2.5,
                       "visual_prompt": "Kai points toward a sunlit path through the same forest.",
                       "motion_action": "point",
+                      "camera_direction": "tracking follow",
                       "motion_target": "StoryFriend",
                       "speaker_id": "StoryFriend",
                       "dialogue_lines": [
