@@ -100,6 +100,7 @@ class PackageOptionalArtifactsTests(unittest.TestCase):
             (project / "assets").mkdir(parents=True)
             (out / "lunaviko_short.mp4").write_bytes(b"fake")
             (out / "whisper_validation.json").write_text("{}", encoding="utf-8")
+            (out / "creative_review.json").write_text('{"checks": []}', encoding="utf-8")
             (out / "lunaviko_hyperframes.mp4").write_bytes(b"fake-hf")
             (project / "index.html").write_text("<html/>", encoding="utf-8")
             (project / "assets" / "scene.png").write_bytes(b"image")
@@ -112,6 +113,7 @@ class PackageOptionalArtifactsTests(unittest.TestCase):
             with zipfile.ZipFile(out / "lunaviko_review_package.zip") as archive:
                 names = set(archive.namelist())
             self.assertIn("whisper_validation.json", names)
+            self.assertIn("creative_review.json", names)
             self.assertIn("lunaviko_hyperframes.mp4", names)
             self.assertIn("hyperframes_project/index.html", names)
             self.assertIn("hyperframes_project/assets/scene.png", names)
@@ -119,13 +121,14 @@ class PackageOptionalArtifactsTests(unittest.TestCase):
     def test_media_report_lists_optional_artifact_presence(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            for name in ("whisper_validation.json", "lunaviko_hyperframes.mp4"):
+            for name in ("whisper_validation.json", "creative_review.json", "lunaviko_hyperframes.mp4"):
                 (out / name).write_bytes(b"x")
             (out / "hyperframes_project").mkdir()
             (out / "hyperframes_project" / "index.html").write_text("x")
             with patch.object(package_output.subprocess, "run", side_effect=FileNotFoundError()):
                 report = package_output.build_media_report(out / "missing.mp4", out)
             self.assertTrue(report["assets"]["whisper_validation.json"]["present"])
+            self.assertTrue(report["assets"]["creative_review.json"]["present"])
             self.assertTrue(report["assets"]["lunaviko_hyperframes.mp4"]["present"])
             self.assertTrue(report["assets"]["hyperframes_project"]["present"])
 
