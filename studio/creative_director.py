@@ -301,7 +301,7 @@ def creative_review(shot_plan: dict[str, Any], *, audio_events: list[dict[str, A
     if not shots:
         issues.append({"severity": "error", "check": "shots", "message": "No shots are available for review."})
     else:
-        cameras = [str(shot.get("camera", {}).get("id", "unknown")) for shot in shots]
+        cameras = [str((shot.get("camera") if isinstance(shot.get("camera"), dict) else {}).get("id", "unknown")) for shot in shots]
         repeated = sum(1 for a, b in zip(cameras, cameras[1:]) if a == b)
         if len(cameras) > 1 and repeated:
             issues.append({"severity": "suggestion", "check": "shot_variety",
