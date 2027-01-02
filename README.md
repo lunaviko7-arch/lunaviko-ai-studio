@@ -58,6 +58,7 @@ For a Google Colab setup, open `studio/LUNAVIKO_Colab.ipynb` and follow the note
 - `--tts-provider edge` uses online Edge TTS; the default eSpeak voice is offline.
 - `--whisper-check` enables optional local transcription review; its model may need to be downloaded.
 - `--renderer hyperframes` tries the optional HyperFrames renderer. It needs Node.js 22.19+, FFmpeg, FFprobe, and the HyperFrames runtime. FFmpeg remains the default renderer.
+- `--sculta-script path/to/prop.sculta` (with `--blender-3d`) optionally generates a strict-checked Sculta GLB and imports it into the Blender 3D Shorts scene. Sculta is an optional procedural prop/environment engine; Blender remains responsible for character animation and final rendering. See `studio/SCULTA_INTEGRATION.md`.
 
 Example:
 

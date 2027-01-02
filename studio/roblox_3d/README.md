@@ -87,3 +87,10 @@ Before publication, create `studio/output/asset_rights_manifest.json` with one r
 ```
 
 Unknown or unlisted assets, missing licence/use fields, unconfirmed commercial permission, or missing required credit text set `publish_allowed=false` in `asset_rights_review.json` and keep media review status at `needs_manual_review`. The ZIP remains a review package; this gate does not upload or publish anything. Verify actual model, source and licence terms yourself—the checker validates records, not legal rights.
+
+
+## Optional Sculta prop/environment assets
+
+The 3D Shorts launcher can generate a strict-validated Sculta GLB and import it into the Blender scene. This is intended for procedural props and hard-surface environment elements, not character rigging or animation.
+
+See studio/SCULTA_INTEGRATION.md for installation, the one-prompt pipeline flag, MCP setup and validation boundaries. Sculta remains optional; omitting --sculta-script leaves the existing Blender scene path unchanged. The imported GLB hash is part of the render cache signature.

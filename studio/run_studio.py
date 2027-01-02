@@ -181,12 +181,18 @@ def main() -> None:
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
     parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
     parser.add_argument("--3d-quality", choices=("auto", "preview", "premium"), default="auto", help="Automatically choose conservative Blender quality, or force preview/premium.")
+    parser.add_argument("--sculta-script", type=Path, help="Optional Sculta source asset to validate and import into the Blender 3D scene; requires --blender-3d.")
+    parser.add_argument("--sculta-cli", default=None, help="Optional Sculta CLI executable path/name.")
+    parser.add_argument("--sculta-unit", choices=("m", "cm", "mm", "um", "in", "ft"), default="mm")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
     parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
+
+    if args.sculta_script and not args.blender_3d:
+        parser.error("--sculta-script requires --blender-3d.")
 
     if args.ai:
         try:
@@ -210,6 +216,9 @@ def main() -> None:
         "tts_provider": args.tts_provider, "voice": args.voice,
         "renderer": args.renderer, "blender_3d": args.blender_3d,
         "3d_quality": args.__dict__["3d_quality"],
+        "sculta_script": str(args.sculta_script.resolve()) if args.sculta_script else None,
+        "sculta_cli": args.sculta_cli,
+        "sculta_unit": args.sculta_unit,
     }
     RUN_SIGNATURE = hashlib.sha256(json.dumps(config, sort_keys=True).encode("utf-8")).hexdigest()
     run_config_path = OUTPUT / "run_config.json"
@@ -331,6 +340,11 @@ def main() -> None:
             "--story-json", str(ROOT / "story.json"),
             "--quality", args.__dict__["3d_quality"],
         ]
+        if args.sculta_script:
+            blender_command.extend(["--sculta-script", str(args.sculta_script)])
+            blender_command.extend(["--sculta-unit", args.sculta_unit])
+            if args.sculta_cli:
+                blender_command.extend(["--sculta-cli", args.sculta_cli])
         timing_file = OUTPUT / "narration_timing.json"
         if timing_file.is_file():
             blender_command.extend(["--narration-timing", str(timing_file)])
