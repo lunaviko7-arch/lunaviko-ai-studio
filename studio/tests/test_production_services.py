@@ -137,6 +137,17 @@ class ProductionServicesTests(unittest.TestCase):
         }])
         self.assertTrue(allowed["publish_allowed"])
 
+
+    def test_noncommercial_licence_cannot_claim_commercial_permission(self):
+        report = audit_asset_rights([{
+            "name": "restricted texture", "source": "artist page",
+            "license": "CC BY-NC 4.0", "permitted_use": "Non-commercial use only",
+            "commercial_use": True, "attribution_required": True,
+            "attribution_text": "Artist credit",
+        }])
+        self.assertFalse(report["publish_allowed"])
+        self.assertTrue(any("non-commercial" in issue["reason"] for issue in report["issues"]))
+
     def test_asset_attribution_is_collected_and_required(self):
         report = audit_asset_rights([{
             "name": "texture", "source": "artist page", "license": "CC BY",
