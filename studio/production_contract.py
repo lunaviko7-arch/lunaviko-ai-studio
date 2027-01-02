@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Shared, backend-neutral production contract for LUNAVIKO.
+
+Adapters translate existing story/character/shot-plan data into this stable
+contract. Rendering backends should consume the contract rather than invent
+private character, scene, or timing identifiers.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
+
+
+def _text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string.")
+    return value.strip()
+
+
+def _items(value: Any, field: str) -> list:
+    if not isinstance(value, list):
+        raise ValueError(f"{field} must be a list.")
+    return value
+
+
+def _id_set(items: list, field: str) -> set[str]:
+    found: set[str] = set()
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError(f"{field}[{index}] must be an object.")
+        identifier = _text(item.get("id"), f"{field}[{index}].id")
+        if not _ID.fullmatch(identifier):
+            raise ValueError(f"{field}[{index}].id has unsupported characters.")
+        if identifier in found:
+            raise ValueError(f"Duplicate {field} id: {identifier}")
+        found.add(identifier)
+    return found
+
+
+def validate_production_project(project: dict) -> dict:
+    """Validate shared IDs, references, durations and timeline ordering."""
+    if not isinstance(project, dict) or project.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"Project schema_version must be {SCHEMA_VERSION}.")
+    metadata = project.get("project")
+    if not isinstance(metadata, dict):
+        raise ValueError("project must be an object.")
+    _text(metadata.get("id"), "project.id")
+    _text(metadata.get("title"), "project.title")
+    video_format = metadata.get("format", "shorts")
+    if video_format not in {"shorts", "landscape"}:
+        raise ValueError("project.format must be shorts or landscape.")
+
+    characters = _items(project.get("characters", []), "characters")
+    environments = _items(project.get("environments", []), "environments")
+    assets = _items(project.get("assets", []), "assets")
+    scenes = _items(project.get("scenes", []), "scenes")
+    character_ids = _id_set(characters, "characters")
+    environment_ids = _id_set(environments, "environments")
+    asset_ids = _id_set(assets, "assets")
+    scene_ids = _id_set(scenes, "scenes")
+
+    for index, character in enumerate(characters):
+        _text(character.get("name"), f"characters[{index}].name")
+        voice = character.get("voice_profile_id")
+        if voice is not None:
+            _text(voice, f"characters[{index}].voice_profile_id")
+    for index, environment in enumerate(environments):
+        _text(environment.get("name"), f"environments[{index}].name")
+    for index, asset in enumerate(assets):
+        _text(asset.get("kind"), f"assets[{index}].kind")
+        _text(asset.get("path"), f"assets[{index}].path")
+
+    previous_start = -1.0
+    shot_count = 0
+    for index, scene in enumerate(scenes):
+        _text(scene.get("summary"), f"scenes[{index}].summary")
+        duration = scene.get("duration_seconds")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration <= 0:
+            raise ValueError(f"scenes[{index}].duration_seconds must be positive and finite.")
+        environment_id = scene.get("environment_id")
+        if environment_id is not None and environment_id not in environment_ids:
+            raise ValueError(f"Scene references unknown environment: {environment_id}")
+        for character_id in _items(scene.get("character_ids", []), f"scenes[{index}].character_ids"):
+            if character_id not in character_ids:
+                raise ValueError(f"Scene references unknown character: {character_id}")
+        for asset_id in _items(scene.get("asset_ids", []), f"scenes[{index}].asset_ids"):
+            if asset_id not in asset_ids:
+                raise ValueError(f"Scene references unknown asset: {asset_id}")
+        start = scene.get("start_seconds", 0.0)
+        if isinstance(start, bool) or not isinstance(start, (int, float)) or not math.isfinite(start) or start < 0:
+            raise ValueError(f"scenes[{index}].start_seconds must be finite and non-negative.")
+        if start < previous_start:
+            raise ValueError("Scenes must be ordered by start_seconds.")
+        previous_start = float(start)
+        dialogue = _items(scene.get("dialogue", []), f"scenes[{index}].dialogue")
+        for d_index, line in enumerate(dialogue):
+            if not isinstance(line, dict):
+                raise ValueError(f"scenes[{index}].dialogue[{d_index}] must be an object.")
+            _text(line.get("text"), f"scenes[{index}].dialogue[{d_index}].text")
+            speaker = line.get("speaker_id")
+            if speaker is not None and speaker not in character_ids:
+                raise ValueError(f"Dialogue references unknown speaker: {speaker}")
+        shot_count += 1
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "project_id": metadata["id"],
+        "characters": len(character_ids),
+        "environments": len(environment_ids),
+        "assets": len(asset_ids),
+        "scenes": len(scene_ids),
+        "shots": shot_count,
+        "duration_seconds": round(sum(float(scene["duration_seconds"]) for scene in scenes), 3),
+    }
+
+
+def adapt_existing_pipeline(
+    story: dict,
+    character_profiles: dict,
+    shot_plan: dict,
+    *,
+    project_id: str = "lunaviko_project",
+    assets: list[dict] | None = None,
+    environments: list[dict] | None = None,
+) -> dict:
+    """Adapt current story.json, characters.json and shot-plan structures."""
+    if not isinstance(story, dict) or not isinstance(character_profiles, dict) or not isinstance(shot_plan, dict):
+        raise ValueError("Story, character profiles and shot plan must be JSON objects.")
+    profile_items = [character_profiles[key] for key in ("hero", "friend") if isinstance(character_profiles.get(key), dict)]
+    characters = []
+    profile_id_map: dict[str, str] = {}
+    for profile in profile_items:
+        character_id = _text(profile.get("id"), "character.id")
+        display_name = _text(profile.get("display_name"), "character.display_name")
+        profile_id_map[character_id] = character_id
+        characters.append({
+            "id": character_id,
+            "name": display_name,
+            "profile": dict(profile),
+            "voice_profile_id": profile.get("voice_profile_id"),
+        })
+    if not characters:
+        raise ValueError("Character profiles must include at least one hero or friend.")
+
+    environment_list = environments if environments is not None else [
+        {"id": "default_environment", "name": "Default procedural environment"}
+    ]
+    environment_id = environment_list[0]["id"] if environment_list else None
+    shots = _items(shot_plan.get("shots"), "shot_plan.shots")
+    scenes = []
+    for index, shot in enumerate(shots):
+        if not isinstance(shot, dict):
+            raise ValueError(f"shot_plan.shots[{index}] must be an object.")
+        start = shot.get("start_seconds", 0.0)
+        duration = shot.get("duration_seconds")
+        target = str(shot.get("motion_target") or "both").strip()
+        if target in {"hero", "friend"}:
+            key = target
+            profile = character_profiles.get(key)
+            cast = [profile["id"]] if isinstance(profile, dict) and profile.get("id") else []
+        elif target in profile_id_map:
+            cast = [target]
+        else:
+            cast = [item["id"] for item in characters]
+        narration = str(shot.get("dialogue_text") or shot.get("narration") or shot.get("caption") or "").strip()
+        speaker_id = shot.get("speaker_id")
+        dialogue = []
+        if narration:
+            mapped_speaker = speaker_id if speaker_id in profile_id_map else None
+            dialogue.append({"text": narration, "speaker_id": mapped_speaker})
+        scenes.append({
+            "id": str(shot.get("shot_id") or f"scene_{index + 1:03d}"),
+            "summary": str(shot.get("caption") or shot.get("visual_prompt") or f"Shot {index + 1}").strip(),
+            "start_seconds": float(start),
+            "duration_seconds": float(duration),
+            "environment_id": environment_id,
+            "character_ids": cast,
+            "asset_ids": [],
+            "dialogue": dialogue,
+            "camera": shot.get("camera", {}),
+            "action": {
+                "description": shot.get("character_motion", ""),
+                "preset": shot.get("motion_preset", "gentle_idle"),
+                "target": target,
+            },
+        })
+
+    project = {
+        "schema_version": SCHEMA_VERSION,
+        "project": {
+            "id": project_id,
+            "title": str(shot_plan.get("title") or story.get("title") or "LUNAVIKO Project"),
+            "format": str(shot_plan.get("video_format") or story.get("video_format") or "shorts"),
+            "fps": int(shot_plan.get("fps") or story.get("fps") or 24),
+        },
+        "series": {"title": str(story.get("series_title") or story.get("title") or "LUNAVIKO Series")},
+        "characters": characters,
+        "environments": environment_list,
+        "assets": list(assets or []),
+        "scenes": scenes,
+        "outputs": {},
+    }
+    validate_production_project(project)
+    return project
+
+
+def write_production_project(project: dict, destination: str | Path) -> Path:
+    """Atomically write a validated canonical project JSON."""
+    validate_production_project(project)
+    path = Path(destination)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(project, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
+    return path
