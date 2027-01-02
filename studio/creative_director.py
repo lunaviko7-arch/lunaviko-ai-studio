@@ -38,10 +38,10 @@ def motion_profile(action: str, duration_frames: int, fps: int = 24) -> dict[str
     """Describe a stylized, deterministic motion arc; not a physics simulation."""
     if action not in {"idle", "walk", "run", "react", "point", "celebrate", "wave"}:
         raise ValueError(f"Unsupported motion action: {action}")
-    if isinstance(duration_frames, bool) or duration_frames < 2:
-        raise ValueError("duration_frames must be at least 2")
-    if isinstance(fps, bool) or fps <= 0:
-        raise ValueError("fps must be positive")
+    if isinstance(duration_frames, bool) or not isinstance(duration_frames, int) or duration_frames < 2:
+        raise ValueError("duration_frames must be an integer of at least 2")
+    if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+        raise ValueError("fps must be a positive integer")
     anticipation = {"idle": 0.0, "walk": 0.08, "run": 0.12, "react": 0.18,
                     "point": 0.1, "celebrate": 0.16, "wave": 0.08}[action]
     follow_through = {"idle": 0.0, "walk": 0.12, "run": 0.18, "react": 0.2,
@@ -294,6 +294,9 @@ def apply_canon_update(canon: dict[str, Any], episode_update: dict[str, Any], *,
 def creative_review(shot_plan: dict[str, Any], *, audio_events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Provide explainable editorial/taste suggestions from shot metadata, not pixel-level AI."""
     shots = shot_plan.get("shots", []) if isinstance(shot_plan, dict) else []
+    if not isinstance(shots, list):
+        shots = []
+    shots = [shot for shot in shots if isinstance(shot, dict)]
     issues = []
     if not shots:
         issues.append({"severity": "error", "check": "shots", "message": "No shots are available for review."})
