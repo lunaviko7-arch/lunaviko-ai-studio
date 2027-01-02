@@ -135,10 +135,20 @@ def adapt_existing_pipeline(
     profile_items = [character_profiles[key] for key in ("hero", "friend") if isinstance(character_profiles.get(key), dict)]
     characters = []
     profile_id_map: dict[str, str] = {}
+    speaker_aliases: dict[str, str] = {}
+    for key in ("hero", "friend"):
+        profile = character_profiles.get(key)
+        if not isinstance(profile, dict):
+            continue
+        character_id = _text(profile.get("id"), f"{key}.id")
+        display_name = _text(profile.get("display_name"), f"{key}.display_name")
+        profile_id_map[character_id] = character_id
+        speaker_aliases[character_id.lower()] = character_id
+        speaker_aliases[display_name.lower()] = character_id
+        speaker_aliases[key] = character_id
     for profile in profile_items:
         character_id = _text(profile.get("id"), "character.id")
         display_name = _text(profile.get("display_name"), "character.display_name")
-        profile_id_map[character_id] = character_id
         characters.append({
             "id": character_id,
             "name": display_name,
@@ -172,7 +182,7 @@ def adapt_existing_pipeline(
         speaker_id = shot.get("speaker_id")
         dialogue = []
         if narration:
-            mapped_speaker = speaker_id if speaker_id in profile_id_map else None
+            mapped_speaker = speaker_aliases.get(str(speaker_id).strip().lower()) if speaker_id is not None else None
             dialogue.append({"text": narration, "speaker_id": mapped_speaker})
         scenes.append({
             "id": str(shot.get("shot_id") or f"scene_{index + 1:03d}"),
