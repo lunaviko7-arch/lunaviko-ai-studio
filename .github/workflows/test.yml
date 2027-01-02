@@ -41,8 +41,22 @@ jobs:
           print("Colab notebook JSON, repository bootstrap, dependency checks, and GPU guard are valid.")
           PY
       - name: Compile one-prompt and AI generation scripts
-        run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py
+        run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py studio/generate_narration_edge.py studio/generate_narration.py studio/voice_profiles.py studio/validate_narration_whisper.py studio/render_hyperframes.py studio/package_output.py studio/creator_business.py studio/creator_business_plus.py studio/creator_business_cli.py studio/production_project.py studio/preproduction.py studio/export_story_preproduction.py studio/assistant/assistant_core.py studio/assistant_cli.py studio/generate_3d_short.py studio/roblox_3d/blender_scene.py
       - name: Run pipeline tests
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story
         run: python studio/check_story.py
+  blender-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1
+      - name: Render and validate a real vertical Blender preview
+        run: |
+          mkdir -p studio/output
+          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/ci_blender_smoke.mp4
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/ci_blender_smoke.mp4

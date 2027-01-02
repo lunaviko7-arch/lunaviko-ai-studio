@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+from story_adaptation import clean_reference, originality_guidance, style_guidance, VISUAL_STYLES
 
 
 def clean_idea(value: str) -> str:
@@ -23,8 +24,11 @@ def clean_idea(value: str) -> str:
     return value.rstrip(".!? ")
 
 
-def make_story(idea: str, video_format: str = "shorts", story_length: str = "short") -> dict:
+def make_story(idea: str, video_format: str = "shorts", story_length: str = "short",
+               reference_premise: str | None = None, visual_style: str = "cinematic_3d") -> dict:
     idea = clean_idea(idea)
+    reference_premise = clean_reference(reference_premise)
+    style_description = style_guidance(visual_style)
     if video_format not in ("shorts", "landscape"):
         raise ValueError("Video format must be 'shorts' or 'landscape'.")
     if story_length not in ("short", "long"):
@@ -62,26 +66,34 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
         "And so their journey ended, with another adventure waiting in the future.",
     ]
     captions = short_captions if story_length == "short" else long_captions
+    scene_duration_seconds = 4 if story_length == "short" else 11
     scenes = []
+    scene_motion = ("scene_push_in", "scene_pan_left", "scene_orbit_soft",
+                    "scene_pull_back", "scene_pan_right")
     for index, caption in enumerate(captions, start=1):
         visual_prompt = (
             f"Illustrate scene {index} of this original family-friendly story idea: {subject}. "
             "Keep the main characters visually consistent. Use expressive characters, "
-            "clear staging, colourful cinematic lighting, and a warm storybook atmosphere."
+            f"clear staging, {style_description}, and a cohesive visual language. " + originality_guidance(reference_premise)
         )
         scenes.append({
             "image": f"assets/scenes/scene{index}.png",
             "caption": caption,
+            "motion_preset": scene_motion[(index - 1) % len(scene_motion)],
             "visual_prompt": visual_prompt
         })
 
     return {
         "title": "A LUNAVIKO Story",
         "idea": idea,
+        "story_mode": "inspired_by_premise" if reference_premise else "original",
+        "reference_premise": reference_premise,
+        "visual_style": visual_style,
+        "visual_style_description": style_description,
         "story_length": story_length,
         "video_format": video_format,
         "fps": 24,
-        "scene_duration_seconds": 4 if story_length == "short" else 6,
+        "scene_duration_seconds": scene_duration_seconds,
         "resolution": resolution,
         "scenes": scenes
     }
@@ -95,8 +107,10 @@ def main() -> None:
     parser.add_argument("--length", choices=("short", "long"), default="short",
                         help="Story length: 5-scene short or 20-scene longer story.")
     parser.add_argument("--output", default=str(ROOT / "story.json"))
+    parser.add_argument("--reference-premise", default=None, help="Short high-level premise only; do not paste panels or chapters.")
+    parser.add_argument("--visual-style", choices=tuple(VISUAL_STYLES), default="cinematic_3d")
     args = parser.parse_args()
-    story = make_story(args.idea, args.format, args.length)
+    story = make_story(args.idea, args.format, args.length, args.reference_premise, args.visual_style)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

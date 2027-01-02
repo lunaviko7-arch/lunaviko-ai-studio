@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate short 3D-style animated scene clips with AnimateDiff.
+"""Generate short style-aware animated scene clips with AnimateDiff.
 
 This is an optional GPU stage. On a low-memory Colab GPU it uses sequential
 CPU offload and conservative 384x672 / 16-frame generation with a modest inference-step budget. If it cannot run,
@@ -79,6 +79,19 @@ def build_prompt(story: dict, scene: dict) -> str:
         or "the character moves naturally and reacts expressively"
     ).strip()
     visual = str(scene.get("visual_prompt") or "").strip()
+    style = str(
+        story.get("visual_style_description")
+        or story.get("visual_style")
+        or "polished cinematic 3D animation with expressive dimensional forms"
+    ).strip()
+    action_beat = bool(scene.get("action_beat"))
+    action_direction = (
+        "Key action beat: build anticipation, show a readable pose, clear contact or decisive movement, "
+        "then follow-through; use strong foreshortening, a clean silhouette and expressive reaction. "
+        "Keep the camera move purposeful and the action physically coherent. "
+        if action_beat else
+        "Use restrained secondary motion and a readable, controlled performance. "
+    )
     identity_block = (
         f"Character identity lock: {identity[:700]}. "
         "Keep the same face, hairstyle, body proportions, clothing and colours; "
@@ -87,17 +100,19 @@ def build_prompt(story: dict, scene: dict) -> str:
         "Keep character appearance consistent throughout this clip. "
     )
     return (
-        "Premium polished stylized blocky 3D game-cinematic, original game-avatar "
-        "characters with articulated square-rounded limbs, expressive faces, detailed clothing, "
-        "cohesive character identity, believable 3D materials, cinematic lighting, "
-        "rich detailed environment, depth of field. "
+        f"Visual treatment: {style[:240]}. "
+        "Create an original animated scene that follows the selected visual treatment; "
+        "do not force a 3D, blocky, or game-avatar appearance when the selected style is 2D or illustrated. "
+        "Use expressive character acting, clean silhouettes, coherent anatomy, cinematic composition "
+        "and lighting appropriate to the chosen medium. "
         + identity_block
         + f"Scene: {visual[:520]}. "
         + f"Camera framing and movement: {camera[:140]}. "
         + f"Visible character and environment action: {action[:220]}. "
-        "Animate the described action clearly across the full clip with smooth continuous motion, "
-        "subtle secondary movement in cloth, hair, foliage or particles where appropriate, "
-        "stable anatomy, stable background geometry, no sudden pose changes."
+        + action_direction
+        + "Animate the described action clearly across the full clip with smooth continuous motion, "
+        "anticipation and follow-through where suitable, subtle secondary movement in cloth, hair, "
+        "foliage or particles, stable character identity and background geometry, no sudden pose changes."
     )
 
 
@@ -160,7 +175,7 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     adapter = MotionAdapter.from_pretrained(
         motion_adapter, torch_dtype=torch.float16, use_safetensors=True
     )
-    print(f"[LUNAVIKO] Loading 3D-style animation base model: {base_model}", flush=True)
+    print(f"[LUNAVIKO] Loading animation base model for {story.get('visual_style', 'cinematic_3d')}: {base_model}", flush=True)
     pipe = AnimateDiffPipeline.from_pretrained(
         base_model, motion_adapter=adapter, torch_dtype=torch.float16,
         use_safetensors=True

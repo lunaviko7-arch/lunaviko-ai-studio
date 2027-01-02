@@ -16,6 +16,8 @@ import wave
 from array import array
 from pathlib import Path
 
+from voice_profiles import delivery_for_profile, index_voice_profiles, profile_for_scene
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -133,6 +135,8 @@ def main() -> None:
     sample_rate = None
     combined = array("h")
     durations = []
+    voice_profiles = index_voice_profiles(story)
+    voice_cast_used = {}
 
     with tempfile.TemporaryDirectory(prefix="lunaviko_tts_") as temp_dir:
         for index, scene in enumerate(scenes, start=1):
@@ -140,8 +144,16 @@ def main() -> None:
             if not caption:
                 caption = " "
             wav_path = Path(temp_dir) / f"scene_{index}.wav"
+            profile = profile_for_scene(scene, voice_profiles)
+            pitch, profile_speed = delivery_for_profile(profile)
+            speed = min(220, max(90, round(args.speed * profile_speed / 155)))
+            speaker_id = str(scene.get("speaker_id") or "narrator")
+            voice_cast_used[speaker_id] = {
+                "voice": args.voice, "pitch": pitch, "speed_wpm": speed,
+                "profile_applied": profile is not None,
+            }
             subprocess.run(
-                [engine, "-v", args.voice, "-s", str(args.speed), "-w", str(wav_path), caption],
+                [engine, "-v", args.voice, "-p", str(pitch), "-s", str(speed), "-w", str(wav_path), caption],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
             )
             channels, sample_width, rate, raw = wav_info(wav_path)
@@ -176,6 +188,9 @@ def main() -> None:
             "scene_durations": durations,
             "voice": args.voice,
             "engine": Path(engine).name,
+            "voice_profiles": voice_profiles,
+            "voice_cast_used": voice_cast_used,
+            "voice_casting": "per-scene eSpeak delivery profile when speaker_id is present; base voice remains selected by --voice",
         },
     )
     print(f"Narration saved: {narration_path}")

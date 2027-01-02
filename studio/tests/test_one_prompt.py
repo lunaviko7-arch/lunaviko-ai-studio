@@ -17,9 +17,10 @@ class OnePromptTests(unittest.TestCase):
     def test_one_prompt_runs_all_draft_stages_without_publishing(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
+            (output / "creative_review.json").write_text('{"stale": true}', encoding="utf-8")
             calls = []
 
-            def fake_run(*command, optional=False, track_status=True):
+            def fake_run(*command, optional=False, track_status=True, stage_name=None):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
@@ -39,11 +40,13 @@ class OnePromptTests(unittest.TestCase):
                 [
                     "studio/generate_story.py",
                     "studio/generate_art.py",
+                    "studio/export_story_preproduction.py",
                     "studio/check_story.py",
                     "studio/generate_narration.py",
                     "studio/generate_music.py",
                     "studio/generate_subtitles.py",
                     "studio/create_video.py",
+                    "studio/creative_tools.py",
                     "studio/prepare_publish.py",
                     "studio/package_output.py",
                     "studio/package_output.py",
@@ -51,6 +54,7 @@ class OnePromptTests(unittest.TestCase):
             )
             self.assertTrue((output / "lunaviko_short.mp4").is_file())
             self.assertTrue((output / "lunaviko_review_package.zip").is_file())
+            self.assertFalse((output / "creative_review.json").exists())
             self.assertFalse(any("upload" in " ".join(call).lower() for call in calls))
 
     def test_ai_prompt_routes_through_both_models_before_review_pipeline(self):
@@ -58,7 +62,7 @@ class OnePromptTests(unittest.TestCase):
             output = Path(tmp)
             calls = []
 
-            def fake_run(*command, optional=False, track_status=True):
+            def fake_run(*command, optional=False, track_status=True, stage_name=None):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
@@ -84,11 +88,13 @@ class OnePromptTests(unittest.TestCase):
                     "studio/generate_ai_story.py",
                     "studio/generate_ai_art.py",
                     "studio/generate_ai_animation.py",
+                    "studio/export_story_preproduction.py",
                     "studio/check_story.py",
                     "studio/generate_narration.py",
                     "studio/generate_music.py",
                     "studio/generate_subtitles.py",
                     "studio/create_video.py",
+                    "studio/creative_tools.py",
                     "studio/prepare_publish.py",
                     "studio/package_output.py",
                     "studio/package_output.py",

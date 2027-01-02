@@ -1,0 +1,113 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from production_services import (
+    apply_continuity_to_story, audit_asset_rights, continuity_brief, detect_hardware, hardware_quality,
+    load_project_state, local_first_config, record_episode, remember_character,
+    resumable_stages, save_project_state, update_job_checkpoint, update_state_from_story,
+)
+
+
+class ProductionServicesTests(unittest.TestCase):
+    def test_character_and_episode_memory_round_trip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "state.json"
+            state = load_project_state(path)
+            remember_character(state, "hero", name="Luna", appearance="Blue jacket",
+                               outfit="Star badge", voice_profile="bright")
+            record_episode(state, episode_id="ep01", title="First signal",
+                           summary="Luna finds a map.")
+            state["continuity"]["open_threads"].append("Who sent the map?")
+            save_project_state(path, state)
+            loaded = load_project_state(path)
+            brief = continuity_brief(loaded)
+            self.assertEqual(brief["characters"]["hero"]["outfit"], "Star badge")
+            self.assertEqual(brief["recent_episodes"][0]["episode_id"], "ep01")
+            self.assertEqual(brief["open_threads"], ["Who sent the map?"])
+
+    def test_continuity_is_applied_and_persisted_for_next_episode(self):
+        state = load_project_state("missing-continuity-state.json")
+        remember_character(state, "hero", name="Luna", appearance="Blue hair",
+                           outfit="Gold jacket", voice_profile="bright")
+        state["continuity"]["open_threads"].append("Find the map maker")
+        record_episode(state, episode_id="ep01", title="The map", summary="Luna finds a map.")
+        story = {"title": "The next clue", "idea": "Luna follows the map",
+                 "scenes": [{"visual_prompt": "A forest path"}]}
+        apply_continuity_to_story(story, state)
+        prompt = story["scenes"][0]["visual_prompt"]
+        self.assertIn("Blue hair", prompt)
+        self.assertIn("Find the map maker", prompt)
+        apply_continuity_to_story(story, state)
+        self.assertEqual(prompt, story["scenes"][0]["visual_prompt"])
+        update_state_from_story(state, {
+            "title": "The next clue", "idea": "Luna follows the map",
+            "character_bible": ["Blue hair and gold jacket"],
+            "character_voice_profiles": [{"speaker_id": "character_1", "name": "Luna"}],
+        }, episode_id="ep02")
+        self.assertEqual(state["episodes"][-1]["episode_id"], "ep02")
+        self.assertIn("character_1", state["characters"])
+
+    def test_duplicate_episode_rejected(self):
+        state = load_project_state("missing-state-file.json")
+        record_episode(state, episode_id="ep01", title="One", summary="Start")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            record_episode(state, episode_id="ep01", title="One again", summary="Repeat")
+
+    def test_checkpoint_resume_skips_only_completed_stages(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "jobs.json"
+            update_job_checkpoint(path, "job1", "story", "completed")
+            update_job_checkpoint(path, "job1", "render", "failed", "Renderer stopped")
+            self.assertEqual(resumable_stages(path, "job1", ["story", "render", "package"]),
+                             ["render", "package"])
+
+    def test_checkpoint_status_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                update_job_checkpoint(Path(temp) / "jobs.json", "job", "render", "done")
+
+    def test_hardware_auto_is_conservative(self):
+        self.assertEqual(hardware_quality({"recommended_quality": "preview"}), "preview")
+        self.assertEqual(hardware_quality({"recommended_quality": "premium"}), "premium")
+        self.assertEqual(hardware_quality({}, "preview"), "preview")
+        self.assertIn("recommended_quality", detect_hardware())
+
+    def test_asset_rights_gate_blocks_unknown_or_unconfirmed_commercial_use(self):
+        blocked = audit_asset_rights([{"name": "music"}])
+        self.assertFalse(blocked["publish_allowed"])
+        allowed = audit_asset_rights([{
+            "name": "original theme", "source": "created in-house",
+            "license": "original", "permitted_use": "all project uses",
+            "commercial_use": True,
+        }])
+        self.assertTrue(allowed["publish_allowed"])
+
+    def test_asset_attribution_is_collected_and_required(self):
+        report = audit_asset_rights([{
+            "name": "texture", "source": "artist page", "license": "CC BY",
+            "permitted_use": "commercial with credit", "commercial_use": True,
+            "attribution_required": True, "attribution_text": "Texture by Example",
+        }])
+        self.assertEqual(report["attributions"], ["Texture by Example"])
+        self.assertTrue(report["publish_allowed"])
+        without_credit = audit_asset_rights([{
+            "name": "texture", "source": "artist page", "license": "CC BY",
+            "permitted_use": "commercial with credit", "commercial_use": True,
+            "attribution_required": True,
+        }])
+        self.assertFalse(without_credit["publish_allowed"])
+
+    def test_external_provider_requires_explicit_opt_in(self):
+        self.assertEqual(local_first_config({})["provider"], "local")
+        with self.assertRaisesRegex(ValueError, "explicit"):
+            local_first_config({"provider": "hosted"})
+        self.assertTrue(local_first_config({
+            "provider": "hosted", "allow_external_services": True
+        })["network_required"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "series": {
+    "title": "The Glass Comet",
+    "logline": "A young sky-cartographer discovers a signal that changes how their floating city navigates the stars."
+  },
+  "characters": [
+    {
+      "id": "ari",
+      "name": "Ari Vale",
+      "visual_bible": "Original character: short dark teal hair, amber scarf, weathered cream flight jacket, brass star pin; keep silhouette, costume and palette consistent.",
+      "voice": {
+        "speaker_id": "character_1",
+        "age_group": "teen",
+        "voice_gender": "neutral",
+        "vocal_quality": "bright",
+        "vocal_condition": "natural",
+        "energy": "medium"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "skyport_dawn",
+      "kind": "background",
+      "path": "assets/backgrounds/skyport_dawn.png",
+      "rights_status": "original_or_cleared"
+    }
+  ],
+  "episodes": [
+    {
+      "id": "ep01",
+      "title": "A Signal at Dawn",
+      "scenes": [
+        {
+          "id": "sc01",
+          "summary": "Ari notices an unfamiliar light pulsing beyond the city.",
+          "shots": [
+            {
+              "id": "sh01",
+              "description": "Wide establishing shot of the floating skyport at dawn.",
+              "duration_seconds": 3.5,
+              "character_ids": [
+                "ari"
+              ],
+              "asset_ids": [
+                "skyport_dawn"
+              ],
+              "camera": "slow aerial push-in",
+              "audio_cues": [
+                "wind ambience",
+                "distant airship bells"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

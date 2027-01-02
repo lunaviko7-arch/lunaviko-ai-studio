@@ -100,11 +100,46 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("never copy a trend title", trend_prompt)
 
 
+    def test_anime_action_prompt_requests_sparse_impact_beats(self):
+        prompt = generate_ai_story.build_prompt(
+            "A young runner faces a final challenge",
+            "shorts",
+            "short",
+            visual_style="anime_action",
+        )
+        self.assertIn("high-intensity anime action animation", prompt)
+        self.assertIn('"action_beat": false', prompt)
+        self.assertIn("2-3 decisive action_beat scenes", prompt)
+        self.assertIn("expressive close-ups", prompt)
+
+    def test_ai_story_prompt_honours_selected_visual_style(self):
+        watercolor = generate_ai_story.build_prompt(
+            "A clockmaker finds a hidden moon",
+            "shorts",
+            "short",
+            visual_style="watercolor",
+        )
+        self.assertIn("soft watercolor animation", watercolor)
+        self.assertIn("characters that fit the selected visual style", watercolor)
+        self.assertNotIn("blocky 3D game-avatar", watercolor)
+        self.assertNotIn("Do not make flat 2D storybook art", watercolor)
+
+        pixel = generate_ai_story.build_prompt(
+            "A clockmaker finds a hidden moon",
+            "landscape",
+            "long",
+            visual_style="pixel_art",
+        )
+        self.assertIn("original high-resolution pixel-art animation", pixel)
+        self.assertIn("landscape", pixel)
+
     def test_scene_art_prompt_repeats_character_identity_guide(self):
         story = {
             "character_bible": [
                 "Milo is a small blue owl with amber eyes and a red scarf."
-            ]
+            ],
+            "visual_style": "watercolor",
+            "visual_style_description": "soft watercolor animation with textured washes",
         }
         scene = {
             "visual_prompt": "Milo discovers a glowing seed in a forest."
@@ -112,8 +147,10 @@ class AIGenerationUnitTests(unittest.TestCase):
         prompt = generate_ai_art.build_prompt(story, scene)
         self.assertIn("Milo is a small blue owl", prompt)
         self.assertIn("amber eyes and a red scarf", prompt)
-        self.assertIn("do not redesign characters", prompt)
+        self.assertIn("do not redesign", prompt)
         self.assertIn("glowing seed", prompt)
+        self.assertIn("soft watercolor animation", prompt)
+        self.assertNotIn("blocky game-avatar", prompt)
 
     def test_animation_story_validation_rejects_malformed_scenes_before_gpu(self):
         with self.assertRaisesRegex(ValueError, "JSON object"):
@@ -301,6 +338,25 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("low-angle tracking shot", prompt)
         self.assertIn("flaps his wings", prompt)
         self.assertIn("smooth continuous motion", prompt)
+
+    def test_animation_prompt_respects_selected_visual_style_and_action_beats(self):
+        story = {
+            "visual_style": "anime_action",
+            "visual_style_description": "original high-intensity anime action animation",
+            "character_bible": ["Rin is an original runner with a teal jacket and silver shoes."],
+        }
+        scene = {
+            "visual_prompt": "Rin sprints through a rain-lit arena.",
+            "camera_direction": "low-angle tracking shot with a fast push-in",
+            "character_motion": "Rin accelerates and plants one foot before a sharp turn.",
+            "action_beat": True,
+        }
+        prompt = generate_ai_animation.build_prompt(story, scene)
+        self.assertIn("original high-intensity anime action animation", prompt)
+        self.assertIn("Key action beat", prompt)
+        self.assertIn("strong foreshortening", prompt)
+        self.assertNotIn("blocky 3D game-cinematic", prompt)
+        self.assertIn("Rin is an original runner", prompt)
 
     def test_ai_art_prompt_handles_string_character_bible(self):
         prompt = generate_ai_art.build_prompt(

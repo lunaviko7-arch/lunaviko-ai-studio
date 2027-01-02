@@ -11,13 +11,14 @@ from unittest.mock import patch
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
 import create_video
 import generate_story
+import generate_ai_story
 import generate_art
 import prepare_publish
 import package_output
@@ -27,6 +28,52 @@ from generate_subtitles import timestamp
 
 
 class PipelineTests(unittest.TestCase):
+
+    def test_review_package_includes_optional_blender_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "lunaviko_short.mp4").write_bytes(b"standard-draft")
+            (folder / "lunaviko_3d_short.mp4").write_bytes(b"3d-draft")
+            (folder / "lunaviko_3d_short.production_project.json").write_text('{"schema_version": 1}', encoding="utf-8")
+            (folder / "lunaviko_3d_short.shot_plan.json").write_text('{"shots": []}', encoding="utf-8")
+            story = folder / "story.json"
+            story.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                "package_output.py", "--output-dir", str(folder), "--story", str(story)
+            ]):
+                package_output.main()
+            with zipfile.ZipFile(folder / "lunaviko_review_package.zip") as archive:
+                self.assertIn("lunaviko_3d_short.mp4", archive.namelist())
+                self.assertIn("lunaviko_3d_short.production_project.json", archive.namelist())
+                self.assertIn("lunaviko_3d_short.shot_plan.json", archive.namelist())
+
+    def test_offline_art_varies_between_repeated_story_beats(self):
+        first = generate_art.make_scene(0, "LUNAVIKO", "A robot finds a river")
+        later = generate_art.make_scene(5, "LUNAVIKO", "A robot finds a river")
+        self.assertNotEqual(list(first.getdata()), list(later.getdata()))
+
+    def test_ai_story_prompt_receives_previous_series_canon(self):
+        prompt = generate_ai_story.build_prompt(
+            "A friend finds a glowing map", "shorts", "short",
+            continuity_context={
+                "characters": {"Luna": {"appearance": "blue jacket"}},
+                "open_threads": ["Who sent the map?"],
+                "recent_episodes": [{"summary": "Luna found a map."}],
+            },
+        )
+        self.assertIn("blue jacket", prompt)
+        self.assertIn("Who sent the map?", prompt)
+        self.assertIn("Luna found a map.", prompt)
+
+    def test_ai_story_json_write_is_atomic_and_keeps_unicode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "nested" / "story.json"
+            target.parent.mkdir()
+            target.write_text('{"previous": true}\\n', encoding="utf-8")
+            payload = {"title": "தமிழ் கதை", "scenes": [{"caption": "नमस्ते"}]}
+            generate_ai_story.atomic_write_json(target, payload)
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), payload)
+            self.assertEqual([p.name for p in target.parent.iterdir()], ["story.json"])
     def test_failed_video_render_preserves_previous_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -256,7 +303,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(vertical["scenes"]), 5)
         longer = generate_story.make_story("A tiny robot helps a kitten", "landscape", "long")
         self.assertEqual(len(longer["scenes"]), 20)
-        self.assertEqual(longer["scene_duration_seconds"], 6)
+        self.assertEqual(longer["scene_duration_seconds"], 11)
+        self.assertEqual(len(longer["scenes"]) * longer["scene_duration_seconds"], 220)
         with self.assertRaises(ValueError):
             generate_story.make_story("tiny", "square")
 
@@ -1012,6 +1060,25 @@ class PipelineTests(unittest.TestCase):
 
             self.assertEqual(output.read_bytes(), original)
             self.assertFalse(render_temp.exists())
+
+
+    def test_generated_scenes_select_motion_recipes_used_by_renderer(self):
+        story = generate_story.make_story("A small robot finds a lost star")
+        presets = [scene["motion_preset"] for scene in story["scenes"]]
+        self.assertEqual(presets, [
+            "scene_push_in", "scene_pan_left", "scene_orbit_soft",
+            "scene_pull_back", "scene_pan_right",
+        ])
+
+        artwork = Image.new("RGB", (120, 200), "navy")
+        draw = ImageDraw.Draw(artwork)
+        for x in range(0, 120, 12):
+            draw.line((x, 0, x, 200), fill="white", width=2)
+        first = create_video.motion_frame(artwork, 0.0, 0, presets[0])
+        last = create_video.motion_frame(artwork, 1.0, 0, presets[0])
+        self.assertEqual(first.size, artwork.size)
+        self.assertIsNotNone(ImageChops.difference(first, last).getbbox())
+
 
 
 if __name__ == "__main__":
