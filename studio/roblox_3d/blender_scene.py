@@ -108,6 +108,7 @@ def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
     parent_keep_transform(left_arm_pivot, root)
     for pivot in leg_pivots:
         parent_keep_transform(pivot, root)
+    root.location.z = -0.38  # Align feet with the ground plane at z=0.
     return root, arm_pivot, left_arm_pivot, leg_pivots, mouth, eyes, brows, tuft
 
 def animate_wave(pivot, end_frame, start_frame=1):
@@ -204,6 +205,7 @@ def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
 
 def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame, end_frame, preset="walk", phase=0):
     """Animate reusable block-character pivots for locomotion and expressive story beats."""
+    base_z = root.location.z
     preset = str(preset or "gentle_idle").lower().replace("-", "_").replace(" ", "_")
     if preset not in {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}:
         preset = "gentle_idle"
@@ -226,10 +228,10 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             # In-place gait with a subtle vertical bounce. Avoid cumulative
             # root translation, which can push characters out of the vertical frame
             # when several story shots are applied sequentially.
-            root.location.z = math.sin(cycle * 2) * (0.035 if preset == "walk" else 0.055)
+            root.location.z = base_z + math.sin(cycle * 2) * (0.035 if preset == "walk" else 0.055)
             root.keyframe_insert(data_path="location", frame=frame)
             frame += 3
-        root.location.z = 0
+        root.location.z = base_z
         root.keyframe_insert(data_path="location", frame=end_frame)
         for pivot in (right_arm, left_arm, *leg_pivots):
             pivot.rotation_euler = (0, 0, 0)
@@ -259,7 +261,7 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
         cues = ((0.0, 0.0), (0.25, 0.16), (0.5, 0.0), (0.75, 0.13), (1.0, 0.0))
         for fraction, height in cues:
             frame = start_frame + round(span * fraction)
-            root.location.z = height
+            root.location.z = base_z + height
             root.keyframe_insert(data_path="location", frame=frame)
             right_arm.rotation_euler[1] = math.radians(-62 if fraction < 1.0 else 0)
             left_arm.rotation_euler[1] = math.radians(62 if fraction < 1.0 else 0)
@@ -270,7 +272,7 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
         frame = start_frame
         while frame <= end_frame:
             cycle = (frame - start_frame + phase) / 30 * math.tau
-            root.location.z = math.sin(cycle) * 0.018
+            root.location.z = base_z + math.sin(cycle) * 0.018
             root.keyframe_insert(data_path="location", frame=frame)
             right_arm.rotation_euler[0] = math.sin(cycle) * math.radians(2.5)
             left_arm.rotation_euler[0] = -math.sin(cycle) * math.radians(2.5)
@@ -346,7 +348,7 @@ def main():
     scene = bpy.context.scene
     scene.frame_start = 1
     scene.render.fps = 24
-    scene.frame_end = args.duration * scene.render.fps - 1
+    scene.frame_end = args.duration * scene.render.fps
     scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if args.quality == "premium" else (720, 1280)
     scene.render.resolution_percentage = 100
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
@@ -390,8 +392,10 @@ def main():
 
     hero_id = str(hero_profile.get("id", "LunaHero"))
     friend_id = str(friend_profile.get("id", "StoryFriend"))
-    hero_root, hero_pivot, hero_left_arm, hero_legs, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
-    friend_root, friend_pivot, friend_left_arm, friend_legs, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
+    hero_x = float(hero_profile.get("x", -0.85))
+    friend_x = float(friend_profile.get("x", 1.05))
+    hero_root, hero_pivot, hero_left_arm, hero_legs, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, hero_x, hero_body, hero_accent, hero_skin, dark)
+    friend_root, friend_pivot, friend_left_arm, friend_legs, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, friend_x, friend_body, friend_accent, friend_skin, dark)
     animate_secondary_motion(hero_tuft, scene.frame_end, 0)
     animate_secondary_motion(friend_tuft, scene.frame_end, 4)
 
@@ -426,21 +430,28 @@ def main():
         return camera
 
     wide_camera = add_camera("Camera_Wide_TwoShot", (0, -11.5, 4.2), (0, 0, 1.55), 42)
-    hero_camera = add_camera("Camera_Hero_CloseUp", (-1.05, -7.0, 3.25), (-0.85, 0, 2.15), 55)
-    friend_camera = add_camera("Camera_Friend_CloseUp", (1.2, -7.0, 3.25), (1.05, 0, 2.15), 55)
+    hero_camera = add_camera("Camera_Hero_CloseUp", (hero_x - 0.2, -7.0, 2.87), (hero_x, 0, 1.77), 55)
+    friend_camera = add_camera("Camera_Friend_CloseUp", (friend_x + 0.15, -7.0, 2.87), (friend_x, 0, 1.77), 55)
 
     # A tracking camera drifts laterally while maintaining focus on the action.
-    tracking_camera = add_camera("Camera_Tracking_Move", (-0.7, -9.5, 3.6), (0, 0, 1.7), 48)
+    tracking_camera = add_camera("Camera_Tracking_Move", (hero_x - 0.55, -9.5, 3.22), (hero_x, 0, 1.37), 48)
     tracking_target = bpy.data.objects.new("Tracking_Focus_Target", None)
     scene.collection.objects.link(tracking_target)
-    tracking_target.location = (0, 0, 1.75)
+    tracking_target.location = (hero_x, 0, 1.37)
     tracking_camera.data.dof.use_dof = True
     tracking_camera.data.dof.focus_object = tracking_target
     tracking_camera.data.dof.aperture_fstop = 5.6
     tracking_camera.data.dof.aperture_blades = 6
-    for camera in (wide_camera, hero_camera, friend_camera):
+    for camera, focus_location in (
+        (wide_camera, (0, 0, 1.17)),
+        (hero_camera, (hero_x, 0, 1.77)),
+        (friend_camera, (friend_x, 0, 1.77)),
+    ):
+        focus_target = bpy.data.objects.new(camera.name + "_Focus_Target", None)
+        scene.collection.objects.link(focus_target)
+        focus_target.location = focus_location
         camera.data.dof.use_dof = True
-        camera.data.dof.focus_object = tracking_target
+        camera.data.dof.focus_object = focus_target
         camera.data.dof.aperture_fstop = 4.0 if camera in (hero_camera, friend_camera) else 5.6
         camera.data.dof.aperture_blades = 6
     tracking_constraint = tracking_camera.constraints.new(type="TRACK_TO")
@@ -448,7 +459,7 @@ def main():
     tracking_constraint.target = tracking_target
     tracking_constraint.track_axis = "TRACK_NEGATIVE_Z"
     tracking_constraint.up_axis = "UP_Y"
-    tracking_camera.location = (-0.85, -9.5, 3.6)
+    tracking_camera.location = (hero_x - 0.55, -9.5, 3.22)
     aim(tracking_camera, tracking_target.location)
     # Tracking movement is keyed per tracking shot below, not across the whole
     # film. This prevents the camera drifting during unrelated close-ups.
@@ -488,16 +499,16 @@ def main():
             friend_names = {friend_id.lower(), str(friend_profile.get("display_name", "")).lower(), "friend"}
             if camera_id != "tracking":
                 camera_target = {
-                    "wide": (0, 0, 1.55),
-                    "hero_close": (-0.85, 0, 2.15),
-                    "friend_close": (1.05, 0, 2.15),
-                    "over_shoulder": (0, 0, 1.65),
-                    "detail": (-0.85, 0, 2.25),
+                    "wide": (0, 0, 1.17),
+                    "hero_close": (hero_x, 0, 1.77),
+                    "friend_close": (friend_x, 0, 1.77),
+                    "over_shoulder": (0, 0, 1.27),
+                    "detail": (hero_x, 0, 1.87),
                 }.get(camera_id, (0, 0, 1.65))
                 animate_camera_move(camera, camera_target, frame, end_frame, camera_id, shot_index)
             if camera_id == "tracking":
                 # Follow the selected performer during this shot only.
-                focus_x = -0.85 if target in hero_names else (1.05 if target in friend_names else 0.10)
+                focus_x = hero_x if target in hero_names else (friend_x if target in friend_names else (hero_x + friend_x) / 2)
                 tracking_camera.location.x = focus_x - 0.55
                 tracking_target.location.x = focus_x - 0.55
                 tracking_camera.keyframe_insert(data_path="location", frame=frame)
@@ -563,9 +574,6 @@ def main():
     for x, z, size in ((-3.2, 1.9, 1.0), (3.1, 2.3, 0.85)):
         leaf = sphere("Foreground_Depth_Frame", (x, -2.7, z), (0.75 * size, 0.22, 1.05 * size), foreground_leaf)
         leaf.name = "Foreground_Depth_Frame"
-    for obj in bpy.context.scene.objects:
-        if obj.name.startswith("Tree"):
-            obj.location.y += 2.0
     # Warm filmic finish and gentle contrast.
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
