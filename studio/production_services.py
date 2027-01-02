@@ -271,6 +271,22 @@ def update_state_from_story(state: dict[str, Any], story: dict[str, Any], *,
                 voice_profile=json.dumps(voice, ensure_ascii=False) if voice else "",
             )
 
+    # Carry forward explicit, structured canon updates from the story generator.
+    # Unknown keys and non-list values are ignored rather than corrupting project memory.
+    updates = story.get("continuity_updates", {})
+    if isinstance(updates, dict):
+        continuity = state.setdefault("continuity", {})
+        for key in ("events", "relationships", "open_threads", "locations"):
+            values = updates.get(key, [])
+            if not isinstance(values, list):
+                continue
+            existing_values = continuity.setdefault(key, [])
+            if not isinstance(existing_values, list):
+                existing_values = continuity[key] = []
+            for value in values:
+                if isinstance(value, (str, dict)) and value not in existing_values:
+                    existing_values.append(value)
+
     title = str(episode_title or story.get("title") or "Untitled episode").strip()
     summary = str(story.get("idea") or story.get("title") or "Story draft").strip()
     if not any(item.get("episode_id") == episode_id for item in state.get("episodes", [])):
