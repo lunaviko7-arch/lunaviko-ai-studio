@@ -181,7 +181,10 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             narration.write_bytes(b"audio")
             muxed = root / "draft_audio_mux.mp4"
 
+            commands = []
+
             def fake_run(command, check=False, **kwargs):
+                commands.append(command)
                 if command[0] == "/usr/bin/blender":
                     output.write_bytes(b"original-blender-render")
                 else:
@@ -203,6 +206,11 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             self.assertEqual(result, 5)
             self.assertEqual(output.read_bytes(), b"original-blender-render")
             self.assertFalse(muxed.exists())
+            mux_command = next(command for command in commands if command[0] == "/usr/bin/ffmpeg")
+            self.assertIn("-t", mux_command)
+            self.assertEqual(mux_command[mux_command.index("-t") + 1], "12")
+            self.assertNotIn("-shortest", mux_command)
+            self.assertIn("apad=pad_dur=12", " ".join(mux_command))
 
 if __name__ == "__main__":
     unittest.main()
