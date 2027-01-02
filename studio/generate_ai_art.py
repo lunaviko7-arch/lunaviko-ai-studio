@@ -69,15 +69,16 @@ def build_prompt(story: dict, scene: dict) -> str:
         f" MAIN CHARACTER IDENTITY LOCK: {bible_text[:900]}."
         if bible_text else ""
     )
+    style = str(story.get("visual_style_description") or story.get("visual_style") or
+                 "cohesive original animation").strip()
     return (
-        "premium stylized 3D game-cinematic frame, original expressive blocky game-avatar characters, "
-        "articulated square-rounded heads, torsos, arms and legs, expressive faces, "
-        "distinctive original clothing, detailed fabric and believable 3D materials, "
-        "cinematic composition, rich environmental detail, volumetric lighting, "
-        "depth of field, beautiful colour grading, physically based 3D rendering. "
-        "Preserve the exact established character face, hairstyle, body proportions, outfit, "
-        "and colour palette described in the identity guide; do not redesign characters. "
-        "Show one clear physical action with readable silhouette."
+        f"Create an original frame in this selected visual treatment: {style}. "
+        "Use a clear cinematic composition, rich environmental detail, intentional "
+        "lighting, readable silhouettes, and strong foreground/background separation. "
+        "Preserve the exact established character face, body proportions, hairstyle, "
+        "outfit, and colour palette described in the identity guide; do not redesign "
+        "characters. Show one clear physical action. Do not add text, captions, logos, "
+        "or watermarks."
         + identity + " Scene details: " + visual
     )
 
