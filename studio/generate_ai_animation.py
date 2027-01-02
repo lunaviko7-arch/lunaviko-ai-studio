@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate short 3D-style animated scene clips with AnimateDiff.
+"""Generate short style-aware animated scene clips with AnimateDiff.
 
 This is an optional GPU stage. On a low-memory Colab GPU it uses sequential
 CPU offload and conservative 384x672 / 16-frame generation with a modest inference-step budget. If it cannot run,
@@ -175,7 +175,7 @@ def generate(story_path: Path, base_model: str, motion_adapter: str,
     adapter = MotionAdapter.from_pretrained(
         motion_adapter, torch_dtype=torch.float16, use_safetensors=True
     )
-    print(f"[LUNAVIKO] Loading 3D-style animation base model: {base_model}", flush=True)
+    print(f"[LUNAVIKO] Loading animation base model for {story.get('visual_style', 'cinematic_3d')}: {base_model}", flush=True)
     pipe = AnimateDiffPipeline.from_pretrained(
         base_model, motion_adapter=adapter, torch_dtype=torch.float16,
         use_safetensors=True
