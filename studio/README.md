@@ -206,3 +206,38 @@ python studio/creative_director_cli.py export-otio --project studio/output/edita
 ```
 
 The media picker ranks candidate metadata supplied by a creator; Openverse results remain unapproved until rights are checked. Procedural sound effects are simple original tones, not substitutes for reviewed professional recordings. The OTIO export references separate media tracks and requires a target-editor reopen check; it does not convert a flattened MP4 into independently editable source layers. These helpers are experimental and must pass CI plus real project review before being treated as production-ready.
+
+
+### Advanced Creative Director workflows
+
+Generate word/phoneme-timed viseme cues from an aligned word JSON file (each word needs `text`, `start`, and `end`; local eSpeak NG can estimate phoneme sequences inside each word interval):
+
+```bash
+python studio/creative_director_cli.py visemes --words studio/output/whisper_words.json --duration 12 --fps 24 --phonemize --output studio/output/visemes.json
+```
+
+Pass the generated cues and optional environment keyframes into the Blender launcher:
+
+```bash
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --viseme-json studio/output/visemes.json --environment-json studio/output/environment_keyframes.json --output studio/output/lunaviko_3d_short.mp4
+```
+
+Inspect a completed render for full decode, black/frozen intervals, audio levels, stream presence, portrait dimensions and subtitle cue bounds:
+
+```bash
+python studio/creative_director_cli.py inspect-media --video studio/output/lunaviko_3d_short.mp4 --subtitles studio/output/subtitles.srt --output studio/output/creative_quality_report.json
+```
+
+Mix separate narration, ducked background music and timed SFX into a new MP4 (the source render is preserved):
+
+```bash
+python studio/creative_director_cli.py mix-audio --video studio/output/lunaviko_3d_short.mp4 --narration studio/output/narration.wav --music studio/output/background_music.wav --effects studio/output/audio_effects.json --output studio/output/lunaviko_mixed.mp4
+```
+
+Review an Openverse candidate's known licence restrictions before creator approval:
+
+```bash
+python studio/creative_director_cli.py rights-review --candidate studio/output/openverse_candidate.json --creator-approved --output studio/output/rights_review.json
+```
+
+Packaging now includes an OTIO-shaped separate-track timeline and an objective media-quality report when the standard package command runs. Word-level viseme intervals remain estimates unless the supplied timing came from a real forced aligner; eSpeak NG estimates phoneme order within each word, not exact phoneme boundaries. A flattened video remains a flattened picture track.
