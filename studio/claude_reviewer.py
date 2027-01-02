@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5")
+DEFAULT_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-6")
 API_VERSION = os.environ.get("ANTHROPIC_VERSION", "2026-10-21")
 MAX_FILE_CHARS = 20_000
 MAX_TOTAL_CHARS = 60_000
