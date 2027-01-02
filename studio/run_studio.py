@@ -253,7 +253,8 @@ def main() -> None:
         run("studio/generate_art.py")
     memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",
                       "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]
-    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])
+    if args.episode_title:
+        memory_command.extend(["--episode-title", args.episode_title])
     run(*memory_command, stage_name="apply_project_memory")
     run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
