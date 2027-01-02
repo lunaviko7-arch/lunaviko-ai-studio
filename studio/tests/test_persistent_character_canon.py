@@ -78,6 +78,7 @@ class PersistentCharacterCanonTests(unittest.TestCase):
                 seed_character_registry(state, path)
             seed_character_registry(state, path, approve_identity_changes=True)
         self.assertEqual(state["characters"]["Hero"]["registry_profile"]["body_color"], [0.9, 0.1, 0.1])
+        self.assertIn("0.9", state["characters"]["Hero"]["appearance"])
 
 
 if __name__ == "__main__":
