@@ -210,6 +210,45 @@ def adapt_existing_pipeline(
     return project
 
 
+
+def production_project_to_shot_plan(project: dict) -> dict:
+    """Build the Blender renderer's established shot-plan shape from canonical data."""
+    summary = validate_production_project(project)
+    shots = []
+    for index, scene in enumerate(project["scenes"], start=1):
+        dialogue = scene.get("dialogue", [])
+        primary_line = dialogue[0] if dialogue else {}
+        action = scene.get("action", {})
+        start = float(scene.get("start_seconds", 0.0))
+        duration = float(scene["duration_seconds"])
+        shots.append({
+            "shot_id": scene["id"],
+            "scene_index": index,
+            "start_seconds": start,
+            "end_seconds": round(start + duration, 3),
+            "duration_seconds": duration,
+            "caption": scene["summary"],
+            "narration": str(primary_line.get("text", "")),
+            "speaker_id": primary_line.get("speaker_id"),
+            "dialogue_text": str(primary_line.get("text", "")),
+            "camera": dict(scene.get("camera") or {}),
+            "character_motion": str(action.get("description", "")),
+            "motion_preset": str(action.get("preset", "gentle_idle")),
+            "motion_target": str(action.get("target", "both")),
+            "visual_prompt": str(scene.get("visual_prompt", "")),
+            "action_beat": bool(scene.get("action_beat", False)),
+        })
+    return {
+        "schema_version": 1,
+        "title": project["project"]["title"],
+        "idea": project.get("series", {}).get("title", project["project"]["title"]),
+        "video_format": project["project"].get("format", "shorts"),
+        "fps": project["project"].get("fps", 24),
+        "total_duration_seconds": summary["duration_seconds"],
+        "shot_count": len(shots),
+        "shots": shots,
+    }
+
 def write_production_project(project: dict, destination: str | Path) -> Path:
     """Atomically write a validated canonical project JSON."""
     validate_production_project(project)
