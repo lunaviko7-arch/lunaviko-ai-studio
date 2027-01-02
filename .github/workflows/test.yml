@@ -60,6 +60,13 @@ jobs:
           mkdir -p studio/output
           python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/ci_blender_smoke.mp4
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/ci_blender_smoke.mp4
+      - name: Upload the rendered vertical preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaviko-first-vertical-preview
+          path: studio/output/ci_blender_smoke.mp4
+          if-no-files-found: error
+          retention-days: 7
 
   sculta-smoke:
     runs-on: ubuntu-latest
