@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 HYPERFRAMES_VERSION = os.environ.get("LUNAVIKO_HYPERFRAMES_VERSION", "0.10.85")
 
 def node_version_supported(version: str) -> bool:
-    match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?", version.strip())
+    match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", version.strip())
     if not match:
         return False
     major, minor, _patch = map(int, match.groups())
