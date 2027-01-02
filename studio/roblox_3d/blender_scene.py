@@ -615,8 +615,11 @@ def main():
         valid_png = frame_path.is_file() and frame_path.stat().st_size > 1024
         if valid_png:
             try:
-                valid_png = frame_path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-            except OSError:
+                with frame_path.open("rb") as checkpoint:
+                    valid_png = checkpoint.read(8) == b"\x89PNG\r\n\x1a\n"
+                    checkpoint.seek(-12, 2)
+                    valid_png = valid_png and checkpoint.read(12) == b"\x00\x00\x00\x00IEND\xaeB`\x82"
+            except (OSError, ValueError):
                 valid_png = False
         if valid_png:
             continue
