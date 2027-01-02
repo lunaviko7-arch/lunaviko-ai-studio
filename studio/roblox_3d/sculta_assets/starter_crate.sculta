@@ -1,0 +1,4 @@
+# Simple solid wooden crate prop for the LUNAVIKO Roblox-style story pipeline.
+# Dimensions are interpreted in millimetres by the integration runner.
+crate = box(120, 80, 60)
+  | mat("warm_wood", color=(0.48, 0.26, 0.12), metallic=0.0)
