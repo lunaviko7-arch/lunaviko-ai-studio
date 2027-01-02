@@ -578,13 +578,23 @@ def main():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.camera = wide_camera if not args.shot_plan else scene.camera
-    # Apply eased Bezier interpolation to all keyed motion for smooth starts/stops.
+    # Ease character and camera motion, then keep eyelid scale curves stepped.
+    # Bezier easing on blinks makes eyelids drift slowly instead of closing crisply.
     for action in bpy.data.actions:
         for curve in getattr(action, "fcurves", []):
             for point in curve.keyframe_points:
                 point.interpolation = "BEZIER"
                 point.handle_left_type = "AUTO_CLAMPED"
                 point.handle_right_type = "AUTO_CLAMPED"
+    for obj in bpy.data.objects:
+        if not (obj.name.endswith("_left_eye") or obj.name.endswith("_right_eye")):
+            continue
+        animation = getattr(obj, "animation_data", None)
+        action = getattr(animation, "action", None) if animation else None
+        for curve in getattr(action, "fcurves", []) if action else []:
+            if curve.data_path == "scale":
+                for point in curve.keyframe_points:
+                    point.interpolation = "CONSTANT"
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
     print(f"[LUNAVIKO 3D] Quality preset: {args.quality} ({scene.render.resolution_x}x{scene.render.resolution_y}); cinematic lighting, tracking camera, smooth keyframes and motion blur enabled.")
