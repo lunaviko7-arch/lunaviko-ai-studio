@@ -283,6 +283,19 @@ class PipelineTests(unittest.TestCase):
         captioned = create_video.caption_frame(first, "A LITTLE ROBOT RUNS", 0.4)
         self.assertIsNotNone(ImageChops.difference(first, captioned).getbbox())
 
+    def test_caption_layout_keeps_long_unbroken_text_inside_small_frame(self):
+        frame = Image.new("RGB", (160, 90), (0, 0, 0))
+        caption = "SUPERCALIFRAGILISTICEXPIALIDOCIOUS" * 3
+        rendered = create_video.caption_frame(frame, caption, 0.5)
+        self.assertEqual(rendered.size, frame.size)
+        bounds = ImageChops.difference(frame, rendered).getbbox()
+        self.assertIsNotNone(bounds)
+        left, top, right, bottom = bounds
+        self.assertGreaterEqual(left, 0)
+        self.assertLessEqual(right, frame.width)
+        self.assertGreaterEqual(top, 0)
+        self.assertLessEqual(bottom, frame.height)
+
     def test_camera_motion_is_bounded_and_directionally_distinct(self):
         import numpy as np
         pixels = np.zeros((96, 64, 3), dtype=np.uint8)
