@@ -97,6 +97,13 @@ class ThreeDShortTests(unittest.TestCase):
             with self.subTest(setting=setting):
                 self.assertIn(setting, source)
 
+    def test_blink_curves_override_global_bezier_easing(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn('obj.name.endswith("_left_eye")', source)
+        self.assertIn('obj.name.endswith("_right_eye")', source)
+        self.assertIn('point.interpolation = "CONSTANT"', source)
+        self.assertIn('if curve.data_path == "scale":', source)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])
