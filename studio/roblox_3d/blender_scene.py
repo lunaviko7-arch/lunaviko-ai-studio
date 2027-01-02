@@ -657,7 +657,6 @@ def main():
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
                 animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
         print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
-        apply_motion_easing()
     else:
         # Keep template wave/face cues out of story-driven shots so they cannot
         # overwrite dialogue mouth keyframes or intentional character actions.
@@ -675,6 +674,7 @@ def main():
         ):
             marker = scene.timeline_markers.new(name, frame=frame)
             marker.camera = camera
+    apply_motion_easing()
     # Cinematic depth layers: foreground foliage, mid-ground performers, distant forest.
     foreground_leaf = material("Foreground leaf", (0.16, 0.29, 0.10))
     for x, z, size in ((-3.2, 1.9, 1.0), (3.1, 2.3, 0.85)):
