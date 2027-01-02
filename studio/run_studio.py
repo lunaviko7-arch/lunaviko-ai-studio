@@ -109,7 +109,11 @@ def main() -> None:
     parser.add_argument("--idea", required=True, help="One-sentence original story idea")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
     parser.add_argument("--length", choices=("short", "long"), default="short")
-    parser.add_argument("--voice", default="en-us")
+    parser.add_argument("--voice", default="en-us", help="eSpeak voice name (used when --tts-provider espeak).")
+    parser.add_argument("--tts-provider", choices=("espeak", "edge"), default="espeak", help="Optional online Edge TTS; eSpeak remains the offline default.")
+    parser.add_argument("--whisper-check", action="store_true", help="Opt in to local Whisper transcription validation (downloads the selected model on first use).")
+    parser.add_argument("--whisper-model", choices=("tiny", "base", "small", "medium"), default="tiny")
+    parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
@@ -170,14 +174,28 @@ def main() -> None:
             "--format", args.format, "--length", args.length)
         run("studio/generate_art.py")
     run("studio/check_story.py")
-    run("studio/generate_narration.py", "--voice", args.voice, optional=True)
+    if args.tts_provider == "edge":
+        tts_ok = run("studio/generate_narration_edge.py", optional=True)
+        if not tts_ok:
+            record_stage("narration_provider", "fallback", "Edge TTS unavailable; retrying with offline eSpeak.")
+            run("studio/generate_narration.py", "--voice", args.voice, optional=True)
+    else:
+        run("studio/generate_narration.py", "--voice", args.voice, optional=True)
     if not (OUTPUT / "narration.wav").is_file():
         record_stage("narration", "skipped", "No narration WAV was produced; review the pipeline log.")
     else:
         record_stage("narration", "completed", "Narration WAV created.")
     run("studio/generate_music.py")
     run("studio/generate_subtitles.py")
+    if args.whisper_check:
+        run("studio/validate_narration_whisper.py", "--model", args.whisper_model, optional=True)
+    else:
+        record_stage("whisper_validation", "skipped", "Opt in with --whisper-check; no model downloaded.")
     run("studio/create_video.py")
+    if args.renderer == "hyperframes":
+        run("studio/render_hyperframes.py", optional=True)
+    else:
+        record_stage("hyperframes_renderer", "skipped", "FFmpeg renderer selected; use --renderer hyperframes to try the optional alternate.")
     run("studio/prepare_publish.py")
     run("studio/package_output.py")
 
