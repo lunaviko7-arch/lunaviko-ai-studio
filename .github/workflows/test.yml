@@ -40,6 +40,22 @@ jobs:
           assert not missing, f"Colab setup is missing required steps: {missing}"
           print("Colab notebook JSON, repository bootstrap, dependency checks, and GPU guard are valid.")
           PY
+      - name: Validate dedicated GPU runner notebook
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("studio/LUNAVIKO_GPU_Runner.ipynb")
+          notebook = json.loads(path.read_text(encoding="utf-8"))
+          cells = notebook.get("cells", [])
+          assert notebook.get("nbformat") == 4 and cells, "GPU runner notebook is not a valid nbformat 4 notebook."
+          code = "\\n".join("".join(cell.get("source", [])) for cell in cells if cell.get("cell_type") == "code")
+          required = ["fix/pipeline-hardening-pass-2", "studio/requirements.txt", "studio/requirements-ai.txt", "torch.cuda.is_available()", "TASK =", "3d_preview", "ai_short", "--blender-3d"]
+          missing = [item for item in required if item not in code]
+          assert not missing, f"GPU runner is missing required controls: {missing}"
+          assert "http.server" not in code and "ngrok" not in code, "GPU runner must not expose a public server or tunnel."
+          print("Dedicated GPU runner notebook structure, fixed tasks, 3D AI mode and safety checks are valid.")
+          PY
       - name: Compile one-prompt and AI generation scripts
         run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py studio/generate_narration_edge.py studio/generate_narration.py studio/voice_profiles.py studio/validate_narration_whisper.py studio/render_hyperframes.py studio/package_output.py studio/creator_business.py studio/creator_business_plus.py studio/creator_business_cli.py studio/production_project.py studio/preproduction.py studio/export_story_preproduction.py studio/assistant/assistant_core.py studio/assistant_cli.py studio/generate_3d_short.py studio/roblox_3d/blender_scene.py
       - name: Run pipeline tests
