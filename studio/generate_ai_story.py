@@ -40,7 +40,8 @@ def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[s
         cleaned_topics = [str(topic).strip()[:120] for topic in trend_topics if str(topic).strip()][:10]
         if cleaned_topics:
             trend_block = ("\nCurrent public trend signals (broad inspiration only):\n- " + "\n- ".join(cleaned_topics) + "\n")
-    performance_block = f"\\n{performance_guidance}\\n" if performance_guidance else ""\n    return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
+    performance_block = f"\n{performance_guidance}\n" if performance_guidance else ""
+    return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
 {idea}
 {trend_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
@@ -187,7 +188,8 @@ def main() -> None:
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--output", default=str(ROOT / "story.json"))
-    parser.add_argument("--trend-brief", default=None, help="Optional JSON brief from discover_trends.py")\n    parser.add_argument("--performance-insights", default=None, help="Optional local JSON insights from performance_learning.py")
+    parser.add_argument("--trend-brief", default=None, help="Optional JSON brief from discover_trends.py")
+    parser.add_argument("--performance-insights", default=None, help="Optional local JSON insights from performance_learning.py")
     args = parser.parse_args()
     trend_topics, trend_sources = [], []
     if args.trend_brief:
@@ -198,7 +200,15 @@ def main() -> None:
             trend_sources = brief.get("sources", [])
         else:
             print(f"Trend brief not found; continuing with the original idea only: {brief_path}")
-    performance_guidance = ""\n    if args.performance_insights:\n        insights_path = Path(args.performance_insights)\n        if insights_path.is_file():\n            from performance_learning import build_story_guidance\n            performance_guidance = build_story_guidance(json.loads(insights_path.read_text(encoding="utf-8")))\n        else:\n            print(f"Performance insights not found; continuing without them: {insights_path}")\n    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources, performance_guidance)
+    performance_guidance = ""
+    if args.performance_insights:
+        insights_path = Path(args.performance_insights)
+        if insights_path.is_file():
+            from performance_learning import build_story_guidance
+            performance_guidance = build_story_guidance(json.loads(insights_path.read_text(encoding="utf-8")))
+        else:
+            print(f"Performance insights not found; continuing without them: {insights_path}")
+    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources, performance_guidance)
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
