@@ -44,6 +44,17 @@ def stage_artifacts(stage: str) -> list[Path]:
         "generate_3d_short": [OUTPUT / "lunaviko_3d_short.mp4"],
         "blender_3d_renderer": [OUTPUT / "lunaviko_3d_short.mp4"],
         "apply_project_memory": [ROOT / "story.json", OUTPUT / "project_memory.json"],
+        "seed_project_memory": [OUTPUT / "project_memory.json"],
+        "preproduction_exports": [
+            OUTPUT / "preproduction" / "shot_list.json",
+            OUTPUT / "preproduction" / "storyboard_panels.json",
+            OUTPUT / "preproduction" / "animatic_timeline.json",
+        ],
+        "check_story": [ROOT / "story.json"],
+        "narration_edge": [OUTPUT / "narration.wav"],
+        "narration_espeak": [OUTPUT / "narration.wav"],
+        "whisper_validation": [OUTPUT / "whisper_validation.json"],
+        "hyperframes_renderer": [OUTPUT / "lunaviko_hyperframes.mp4"],
     }
     if stage in {"generate_art", "generate_ai_art"}:
         try:
@@ -258,6 +269,18 @@ def main() -> None:
         trend_ok = run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
         if not trend_ok:
             record_stage("trend_inspiration", "skipped", "Trend sources unavailable; original idea remains the source.")
+    seed_command = [
+        "studio/apply_project_memory.py", "--state", str(OUTPUT / "project_memory.json"),
+        "--seed-only",
+    ]
+    run(*seed_command, stage_name="seed_project_memory")
+    memory_command = [
+        "studio/apply_project_memory.py", "--story", "studio/story.json",
+        "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id,
+    ]
+    if args.episode_title:
+        memory_command.extend(["--episode-title", args.episode_title])
+
     if args.ai:
         story_command = ["studio/generate_ai_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length,
@@ -268,6 +291,7 @@ def main() -> None:
         if args.trend_aware and trend_brief.is_file():
             story_command.extend(["--trend-brief", str(trend_brief)])
         run(*story_command)
+        run(*memory_command, stage_name="apply_project_memory")
         run("studio/generate_ai_art.py", "--model", args.image_model)
         if not args.no_animation:
             animation_ok = run(
@@ -289,12 +313,8 @@ def main() -> None:
         if args.reference_premise:
             offline_story_command.extend(["--reference-premise", args.reference_premise])
         run(*offline_story_command)
+        run(*memory_command, stage_name="apply_project_memory")
         run("studio/generate_art.py")
-    memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",
-                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]
-    if args.episode_title:
-        memory_command.extend(["--episode-title", args.episode_title])
-    run(*memory_command, stage_name="apply_project_memory")
     run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
     run("studio/check_story.py")
