@@ -20,6 +20,11 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Added an offline-first Creative Director helper module for easing curves, motion-profile metadata, scene-aware candidate ranking, Openverse audio metadata discovery, frame-indexed audio cue timing, original procedural WAV effects, advisory creative review, and separate-track OTIO-shaped timeline export.
 - Added a CLI for those helper workflows, unit tests for core functions, and README usage examples.
 - Added bounded environment presets and frame-timed environment keyframes, plus a canon conflict detector and approval-gated snapshot update helper; both are exposed through the CLI and covered by tests.
+- Added local eSpeak NG phonemization for timestamped words, IPA/ARPABET-to-viseme mapping, optional viseme JSON input to the Blender launcher, and mouth-jaw keyframe application. Phoneme order is estimated within each supplied word interval; exact phoneme boundaries still require a forced aligner.
+- Added objective media inspection for full decode, portrait orientation, black/frozen intervals, audio levels, stream presence, and subtitle cue bounds; added sidechain-ducked narration/music/SFX mixing with a limiter.
+- Added a known-licence constraint review for Openverse candidates, with explicit creator approval and manual source-page review gates.
+- Integrated environment lighting/world-colour keyframes into Blender, optional viseme/environment files into the launcher, and OTIO editable-track plus media-quality reports into the review package.
+- Added tests and CLI documentation for these workflows.
 - These are foundations only. The new motion profiles do not yet drive a complete advanced Blender rig; Openverse results are not automatically downloaded or rights-approved; procedural SFX are simple synthesized tones; and OTIO output still requires validation in a target editor. Full multi-episode canon persistence, advanced phoneme/viseme lip-sync, and render-based quality review remain future work.
 - GitHub Actions must pass, and rendered motion/audio/editable-project outputs must be reviewed before any feature is considered production-ready.
 
