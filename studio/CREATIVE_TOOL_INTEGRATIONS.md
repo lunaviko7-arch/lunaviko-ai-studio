@@ -11,7 +11,7 @@ They are not auto-installed, auto-enabled or allowed to publish content.
 | [REA Video](https://github.com/JuneYaooo/rea-video) | Optional CLI adapter | Breaks down a permitted reference video into a report and shot evidence. The adapter uses deterministic mode; it does not enable a paid VLM or optional ASR. |
 | [Video Shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Read-only recipe bridge | Searches recipe Markdown in a local checkout and exports a scene handoff. Its React/Remotion demos are not executed or substituted for Blender. |
 | [HyperFrames](https://github.com/heygen-com/hyperframes) | Existing optional renderer, now enhanced | Builds the 2D overlay/caption composition and keeps an editable HTML project. |
-| [GSAP](https://github.com/greensock/GSAP) | Active in HyperFrames compositions | Adds finite, seekable fades, scale easing and caption motion. It does not replace Blender's character rig animation. |
+| [GSAP](https://github.com/greensock/GSAP) | Active in HyperFrames compositions | Adds finite, seekable scene crossfades, scale easing and caption motion. It does not replace Blender's character rig animation. |
 | [Earshot](https://github.com/Leonxlnx/earshot) | Optional CLI adapter | Makes procedural sound effects on CPU; it does not generate narration or a full music track. |
 
 ## Commands

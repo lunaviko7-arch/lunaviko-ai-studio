@@ -135,20 +135,25 @@ const timeline = gsap.timeline({ paused: true });
 document.querySelectorAll(".scene").forEach((element) => {
   const start = Number(element.dataset.start || 0);
   const duration = Number(element.dataset.duration || 1);
+  const transition = Math.min(0.4, duration * 0.25);
   timeline.fromTo(
     element,
     { autoAlpha: 0, scale: 1.025 },
-    { autoAlpha: 1, scale: 1, duration: 0.55, ease: "power2.out" },
+    { autoAlpha: 1, scale: 1, duration: transition, ease: "power2.out" },
     start
   );
-  if (duration > 0.75) {
+  if (duration > transition) {
     timeline.to(
       element,
-      { autoAlpha: 0, duration: 0.24, ease: "power1.in" },
-      Math.max(start, start + duration - 0.24)
+      { autoAlpha: 0, duration: transition, ease: "power1.in" },
+      Math.max(start, start + duration - transition)
     );
   }
 });
+const compositionDuration = Number(document.querySelector("#root")?.dataset.duration || 0);
+if (compositionDuration > 0) {
+  timeline.to({}, { duration: compositionDuration }, 0);
+}
 document.querySelectorAll(".caption").forEach((element) => {
   const start = Number(element.dataset.start || 0);
   const duration = Number(element.dataset.duration || 1);
@@ -235,9 +240,15 @@ def main() -> None:
         shutil.copy2(image_path, target)
         duration = durations[index - 1] if durations else default_duration
         caption = html.escape(str(scene.get("caption", "")), quote=True)
+        # Start each incoming image slightly early so GSAP can crossfade it
+        # over the outgoing image without a blank interval. Captions keep their
+        # original narration-aligned timings.
+        transition_overlap = min(0.4, duration * 0.25) if index > 1 else 0.0
+        image_start = max(0.0, cursor - transition_overlap)
+        image_duration = duration + transition_overlap
         clips.append(
             f'<img id="scene-{index}" class="clip scene" src="assets/{target.name}" alt="Scene {index}" '
-            f'data-start="{cursor:.3f}" data-duration="{duration:.3f}" data-track-index="0">'
+            f'data-start="{image_start:.3f}" data-duration="{image_duration:.3f}" data-track-index="0">'
         )
         if caption:
             clips.append(
