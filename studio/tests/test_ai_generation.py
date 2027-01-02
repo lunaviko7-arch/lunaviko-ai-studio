@@ -100,6 +100,27 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("never copy a trend title", trend_prompt)
 
 
+    def test_ai_story_prompt_honours_selected_visual_style(self):
+        watercolor = generate_ai_story.build_prompt(
+            "A clockmaker finds a hidden moon",
+            "shorts",
+            "short",
+            visual_style="watercolor",
+        )
+        self.assertIn("soft watercolor animation", watercolor)
+        self.assertIn("characters that fit the selected visual style", watercolor)
+        self.assertNotIn("blocky 3D game-avatar", watercolor)
+        self.assertNotIn("Do not make flat 2D storybook art", watercolor)
+
+        pixel = generate_ai_story.build_prompt(
+            "A clockmaker finds a hidden moon",
+            "landscape",
+            "long",
+            visual_style="pixel_art",
+        )
+        self.assertIn("original high-resolution pixel-art animation", pixel)
+        self.assertIn("landscape", pixel)
+
     def test_scene_art_prompt_repeats_character_identity_guide(self):
         story = {
             "character_bible": [
