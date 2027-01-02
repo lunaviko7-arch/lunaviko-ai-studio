@@ -12,13 +12,13 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Story JSON conversion into timed camera shots, with optional per-scene duration alignment from `narration_timing.json`.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
 - Quality presets: premium 1080 × 1920 at 24 fps (default) and preview 720 × 1280.
-- H.264 MP4 output with ffprobe validation. Optional narration/music mux uses FFmpeg; available SRT subtitles are muxed as a selectable text track, and audio presence is checked when narration is supplied. No upload or publishing.
+- Blender renders temporary PNG frames, then FFmpeg encodes an H.264 MP4; this avoids Blender 5's removed legacy FFMPEG output setting. The launcher validates the MP4 with ffprobe. Optional narration/music mux uses FFmpeg; available SRT subtitles are muxed as a selectable text track, and audio presence is checked when narration is supplied. No upload or publishing.
 
 These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
 ## Requirements
 
-Install Blender and FFmpeg (including `ffprobe`) with command-line executables on PATH. A GPU is recommended for the premium preset; preview is faster on limited hardware.
+Install Blender and FFmpeg (including `ffprobe`) with command-line executables on PATH. On headless Linux/Colab, also install the EGL/OpenGL runtime libraries (`libegl1` and `libgl1`) required by the Blender package. A GPU is recommended for the premium preset; preview is faster on limited hardware.
 
 ## Run
 
