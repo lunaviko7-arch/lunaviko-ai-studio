@@ -51,13 +51,43 @@ def sphere(name, location, scale, mat):
     bpy.ops.object.shade_smooth()
     return obj
 
+def parent_keep_transform(obj, parent):
+    """Parent an object without changing its world-space placement."""
+    world = obj.matrix_world.copy()
+    obj.parent = parent
+    obj.matrix_world = world
+
+
 def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
-    cube(prefix + "_body", (x, 0, 1.65), (0.95, 0.52, 1.05), body_mat)
-    cube(prefix + "_head", (x, -0.015, 2.55), (1.05, 0.62, 0.92), skin_mat, 0.13)
-    cube(prefix + "_left_arm", (x - 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x, 0, 0))
+    root = bpy.context.object
+    root.name = prefix + "_root"
+
+    body = cube(prefix + "_body", (x, 0, 1.65), (0.95, 0.52, 1.05), body_mat)
+    head = cube(prefix + "_head", (x, -0.015, 2.55), (1.05, 0.62, 0.92), skin_mat, 0.13)
+
+    # Limb pivots form a simple reusable hierarchy for gait and gestures.
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + 0.62, 0, 2.15))
+    arm_pivot = bpy.context.object
+    arm_pivot.name = prefix + "_right_arm_pivot"
     arm = cube(prefix + "_right_arm", (x + 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
-    cube(prefix + "_left_leg", (x - 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
-    cube(prefix + "_right_leg", (x + 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
+    parent_keep_transform(arm, arm_pivot)
+
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x - 0.62, 0, 2.15))
+    left_arm_pivot = bpy.context.object
+    left_arm_pivot.name = prefix + "_left_arm_pivot"
+    left_arm = cube(prefix + "_left_arm", (x - 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
+    parent_keep_transform(left_arm, left_arm_pivot)
+
+    leg_pivots = []
+    for side, offset in (("left", -0.24), ("right", 0.24)):
+        bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + offset, 0.02, 1.15))
+        pivot = bpy.context.object
+        pivot.name = prefix + "_" + side + "_leg_pivot"
+        leg = cube(prefix + "_" + side + "_leg", (x + offset, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
+        parent_keep_transform(leg, pivot)
+        leg_pivots.append(pivot)
+
     eyes = []
     brows = []
     for side, offset in (("left", -0.23), ("right", 0.23)):
@@ -66,15 +96,16 @@ def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
         brow = cube(prefix + "_" + side + "_brow", (x + offset, -0.35, 2.79), (0.17, 0.045, 0.045), eye_mat, 0.018)
         brows.append(brow)
     mouth = cube(prefix + "_mouth", (x, -0.355, 2.34), (0.24, 0.045, 0.07), eye_mat, 0.025)
-    # A small accessory/hair tuft supplies a readable secondary-motion element.
     tuft = cube(prefix + "_hair_tuft", (x, -0.02, 3.04), (0.22, 0.38, 0.18), accent_mat, 0.06)
-    # A separate shoulder pivot gives a simple readable wave gesture.
-    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + 0.62, 0, 2.15))
-    pivot = bpy.context.object
-    pivot.name = prefix + "_wave_pivot"
-    arm.parent = pivot
-    arm.matrix_parent_inverse = pivot.matrix_world.inverted()
-    return pivot, mouth, eyes, brows, tuft
+
+    # Keep the body assembly under one movable character root.
+    for obj in (body, head, *eyes, *brows, mouth, tuft):
+        parent_keep_transform(obj, root)
+    parent_keep_transform(arm_pivot, root)
+    parent_keep_transform(left_arm_pivot, root)
+    for pivot in leg_pivots:
+        parent_keep_transform(pivot, root)
+    return root, arm_pivot, left_arm_pivot, leg_pivots, mouth, eyes, brows, tuft
 
 def animate_wave(pivot, end_frame, start_frame=1):
     for frame, angle in ((start_frame, 0), (start_frame + 12, -62),
@@ -112,6 +143,47 @@ def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
                              (start_frame + 20, 0), (end_frame, 0)):
             brow.rotation_euler[1] = math.radians(angle)
             brow.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+
+def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame, end_frame, preset="walk", phase=0):
+    """Animate reusable block-character pivots for idle, walk, run and point beats."""
+    preset = str(preset or "gentle_idle").lower().replace("-", "_").replace(" ", "_")
+    if preset not in {"walk", "run", "point", "react", "gentle_idle", "idle"}:
+        preset = "gentle_idle"
+    if preset in {"walk", "run"}:
+        stride = 24 if preset == "walk" else 38
+        step = 12 if preset == "walk" else 8
+        swing = 24 if preset == "walk" else 38
+        frame = start_frame
+        while frame <= end_frame:
+            cycle = (frame - start_frame + phase) / step * math.tau
+            leg_angle = math.sin(cycle) * math.radians(stride)
+            arm_angle = math.sin(cycle + math.pi) * math.radians(swing)
+            for pivot, angle in zip(leg_pivots, (leg_angle, -leg_angle)):
+                pivot.rotation_euler[0] = angle
+                pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
+            right_arm.rotation_euler[0] = arm_angle
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            left_arm.rotation_euler[0] = -arm_angle
+            left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            root.location.x = root.location.x + (0.012 if preset == "run" else 0.006)
+            root.keyframe_insert(data_path="location", frame=frame)
+            frame += 3
+        for pivot in (right_arm, left_arm, *leg_pivots):
+            pivot.rotation_euler = (0, 0, 0)
+            pivot.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+    elif preset == "point":
+        for frame, angle in ((start_frame, 0), (start_frame + 8, math.radians(-55)),
+                             (end_frame, math.radians(-55))):
+            right_arm.rotation_euler[1] = angle
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+    elif preset == "react":
+        for frame, angle in ((start_frame, 0), (start_frame + 5, math.radians(-24)),
+                             (start_frame + 11, math.radians(12)), (end_frame, 0)):
+            right_arm.rotation_euler[1] = angle
+            left_arm.rotation_euler[1] = -angle
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 
 def animate_secondary_motion(tuft, end_frame, phase=0):
@@ -182,8 +254,8 @@ def main():
 
     hero_id = str(hero_profile.get("id", "LunaHero"))
     friend_id = str(friend_profile.get("id", "StoryFriend"))
-    hero_pivot, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
-    friend_pivot, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
+    hero_root, hero_pivot, hero_left_arm, hero_legs, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
+    friend_root, friend_pivot, friend_left_arm, friend_legs, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
     animate_wave(hero_pivot, scene.frame_end, 1)
     animate_wave(friend_pivot, scene.frame_end, 18)
     animate_face(hero_id, hero_mouth, hero_eyes, hero_brows, scene.frame_end, 1)
@@ -278,8 +350,18 @@ def main():
             camera_id = shot.get("camera", {}).get("id", "wide")
             camera = camera_by_id.get(camera_id, wide_camera)
             frame = max(1, round(float(shot.get("start_seconds", 0)) * scene.render.fps) + 1)
+            end_frame = min(scene.frame_end, max(frame + 1, round(float(shot.get("end_seconds", args.duration)) * scene.render.fps)))
             marker = scene.timeline_markers.new(f"{shot_index:02d}_{shot.get('shot_id', 'SHOT')}", frame=frame)
             marker.camera = camera
+            motion = str(shot.get("motion_preset") or "gentle_idle").lower()
+            description = str(shot.get("character_motion") or "").lower()
+            if motion in {"", "gentle_idle", "idle"}:
+                if "run" in description: motion = "run"
+                elif "walk" in description: motion = "walk"
+                elif "point" in description: motion = "point"
+                elif "react" in description or "surprise" in description: motion = "react"
+            animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
+            animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
         print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
     else:
         total_frames = scene.frame_end
