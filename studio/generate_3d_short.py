@@ -20,7 +20,7 @@ from production_contract import (
     write_production_project,
 )
 
-QUALITY_PRESETS = {"preview": (720, 1280), "premium": (1080, 1920)}
+QUALITY_PRESETS = {"preview": (450, 800), "premium": (1080, 1920)}
 
 
 def build_command(blender: str, idea: str, output: Path, duration: int,
