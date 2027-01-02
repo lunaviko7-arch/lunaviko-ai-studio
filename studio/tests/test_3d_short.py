@@ -12,7 +12,8 @@ import generate_3d_short
 class ThreeDShortTests(unittest.TestCase):
     def test_command_keeps_arguments_separate(self):
         command = generate_3d_short.build_command(
-            "/usr/bin/blender", "A robot finds a map", Path("output/test.mp4"), 12
+            "/usr/bin/blender", "A robot finds a map", Path("output/test.mp4"), 12,
+            generate_3d_short.SCENE.parent / "characters.json"
         )
         self.assertEqual(command[0], "/usr/bin/blender")
         self.assertIn("--background", command)
