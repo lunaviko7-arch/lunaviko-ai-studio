@@ -9,10 +9,8 @@ import json
 import os
 import subprocess
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
 
 
 ALLOWED_TASKS = {"tests", "3d_preview", "ai_short"}
@@ -85,7 +83,7 @@ def run_task(repo: str | Path, task: str, idea: str, confirm_ai: bool = False) -
     output_root = root / "studio" / "output"
     run_root = output_root / "task_runs"
     _mark_abandoned_runs(run_root)
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run_dir = run_root / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     log_path = run_dir / "run.log"
