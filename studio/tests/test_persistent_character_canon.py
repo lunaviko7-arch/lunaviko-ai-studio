@@ -47,6 +47,7 @@ class PersistentCharacterCanonTests(unittest.TestCase):
                 seed_character_registry(state, path)
             self.assertEqual(state["characters"]["Friend"]["registry_status"], "active")
             seed_character_registry(state, path, approve_identity_changes=True)
+            seed_character_registry(state, path)  # Retired canon should not block later episodes.
         self.assertEqual(state["characters"]["Friend"]["registry_status"], "retired")
 
     def test_approved_character_id_change_retires_old_record(self):
