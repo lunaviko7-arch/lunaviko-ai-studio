@@ -17,7 +17,7 @@ NUMERIC_FIELDS = (
     "views", "likes", "comments", "shares", "impressions",
     "average_view_duration_seconds", "video_duration_seconds",
     "stayed_to_watch_percent", "average_percentage_viewed",
-    "subscribers_gained",
+    "impressions_click_through_rate_percent", "subscribers_gained",
 )
 CREATIVE_FIELDS = (
     "hook_type", "story_theme", "pacing", "visual_style", "caption_style",
@@ -25,11 +25,22 @@ CREATIVE_FIELDS = (
 MIN_GROUP_SIZE = 2
 
 
-def _number(value: Any) -> float | None:
+def _number(value: Any, *, duration: bool = False) -> float | None:
     if value is None or value == "":
         return None
+    raw = str(value).strip().replace(",", "")
+    if raw.endswith("%"):
+        raw = raw[:-1].strip()
     try:
-        number = float(value)
+        if duration and ":" in raw:
+            parts = [float(part) for part in raw.split(":")]
+            if not 2 <= len(parts) <= 3 or any(part < 0 for part in parts):
+                return None
+            number = 0.0
+            for part in parts:
+                number = number * 60 + part
+        else:
+            number = float(raw)
     except (TypeError, ValueError):
         return None
     return number if number >= 0 else None
@@ -38,7 +49,10 @@ def _number(value: Any) -> float | None:
 def normalise_video(row: dict[str, Any]) -> dict[str, Any]:
     item: dict[str, Any] = {}
     for key in NUMERIC_FIELDS:
-        item[key] = _number(row.get(key))
+        item[key] = _number(
+            row.get(key),
+            duration=key in ("average_view_duration_seconds", "video_duration_seconds"),
+        )
     for key in ("video_id", "title", "published_at", *CREATIVE_FIELDS):
         value = row.get(key)
         item[key] = str(value).strip()[:180] if value is not None else ""
@@ -85,7 +99,8 @@ def analyse_performance(rows: list[dict[str, Any]]) -> dict[str, Any]:
         }
 
     metrics = ("views", "engagement_rate_percent", "average_percentage_viewed",
-               "stayed_to_watch_percent", "subscribers_gained")
+               "stayed_to_watch_percent", "impressions_click_through_rate_percent",
+               "subscribers_gained")
     overall: dict[str, float] = {}
     for metric in metrics:
         values = [v[metric] for v in videos if v.get(metric) is not None]
