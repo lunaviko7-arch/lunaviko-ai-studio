@@ -37,8 +37,17 @@ def stage_artifacts(stage: str) -> list[Path]:
         "creative_tools": [OUTPUT / "creative_review.json"],
         "generate_3d_short": [OUTPUT / "lunaviko_3d_short.mp4"],
         "blender_3d_renderer": [OUTPUT / "lunaviko_3d_short.mp4"],
-        "apply_project_memory": [OUTPUT / "project_memory.json"],
+        "apply_project_memory": [ROOT / "story.json", OUTPUT / "project_memory.json"],
     }
+    if stage in {"generate_art", "generate_ai_art"}:
+        try:
+            story = json.loads((ROOT / "story.json").read_text(encoding="utf-8"))
+            scenes = story.get("scenes", [])
+            expected = [ROOT / scene["image"] for scene in scenes
+                        if isinstance(scene, dict) and isinstance(scene.get("image"), str)]
+            return expected or mapping.get(stage, [])
+        except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+            return mapping.get(stage, [])
     return mapping.get(stage, [])
 
 
