@@ -82,6 +82,7 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
             "action_beat": scene.get("action_beat") is True,
             "motion_preset": motion_preset,
+            "motion_target": str(scene.get("motion_target") or scene.get("character_id") or "both").strip(),
         })
         cursor = end
     return {
