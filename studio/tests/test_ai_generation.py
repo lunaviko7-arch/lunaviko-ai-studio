@@ -13,6 +13,7 @@ sys.path.insert(0, str(STUDIO))
 import generate_ai_story
 import generate_ai_art
 import generate_ai_animation
+import generate_narration
 import discover_trends
 import run_studio
 
@@ -155,6 +156,46 @@ class AIGenerationUnitTests(unittest.TestCase):
                 self.assertEqual(saved.size, (8, 8))
                 self.assertEqual(saved.getpixel((0, 0)), (0, 0, 255))
             self.assertFalse(target.with_name("scene1_generating.png").exists())
+
+    def test_narration_write_failure_preserves_previous_valid_wav(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            target = output / "narration.wav"
+            target.write_bytes(b"previous-valid-narration")
+            samples = generate_narration.array("h", [0, 100, -100, 0])
+            with unittest.mock.patch.object(
+                generate_narration.wave, "open",
+                side_effect=OSError("simulated WAV encoder failure")
+            ):
+                with self.assertRaisesRegex(OSError, "encoder failure"):
+                    generate_narration.write_narration_outputs(
+                        output, samples, 22050, {"scene_durations": [1.0]}
+                    )
+            self.assertEqual(target.read_bytes(), b"previous-valid-narration")
+            self.assertFalse((output / "narration_generating.wav").exists())
+            self.assertFalse((output / "narration_timing_generating.json").exists())
+
+    def test_narration_outputs_are_validated_and_written_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            samples = generate_narration.array("h", [0, 100, -100, 0])
+            timing = {"scene_durations": [1.0], "total_duration_seconds": 1.0}
+            audio_path, timing_path = generate_narration.write_narration_outputs(
+                output, samples, 22050, timing
+            )
+            channels, width, rate, frames = generate_narration.wav_info(audio_path)
+            self.assertEqual((channels, width, rate), (1, 2, 22050))
+            self.assertEqual(len(frames), 8)
+            self.assertEqual(json.loads(timing_path.read_text()), timing)
+            self.assertFalse((output / "narration_generating.wav").exists())
+
+    def test_narration_output_rejects_invalid_scene_timing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "scene durations"):
+                generate_narration.write_narration_outputs(
+                    Path(tmp), generate_narration.array("h", [0, 1]), 22050,
+                    {"scene_durations": [float("inf")]}
+                )
 
     def test_save_clip_rejects_empty_animation_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
