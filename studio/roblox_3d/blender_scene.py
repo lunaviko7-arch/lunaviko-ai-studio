@@ -124,15 +124,33 @@ def main():
     rim.data.size = 5
     aim(rim, (0, 0, 1.8))
 
-    bpy.ops.object.camera_add(location=(0, -10.8, 4.3))
-    camera = bpy.context.object
-    camera.data.lens = 35
-    aim(camera, (0, 0, 1.6))
-    scene.camera = camera
-    camera.location.x = -0.12
-    camera.keyframe_insert(data_path="location", frame=1)
-    camera.location.x = 0.12
-    camera.keyframe_insert(data_path="location", frame=scene.frame_end)
+    # Three real camera cuts make the vertical short feel like a sequence,
+    # rather than one static scene with a slow pan.
+    def add_camera(name, location, target, lens):
+        bpy.ops.object.camera_add(location=location)
+        camera = bpy.context.object
+        camera.name = name
+        camera.data.lens = lens
+        aim(camera, target)
+        return camera
+
+    wide_camera = add_camera("Camera_Wide_TwoShot", (0, -11.5, 4.2), (0, 0, 1.55), 42)
+    hero_camera = add_camera("Camera_Hero_CloseUp", (-1.05, -7.0, 3.25), (-0.85, 0, 2.15), 55)
+    friend_camera = add_camera("Camera_Friend_CloseUp", (1.2, -7.0, 3.25), (1.05, 0, 2.15), 55)
+
+    # Timeline camera markers create hard cuts at story-beat boundaries.
+    # Keep each shot long enough to read on a phone-sized screen.
+    total_frames = scene.frame_end
+    shot_two = max(2, round(total_frames * 0.34))
+    shot_three = max(shot_two + 1, round(total_frames * 0.68))
+    scene.camera = wide_camera
+    for name, frame, camera in (
+        ("01_WIDE_ESTABLISH", 1, wide_camera),
+        ("02_HERO_REACTION", shot_two, hero_camera),
+        ("03_FRIEND_REACTION", shot_three, friend_camera),
+    ):
+        marker = scene.timeline_markers.new(name, frame=frame)
+        marker.camera = camera
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
     scene.frame_set(1)
