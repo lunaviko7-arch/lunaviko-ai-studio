@@ -129,7 +129,11 @@ def inspect_media(video: str | Path, *, ffmpeg: str = "ffmpeg", ffprobe: str = "
                           "audio_codec": audio_stream.get("codec_name") if audio_stream else None,
                           "has_audio": bool(audio_stream)}
     report["checks"]["video_stream"] = {"status": "passed" if video_stream else "failed"}
-    report["checks"]["portrait"] = {"status": "passed" if video_stream and video_stream.get("height", 0) > video_stream.get("width", 0) else "warning"}
+    width = int(video_stream.get("width", 0)) if video_stream else 0
+    height = int(video_stream.get("height", 0)) if video_stream else 0
+    ratio_ok = height > 0 and width > 0 and abs((width / height) - (9 / 16)) <= 0.025
+    report["checks"]["portrait"] = {"status": "passed" if ratio_ok else "warning",
+                                    "expected_ratio": "9:16", "actual_ratio": round(width / height, 4) if height else None}
     report["checks"]["audio_stream"] = {"status": "passed" if audio_stream else "warning"}
     decode = subprocess.run([ffmpeg_path, "-v", "error", "-i", str(path), "-f", "null", "-"],
                             capture_output=True, text=True, timeout=180, check=False)
