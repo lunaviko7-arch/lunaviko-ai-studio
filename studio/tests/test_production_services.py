@@ -38,8 +38,9 @@ class ProductionServicesTests(unittest.TestCase):
                  "scenes": [{"visual_prompt": "A forest path"}]}
         apply_continuity_to_story(story, state)
         prompt = story["scenes"][0]["visual_prompt"]
-        self.assertIn("Blue hair", prompt)
-        self.assertIn("Find the map maker", prompt)
+        self.assertEqual(prompt, "A forest path")
+        self.assertIn("Blue hair", story["continuity_context"]["characters"]["hero"]["appearance"])
+        self.assertIn("Find the map maker", story["continuity_context"]["open_threads"])
         apply_continuity_to_story(story, state)
         self.assertEqual(prompt, story["scenes"][0]["visual_prompt"])
         update_state_from_story(state, {
@@ -48,6 +49,8 @@ class ProductionServicesTests(unittest.TestCase):
             "character_voice_profiles": [{"speaker_id": "character_1", "name": "Luna"}],
         }, episode_id="ep02")
         self.assertEqual(state["episodes"][-1]["episode_id"], "ep02")
+        self.assertEqual(state["characters"]["hero"]["outfit"], "Gold jacket")
+        self.assertEqual(state["characters"]["hero"]["appearance"], "Blue hair")
         self.assertIn("character_1", state["characters"])
 
     def test_duplicate_episode_rejected(self):
