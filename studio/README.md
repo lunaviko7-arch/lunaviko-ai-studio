@@ -173,6 +173,10 @@ Available broad visual treatments: `cinematic_3d`, `anime_inspired`, `manhwa_pan
 
 The `--format` option selects vertical Shorts or horizontal landscape output; `--length` selects a short or longer story. AI mode uses the local story model to generate the new story. The offline template mode records the premise/style and supplies styled scene prompts, but is a deterministic fallback rather than a full story-rewriting model. Visual style labels are broad visual categories; they do not guarantee every scene will render perfectly consistently.
 
+## Creative Director upgrades
+
+The staged plan for character identity locking, emotion-aware acting, smart cinematography, advanced lip-sync, timed sound design, automated quality inspection, dynamic environments, and story-universe continuity is documented in [`CREATIVE_DIRECTOR_UPGRADES.md`](CREATIVE_DIRECTOR_UPGRADES.md). This is a staged implementation plan; features remain subject to their stated tests and render-review gates.
+
 ## Integrated production architecture
 
 The ten connected production systems and their implementation gates are documented in [`INTEGRATED_PRODUCTION_SYSTEMS.md`](INTEGRATED_PRODUCTION_SYSTEMS.md). The shared versioned project contract and adapters live in `production_contract.py`; tests are in `tests/test_production_contract.py`. These are foundational architecture and validation components, not a claim that every production feature is complete.
