@@ -52,6 +52,18 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             command = generate_3d_short.build_command("/usr/bin/blender", "Story", output, 10, profiles, plan)
         self.assertEqual(command[-2:], ["--shot-plan", str(plan.resolve())])
 
+    def test_build_command_passes_optional_viseme_and_environment_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = generate_3d_short.build_command(
+                "/usr/bin/blender", "Story", root / "draft.mp4", 10,
+                root / "characters.json", quality="preview",
+                viseme_json=root / "visemes.json", environment_json=root / "environment.json",
+            )
+        self.assertIn("--viseme-json", command)
+        self.assertIn("--environment-json", command)
+        self.assertEqual(command[command.index("--quality") + 1], "preview")
+
     def test_main_converts_story_json_and_passes_plan_to_blender(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
