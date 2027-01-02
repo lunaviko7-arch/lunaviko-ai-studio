@@ -18,3 +18,25 @@ The first milestone is a working local planner and optional Ollama adapter. It i
 4. Explicitly approve the exact plan before rendering.
 
 No API key is required for offline mode. Do not put credentials in project memory or source files.
+
+## Try the planner
+
+From the repository root:
+
+```bash
+python studio/assistant_cli.py --idea "A tiny robot helps a lost kitten"
+```
+
+This creates a structured offline plan and saves it to the local SQLite history. To use a local Ollama model instead:
+
+```bash
+python studio/assistant_cli.py --idea "A tiny robot helps a lost kitten" --provider ollama --ollama-model qwen2.5:3b
+```
+
+The first command does not render a video. Rendering requires both explicit flags after reviewing the exact plan:
+
+```bash
+python studio/assistant_cli.py --idea "A tiny robot helps a lost kitten" --render --approve-render
+```
+
+The render command invokes only the existing `studio/run_studio.py` pipeline. It does not upload or publish anything. Ollama must already be installed, running locally, and have the selected model available.
