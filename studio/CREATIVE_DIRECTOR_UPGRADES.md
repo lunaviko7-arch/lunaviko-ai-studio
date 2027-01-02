@@ -19,6 +19,7 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Added story-intent camera selection, adjacent preset variation, and deterministic motion-polish metadata to generated shot plans.
 - Added an offline-first Creative Director helper module for easing curves, motion-profile metadata, scene-aware candidate ranking, Openverse audio metadata discovery, frame-indexed audio cue timing, original procedural WAV effects, advisory creative review, and separate-track OTIO-shaped timeline export.
 - Added a CLI for those helper workflows, unit tests for core functions, and README usage examples.
+- Added bounded environment presets and frame-timed environment keyframes, plus a canon conflict detector and approval-gated snapshot update helper; both are exposed through the CLI and covered by tests.
 - These are foundations only. The new motion profiles do not yet drive a complete advanced Blender rig; Openverse results are not automatically downloaded or rights-approved; procedural SFX are simple synthesized tones; and OTIO output still requires validation in a target editor. Full multi-episode canon persistence, advanced phoneme/viseme lip-sync, and render-based quality review remain future work.
 - GitHub Actions must pass, and rendered motion/audio/editable-project outputs must be reviewed before any feature is considered production-ready.
 
