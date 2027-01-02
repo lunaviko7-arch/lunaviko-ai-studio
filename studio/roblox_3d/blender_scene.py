@@ -19,6 +19,8 @@ def arguments():
     parser.add_argument("--duration", type=int, default=12)
     parser.add_argument("--characters-json", required=True)
     parser.add_argument("--shot-plan", default=None)
+    parser.add_argument("--viseme-json", default=None)
+    parser.add_argument("--environment-json", default=None)
     parser.add_argument("--quality", choices=("preview", "premium"), default="premium")
     return parser.parse_args(values)
 
@@ -151,6 +153,49 @@ def animate_dialogue_mouth(mouth, start_frame, end_frame, narration):
     mouth.scale.z = 0.75
     mouth.keyframe_insert(data_path="scale", frame=end_frame)
 
+
+
+def animate_viseme_events(mouth, events, start_frame, end_frame):
+    """Apply timestamped viseme cues to the jaw channel without changing expression width."""
+    shapes = {"rest": 0.72, "closed": 0.72, "teeth_lip": 0.9, "tongue": 1.0,
+              "mid": 1.25, "round": 1.35, "wide": 1.45, "open": 1.85}
+    for event in events:
+        frame = max(start_frame, int(event.get("frame", start_frame)) + 1)
+        stop = min(end_frame, max(frame + 1, int(event.get("end_frame", frame + 1))))
+        if frame >= end_frame:
+            continue
+        scale = shapes.get(str(event.get("viseme", "mid")), shapes["mid"])
+        mouth.scale.z = scale
+        mouth.keyframe_insert(data_path="scale", index=2, frame=frame)
+        mouth.scale.z = 0.75
+        mouth.keyframe_insert(data_path="scale", index=2, frame=stop)
+
+
+def apply_environment_keyframes(scene, sun, key, rim, data):
+    """Apply bounded story environment changes to world and light energy."""
+    if not isinstance(data, dict):
+        raise ValueError("Environment keyframe file must contain an object.")
+    for item in data.get("keyframes", []):
+        profile = item.get("profile", {})
+        frame = max(1, int(item.get("frame", 1)) + 1)
+        weather = profile.get("weather", "clear")
+        time = profile.get("time_of_day", "day")
+        palette = {
+            "night": (0.025, 0.035, 0.09),
+            "golden_hour": (0.22, 0.12, 0.06),
+            "overcast": (0.12, 0.14, 0.18),
+            "day": (0.08, 0.08, 0.08),
+        }
+        scene.world.color = palette.get(time, palette["day"])
+        scene.world.keyframe_insert(data_path="color", frame=frame)
+        ambient = float(profile.get("ambient_strength", 0.45))
+        weather_factor = 0.55 if weather in {"storm", "rain", "mist"} else 1.0
+        sun.data.energy = max(0.15, 2.2 * (0.35 + ambient) * weather_factor)
+        sun.data.keyframe_insert(data_path="energy", frame=frame)
+        key.data.energy = max(120.0, 950.0 * (0.35 + ambient))
+        key.data.keyframe_insert(data_path="energy", frame=frame)
+        rim.data.energy = max(100.0, 900.0 * (0.4 + ambient))
+        rim.data.keyframe_insert(data_path="energy", frame=frame)
 
 
 def animate_dialogue_expression(mouth, brows, start_frame, end_frame, emotion="neutral"):
@@ -419,6 +464,9 @@ def main():
     rim.data.energy = 900
     rim.data.size = 5
     aim(rim, (0, 0, 1.8))
+    if args.environment_json:
+        environment_data = json.loads(Path(args.environment_json).read_text(encoding="utf-8"))
+        apply_environment_keyframes(scene, sun, key, rim, environment_data)
 
     # Three real camera cuts make the vertical short feel like a sequence,
     # rather than one static scene with a slow pan.
@@ -465,6 +513,8 @@ def main():
     # Tracking movement is keyed per tracking shot below, not across the whole
     # film. This prevents the camera drifting during unrelated close-ups.
 
+    viseme_data = json.loads(Path(args.viseme_json).read_text(encoding="utf-8")) if args.viseme_json else {}
+    viseme_events = viseme_data.get("events", []) if isinstance(viseme_data, dict) else []
     # Use generated story timing and camera choices when a shot plan is supplied.
     # The fallback keeps the original three-shot template for prompt-only runs.
     scene.camera = wide_camera
@@ -543,16 +593,25 @@ def main():
                     "emotion": "neutral",
                 }]
             for line in dialogue_lines:
+                line_speaker = str(line.get("speaker_id") or "").strip().lower()
+                speaker_events = [event for event in viseme_events
+                                  if not event.get("speaker_id") or str(event.get("speaker_id")).lower() == line_speaker]
                 speaker = str(line.get("speaker_id") or "").strip().lower()
                 line_start = max(frame, round(float(line.get("start_seconds", shot.get("start_seconds", 0))) * scene.render.fps) + 1)
                 line_end = min(end_frame, max(line_start + 1, round(float(line.get("end_seconds", shot.get("end_seconds", args.duration))) * scene.render.fps)))
                 if line_start >= end_frame or line_end <= line_start:
                     continue
                 if speaker in hero_names:
-                    animate_dialogue_mouth(hero_mouth, line_start, line_end, line.get("text", ""))
+                    if speaker_events:
+                        animate_viseme_events(hero_mouth, speaker_events, line_start, line_end)
+                    else:
+                        animate_dialogue_mouth(hero_mouth, line_start, line_end, line.get("text", ""))
                     animate_dialogue_expression(hero_mouth, hero_brows, line_start, line_end, line.get("emotion", "neutral"))
                 elif speaker in friend_names:
-                    animate_dialogue_mouth(friend_mouth, line_start, line_end, line.get("text", ""))
+                    if speaker_events:
+                        animate_viseme_events(friend_mouth, speaker_events, line_start, line_end)
+                    else:
+                        animate_dialogue_mouth(friend_mouth, line_start, line_end, line.get("text", ""))
                     animate_dialogue_expression(friend_mouth, friend_brows, line_start, line_end, line.get("emotion", "neutral"))
             if target in hero_names:
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
