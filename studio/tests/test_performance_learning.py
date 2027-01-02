@@ -62,3 +62,16 @@ def test_load_csv_export(tmp_path):
     rows = load_performance(path)
     assert rows[0]["views"] == 100
     assert rows[0]["hook_type"] == "mystery"
+
+def test_formatted_youtube_export_values_are_parsed():
+    row = {
+        "views": "1,250",
+        "average_view_duration_seconds": "0:00:28",
+        "video_duration_seconds": "0:00:35",
+        "average_percentage_viewed": "80%",
+        "stayed_to_watch_percent": "72.5%",
+    }
+    report = analyse_performance([row])
+    assert report["overall"]["views"] == 1250
+    assert report["overall"]["average_percentage_viewed"] == 80
+    assert report["overall"]["stayed_to_watch_percent"] == 72.5
