@@ -15,7 +15,7 @@ This is a proof-of-workflow prototype, not a finished character animation system
 
 ## Requirements
 
-Install Blender with its command-line executable available on PATH. The renderer uses Blender's bpy API and EEVEE Next. A GPU is helpful but not required for this small prototype.
+Install Blender and FFmpeg (including `ffprobe`) with their command-line executables available on PATH. The renderer uses Blender's `bpy` API and EEVEE Next; the launcher uses `ffprobe` to verify that the result is readable H.264, exactly 720 × 1280, and close to the requested duration. A GPU is helpful but not required for this small prototype.
 
 ## Run
 
@@ -34,6 +34,6 @@ Duration must be between 5 and 30 seconds. The output directory is created autom
 2. Convert story beats into multiple camera shots and scene changes.
 3. Add dialogue timing, voice tracks, subtitles and mouth-shape animation.
 4. Add preview rendering and automated media validation.
-5. Test the full workflow on the target Colab runtime before calling it ready.
+5. Test the full workflow on the target Colab runtime and review the rendered MP4 before calling it ready.
 
 Use only original or properly licensed models, textures, voices, music and other assets. "Roblox-inspired" describes the broad block-avatar storytelling aesthetic; this project does not use Roblox game assets or reproduce specific characters.
