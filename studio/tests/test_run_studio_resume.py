@@ -17,6 +17,36 @@ class PipelineResumeTests(unittest.TestCase):
         self.assertFalse(run_studio.RESUME_MODE)
 
 
+    def test_main_resume_flag_activates_resume_mode_in_pipeline(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "output"
+            status = output / "pipeline_status.json"
+            observed_modes = []
+
+            def fake_run(*command, optional=False, track_status=True, stage_name=None):
+                observed_modes.append(run_studio.RESUME_MODE)
+                if command and command[0] == "studio/create_video.py":
+                    (output / "lunaviko_short.mp4").write_bytes(b"video")
+                if command and command[0] == "studio/package_output.py":
+                    (output / "lunaviko_review_package.zip").write_bytes(b"zip")
+                return True
+
+            common = ["run_studio.py", "--idea", "Two friends find a map"]
+            with (
+                patch.object(run_studio, "OUTPUT", output),
+                patch.object(run_studio, "PIPELINE_STATUS", status),
+                patch.object(run_studio, "run", side_effect=fake_run),
+                patch.object(sys, "argv", common),
+            ):
+                run_studio.main()
+                self.assertTrue((output / "run_config.json").is_file())
+                observed_modes.clear()
+                sys.argv = common + ["--resume"]
+                run_studio.main()
+                self.assertTrue(observed_modes)
+                self.assertTrue(all(observed_modes))
+            run_studio.configure_resume_mode(False)
+
     def test_untracked_final_package_refresh_is_not_skipped_during_resume(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
