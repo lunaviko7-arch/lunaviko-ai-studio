@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from production_contract import (
     adapt_existing_pipeline,
+    production_project_to_shot_plan,
     validate_production_project,
     write_production_project,
 )
@@ -49,6 +50,25 @@ class ProductionContractTests(unittest.TestCase):
         self.assertEqual(project["scenes"][0]["character_ids"], ["LunaHero"])
         self.assertEqual(project["scenes"][1]["character_ids"], ["LunaHero", "StoryFriend"])
         self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
+
+
+    def test_converts_canonical_project_back_to_renderer_shot_plan(self):
+        project = adapt_existing_pipeline(*inputs())
+        renderer_plan = production_project_to_shot_plan(project)
+        self.assertEqual(renderer_plan["shot_count"], 2)
+        self.assertEqual(renderer_plan["shots"][0]["camera"]["id"], "wide")
+        self.assertEqual(renderer_plan["shots"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(renderer_plan["shots"][0]["narration"], "Look at this map!")
+        self.assertEqual(renderer_plan["shots"][1]["motion_preset"], "walk")
+        self.assertEqual(renderer_plan["shots"][1]["end_seconds"], 7.0)
+
+    def test_maps_display_name_and_role_speaker_aliases(self):
+        story, characters, plan = inputs()
+        plan["shots"][0]["speaker_id"] = "Luna"
+        plan["shots"][1]["speaker_id"] = "friend"
+        project = adapt_existing_pipeline(story, characters, plan)
+        self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(project["scenes"][1]["dialogue"][0]["speaker_id"], "StoryFriend")
 
     def test_rejects_unknown_dialogue_speaker(self):
         project = adapt_existing_pipeline(*inputs())
