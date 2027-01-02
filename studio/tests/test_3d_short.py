@@ -104,6 +104,13 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn('point.interpolation = "CONSTANT"', source)
         self.assertIn('if curve.data_path == "scale":', source)
 
+    def test_idle_animation_restores_grounded_base_height(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        idle_branch = source.split("    else:\n        # Subtle breathing/weight shift", 1)[1].split("\n\ndef animate_secondary_motion", 1)[0]
+        self.assertIn("base_z = root.location.z", source)
+        self.assertIn("root.location.z = base_z", idle_branch)
+        self.assertNotIn("root.location.z = 0", idle_branch)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])

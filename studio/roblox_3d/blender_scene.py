@@ -279,7 +279,8 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             frame += 6
-        root.location.z = 0
+        # Restore the character's original grounded height, not world z=0.
+        root.location.z = base_z
         root.keyframe_insert(data_path="location", frame=end_frame)
         for pivot in (right_arm, left_arm):
             pivot.rotation_euler = (0, 0, 0)
