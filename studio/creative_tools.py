@@ -107,7 +107,7 @@ def _parse_media(ffmpeg: str, video: Path) -> tuple[float | None, bool, str]:
         capture_output=True, text=True, timeout=45, check=False,
     )
     details = result.stderr or result.stdout
-    match = re.search(r"Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)", details)
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", details)
     duration = None
     if match:
         h, m, s = match.groups()
@@ -185,7 +185,7 @@ def review_video(video: Path, output: Path, sample_count: int = 8) -> dict[str, 
              "-f", "null", "-"],
             capture_output=True, text=True, timeout=180, check=False,
         )
-        for match in re.finditer(r"silence_start: (\\d+(?:\\.\\d+)?)", silence.stderr or ""):
+        for match in re.finditer(r"silence_start: (\d+(?:\.\d+)?)", silence.stderr or ""):
             timestamp = float(match.group(1))
             findings.append({"severity": "warning", "time_seconds": round(timestamp, 2),
                              "check": "audio_silence", "message": "Audio silence lasting at least two seconds begins here; confirm it is intentional."})
