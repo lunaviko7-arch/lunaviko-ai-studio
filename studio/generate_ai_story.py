@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+from story_adaptation import clean_reference, originality_guidance, style_guidance, VISUAL_STYLES
 DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 
 
@@ -53,7 +54,7 @@ def atomic_write_json(target: Path, payload: dict) -> None:
         temporary.unlink(missing_ok=True)
         raise
 
-def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None) -> str:
+def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[str] | None = None, reference_premise: str | None = None, visual_style: str = 'cinematic_3d') -> str:
     count = 10 if length == "short" else 20
     composition = (
         "wide horizontal 16:9 composition with subjects framed for a landscape video"
@@ -61,12 +62,16 @@ def build_prompt(idea: str, video_format: str, length: str, trend_topics: list[s
         else "vertical 9:16 composition with subjects framed for a portrait Shorts video"
     )
     trend_block = ""
+    reference_block = originality_guidance(reference_premise)
+    style_block = style_guidance(visual_style)
     if trend_topics:
         cleaned_topics = [str(topic).strip()[:120] for topic in trend_topics if str(topic).strip()][:10]
         if cleaned_topics:
             trend_block = ("\nCurrent public trend signals (broad inspiration only):\n- " + "\n- ".join(cleaned_topics) + "\n")
-    return f"""Create an original, engaging, family-friendly CINEMATIC 3D animated short from this idea:
+    return f"""Create an original, engaging, family-friendly animated story from this idea:
 {idea}
+{reference_block}
+Visual style: {style_block}. Keep this visual treatment consistent across all scenes.
 {trend_block}
 Return ONLY valid JSON, no markdown, with this exact shape:
 {{
@@ -103,11 +108,14 @@ Requirements:
 
 def generate(idea: str, video_format: str = "shorts", length: str = "short",
              model_id: str = DEFAULT_MODEL, trend_topics: list[str] | None = None,
-             trend_sources: list[str] | None = None) -> dict:
+             trend_sources: list[str] | None = None, reference_premise: str | None = None,
+             visual_style: str = 'cinematic_3d') -> dict:
     if video_format not in ("shorts", "landscape"):
         raise ValueError("video_format must be shorts or landscape")
     if length not in ("short", "long"):
         raise ValueError("length must be short or long")
+    reference_premise = clean_reference(reference_premise)
+    style_description = style_guidance(visual_style)
     if not idea.strip() or len(idea) > 240:
         raise ValueError("Please enter a story idea between 1 and 240 characters.")
 
@@ -133,7 +141,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     print("[LUNAVIKO] Story model ready. Preparing story generation...", flush=True)
     messages = [
         {"role": "system", "content": "You are a skilled original children's story writer. Follow the requested JSON schema exactly."},
-        {"role": "user", "content": build_prompt(idea, video_format, length, trend_topics)}
+        {"role": "user", "content": build_prompt(idea, video_format, length, trend_topics, reference_premise, visual_style)}
     ]
     prompt_text = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
@@ -194,6 +202,10 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "story_length": length,
         "video_format": video_format,
         "generation_mode": "ai",
+        "story_mode": "inspired_by_premise" if reference_premise else "original",
+        "reference_premise": reference_premise,
+        "visual_style": visual_style,
+        "visual_style_description": style_description,
         "story_model": model_id,
         "trend_inspiration": trend_topics or [],
         "trend_sources": trend_sources or [],
@@ -212,6 +224,8 @@ def main() -> None:
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--reference-premise", default=None, help="Short high-level premise only; do not paste panels or chapters.")
+    parser.add_argument("--visual-style", choices=tuple(VISUAL_STYLES), default="cinematic_3d")
     parser.add_argument("--output", default=str(ROOT / "story.json"))
     parser.add_argument("--trend-brief", default=None, help="Optional JSON brief from discover_trends.py")
     args = parser.parse_args()
@@ -224,7 +238,7 @@ def main() -> None:
             trend_sources = brief.get("sources", [])
         else:
             print(f"Trend brief not found; continuing with the original idea only: {brief_path}")
-    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources)
+    story = generate(args.idea, args.format, args.length, args.model, trend_topics, trend_sources, args.reference_premise, args.visual_style)
     target = Path(args.output)
     atomic_write_json(target, story)
     print(f"AI story saved: {target} ({len(story['scenes'])} scenes)")
