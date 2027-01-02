@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = 1
+ANIMATION_PRESETS = {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 
 
@@ -98,6 +99,12 @@ def validate_production_project(project: dict) -> dict:
         if start < previous_start:
             raise ValueError("Scenes must be ordered by start_seconds.")
         previous_start = float(start)
+        action = scene.get("action", {})
+        if not isinstance(action, dict):
+            raise ValueError(f"scenes[{index}].action must be an object.")
+        preset = action.get("preset", "gentle_idle")
+        if preset not in ANIMATION_PRESETS:
+            raise ValueError(f"scenes[{index}].action.preset is unsupported: {preset}")
         dialogue = _items(scene.get("dialogue", []), f"scenes[{index}].dialogue")
         for d_index, line in enumerate(dialogue):
             if not isinstance(line, dict):
