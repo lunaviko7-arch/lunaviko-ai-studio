@@ -142,7 +142,7 @@ def sponsorship_draft(*, channel_name: str, content_focus: str, audience_summary
         "status": "draft_only",
         "adult_review": "Required before any business contact, agreement or payment arrangement.",
     }
-\n
+
 def save_sponsorship_draft(data: dict[str, Any], **fields: str) -> dict[str, str]:
     draft = sponsorship_draft(**fields)
     data.setdefault("sponsorship_drafts", []).append(draft)
