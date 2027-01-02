@@ -17,6 +17,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "output"
 PIPELINE_STATUS = OUTPUT / "pipeline_status.json"
+RESUME_MODE = False
+
+
+def stage_artifacts(stage: str) -> list[Path]:
+    mapping = {
+        "generate_story": [ROOT / "story.json"], "generate_ai_story": [ROOT / "story.json"],
+        "generate_art": [ROOT / "assets" / "scenes" / "scene1.png"],
+        "generate_ai_art": [ROOT / "assets" / "scenes" / "scene1.png"],
+        "generate_narration": [OUTPUT / "narration.wav"],
+        "generate_narration_edge": [OUTPUT / "narration.wav"],
+        "generate_music": [OUTPUT / "background_music.wav"],
+        "generate_subtitles": [OUTPUT / "subtitles.srt"],
+        "create_video": [OUTPUT / "lunaviko_short.mp4"],
+        "prepare_publish": [OUTPUT / "thumbnail_draft.jpg", OUTPUT / "youtube_metadata_draft.json"],
+        "package_output": [OUTPUT / "lunaviko_review_package.zip"],
+        "creative_tools": [OUTPUT / "creative_review.json"],
+        "generate_3d_short": [OUTPUT / "lunaviko_3d_short.mp4"],
+        "blender_3d_renderer": [OUTPUT / "lunaviko_3d_short.mp4"],
+        "apply_project_memory": [OUTPUT / "project_memory.json"],
+    }
+    return mapping.get(stage, [])
+
 
 
 def _timestamp() -> str:
@@ -114,7 +136,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Create a complete review-ready LUNAVIKO video from one prompt."
     )
-    parser.add_argument("--idea", required=True, help="Your new story idea")
+    parser.add_argument("--idea", required=True, help="Your new story idea")\n    parser.add_argument("--resume", action="store_true", help="Resume from recorded completed stages when their output files still exist.")\n    parser.add_argument("--episode-id", default=None, help="Stable episode ID for series continuity; auto-generated when omitted.")\n    parser.add_argument("--episode-title", default=None, help="Optional episode title stored in project memory.")
     parser.add_argument("--reference-premise", default=None, help="Optional short, high-level manhwa/comic premise reference; never paste panels or chapters.")
     parser.add_argument("--visual-style", choices=("cinematic_3d", "anime_inspired", "anime_action", "manhwa_panel", "comic_ink", "watercolor", "stop_motion", "claymation", "pixel_art", "paper_cutout", "storybook_2d", "realistic_cinematic"), default="cinematic_3d")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
@@ -198,7 +220,7 @@ def main() -> None:
             offline_story_command.extend(["--reference-premise", args.reference_premise])
         run(*offline_story_command)
         run("studio/generate_art.py")
-    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
+    memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",\n                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]\n    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])\n    run(*memory_command, stage_name="apply_project_memory")\n    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
     run("studio/check_story.py")
     if args.tts_provider == "edge":
