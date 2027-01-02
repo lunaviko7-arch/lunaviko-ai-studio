@@ -16,6 +16,8 @@ This is the dedicated Blender production path for original, block-style 3D story
 
 These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
+- When `--story-json` is supplied, the launcher adapts the story, character registry and timed shot plan into the shared validated production contract. It writes a sibling `.production_project.json` and a renderer-compatible `.shot_plan.json`; both are included in the review package when produced by the main pipeline.
+
 ## Requirements
 
 Install Blender and FFmpeg (including `ffprobe`) with command-line executables on PATH. On headless Linux/Colab, also install the EGL/OpenGL runtime libraries (`libegl1` and `libgl1`) required by the Blender package. A GPU is recommended for the premium preset; preview is faster on limited hardware.
