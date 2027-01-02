@@ -11,7 +11,7 @@ from creative_director import (
     generate_tone_sfx, search_openverse, build_environment_keyframes,
     apply_canon_update,
 )
-from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, phonemize_words_with_espeak
+from advanced_media import build_viseme_events, inspect_media, mix_audio_tracks, phonemize_words_with_espeak, review_openverse_rights
 
 
 def _read_json(path: Path):
@@ -76,6 +76,13 @@ def main(argv: list[str] | None = None) -> int:
     inspector.add_argument("--subtitles", type=Path)
     inspector.add_argument("--output", type=Path, required=True)
 
+    rights = commands.add_parser("rights-review", help="Assess known licence constraints; creator approval remains mandatory")
+    rights.add_argument("--candidate", type=Path, required=True)
+    rights.add_argument("--non-commercial", action="store_true")
+    rights.add_argument("--no-modifications", action="store_true")
+    rights.add_argument("--creator-approved", action="store_true")
+    rights.add_argument("--output", type=Path, required=True)
+
     mixer = commands.add_parser("mix-audio", help="Mix narration, music and frame-timed effect assets")
     mixer.add_argument("--video", type=Path, required=True)
     mixer.add_argument("--narration", type=Path)
@@ -124,6 +131,13 @@ def main(argv: list[str] | None = None) -> int:
             report = inspect_media(args.video, subtitles=args.subtitles)
             _write_json(report, args.output)
             print(f"Media inspection saved: {args.output} ({report['status']})")
+        elif args.command == "rights-review":
+            report = review_openverse_rights(
+                _read_json(args.candidate), commercial_use=not args.non_commercial,
+                modifications=not args.no_modifications, creator_approved=args.creator_approved,
+            )
+            _write_json(report, args.output)
+            print(f"Rights review saved: {args.output} (eligible={report['eligible_for_requested_use']})")
         elif args.command == "mix-audio":
             effects = _read_json(args.effects) if args.effects else []
             path = mix_audio_tracks(args.video, args.output, narration=args.narration,
