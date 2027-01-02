@@ -59,6 +59,14 @@ class StoryToShotPlanTests(unittest.TestCase):
                 ]})
                 self.assertEqual(plan["shots"][0]["motion_preset"], expected)
 
+    def test_motion_target_is_preserved_for_character_specific_choreography(self):
+        plan = build_shot_plan({"scenes": [
+            {"caption": "Kai points ahead", "character_motion": "points at the door",
+             "motion_target": "Kai"}
+        ]})
+        self.assertEqual(plan["shots"][0]["motion_target"], "Kai")
+        self.assertEqual(plan["shots"][0]["motion_preset"], "point")
+
     def test_tracking_camera_direction_selects_tracking_preset(self):
         plan = build_shot_plan({
             "scene_duration_seconds": 2,
