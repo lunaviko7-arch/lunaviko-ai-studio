@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 SCENE = ROOT / "roblox_3d" / "blender_scene.py"
 sys.path.insert(0, str(ROOT))
 from roblox_3d.story_to_shot_plan import build_shot_plan
-from production_contract import (
+from production_services import detect_hardware, hardware_quality\nfrom production_contract import (
     adapt_existing_pipeline,
     production_project_to_shot_plan,
     write_production_project,
