@@ -11,8 +11,10 @@ import run_studio
 
 class PipelineResumeTests(unittest.TestCase):
     def test_resume_mode_is_enabled_from_cli_argument(self):
-        source = (Path(run_studio.__file__)).read_text(encoding="utf-8")
-        self.assertIn("RESUME_MODE = bool(args.resume)", source)
+        run_studio.configure_resume_mode(True)
+        self.assertTrue(run_studio.RESUME_MODE)
+        run_studio.configure_resume_mode(False)
+        self.assertFalse(run_studio.RESUME_MODE)
 
     def test_completed_stage_is_reused_when_artifacts_exist(self):
         with tempfile.TemporaryDirectory() as temp:
