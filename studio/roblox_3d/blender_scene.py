@@ -3,7 +3,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -273,11 +276,10 @@ def main():
     scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if args.quality == "premium" else (720, 1280)
     scene.render.resolution_percentage = 100
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
-    scene.render.image_settings.file_format = "FFMPEG"
+    # Render PNG frames and encode with the system FFmpeg. Blender 5 removed
+    # the legacy FFMPEG image-output enum, so this path works across Blender 4/5.
+    scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.ffmpeg.format = "MPEG4"
-    scene.render.ffmpeg.codec = "H264"
-    scene.render.ffmpeg.constant_rate_factor = "HIGH" if args.quality == "premium" else "MEDIUM"
     # Premium render settings are guarded for Blender-version compatibility.
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
         scene.eevee.taa_render_samples = 96 if args.quality == "premium" else 32
@@ -486,8 +488,32 @@ def main():
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
     print(f"[LUNAVIKO 3D] Quality preset: {args.quality} ({scene.render.resolution_x}x{scene.render.resolution_y}); cinematic lighting, tracking camera, smooth keyframes and motion blur enabled.")
-    print(f"[LUNAVIKO 3D] Rendering vertical {scene.render.resolution_x}x{scene.render.resolution_y} draft:", scene.render.filepath)
-    bpy.ops.render.render(animation=True)
+    output_path = Path(args.output).resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg is required to encode the rendered PNG frames into an MP4.")
+    frame_count = scene.frame_end - scene.frame_start + 1
+    print(f"[LUNAVIKO 3D] Rendering {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
+    with tempfile.TemporaryDirectory(prefix="lunaviko_frames_") as temporary_dir:
+        frame_dir = Path(temporary_dir)
+        scene.render.filepath = str(frame_dir / "frame_")
+        bpy.ops.render.render(animation=True)
+        frame_pattern = str(frame_dir / "frame_%04d.png")
+        encode = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+            "-framerate", str(scene.render.fps), "-start_number", str(scene.frame_start),
+            "-i", frame_pattern, "-frames:v", str(frame_count),
+            "-an", "-c:v", "libx264",
+            "-preset", "veryfast" if args.quality == "preview" else "medium",
+            "-crf", "22" if args.quality == "preview" else "19",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            str(output_path),
+        ]
+        subprocess.run(encode, check=True)
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError(f"FFmpeg did not create the expected MP4: {output_path}")
+    print("[LUNAVIKO 3D] Encoded MP4:", output_path, flush=True)
 
 if __name__ == "__main__":
     main()
