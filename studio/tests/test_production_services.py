@@ -78,6 +78,36 @@ class ProductionServicesTests(unittest.TestCase):
         self.assertEqual(state["characters"]["hero"]["appearance"], "Blue hair")
         self.assertIn("character_1", state["characters"])
 
+    def test_structured_continuity_updates_survive_episode_round_trip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "project_memory.json"
+            state = load_project_state(path)
+            remember_character(state, "hero", name="Luna", appearance="Blue hair",
+                               outfit="Gold jacket", voice_profile="bright")
+            story = {
+                "title": "The hidden workshop",
+                "idea": "Luna discovers who sent the map.",
+                "character_bible": ["A blue-haired explorer wearing a gold jacket"],
+                "character_voice_profiles": [{"speaker_id": "character_1", "name": "Luna"}],
+                "continuity_updates": {
+                    "events": ["Luna found the map maker's workshop."],
+                    "relationships": [{"characters": ["Luna", "Kai"], "status": "trusted friends"}],
+                    "open_threads": ["Who built the glowing compass?"],
+                    "locations": ["The hidden workshop"],
+                    "ignored_field": ["must not enter canon"],
+                },
+            }
+            update_state_from_story(state, story, episode_id="ep02")
+            save_project_state(path, state)
+            loaded = load_project_state(path)
+            brief = continuity_brief(loaded)
+            self.assertEqual(brief["events"], ["Luna found the map maker's workshop."])
+            self.assertEqual(brief["relationships"][0]["status"], "trusted friends")
+            self.assertEqual(brief["open_threads"], ["Who built the glowing compass?"])
+            self.assertEqual(brief["locations"], ["The hidden workshop"])
+            self.assertNotIn("ignored_field", brief)
+            self.assertEqual(brief["characters"]["hero"]["outfit"], "Gold jacket")
+
     def test_duplicate_episode_rejected(self):
         state = load_project_state("missing-state-file.json")
         record_episode(state, episode_id="ep01", title="One", summary="Start")
