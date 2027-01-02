@@ -242,14 +242,9 @@ def apply_continuity_to_story(story: dict[str, Any], state: dict[str, Any],
         canon.append("Recent episode summaries: " + "; ".join(
             str(item.get("summary", "")) for item in brief["recent_episodes"] if isinstance(item, dict)
         ))
-    if canon:
-        suffix = " SERIES CONTINUITY: " + " ".join(canon)
-        for scene in story["scenes"]:
-            if isinstance(scene, dict):
-                prompt = str(scene.get("visual_prompt", "")).strip()
-                if " SERIES CONTINUITY:" in prompt:
-                    prompt = prompt.split(" SERIES CONTINUITY:", 1)[0].rstrip()
-                scene["visual_prompt"] = (prompt + suffix).strip()
+    # Keep continuity as structured metadata. Appending the full canon to every
+    # image prompt crowds out scene composition in short-context image encoders.
+    story["continuity_context"] = brief
     return story
 
 
@@ -272,11 +267,22 @@ def update_state_from_story(state: dict[str, Any], story: dict[str, Any], *,
         voice = next((item for item in voices if isinstance(item, dict)
                       and item.get("speaker_id") in {f"character_{index}", f"character{index}"}), {})
         character_id = str(voice.get("speaker_id") or f"character_{index}")
-        remember_character(
-            state, character_id, name=str(voice.get("name") or character_id),
-            appearance=appearance, outfit="", voice_profile=json.dumps(voice, ensure_ascii=False)
-            if voice else "",
-        )
+        existing = state.setdefault("characters", {}).get(character_id)
+        if isinstance(existing, dict):
+            # Generated episode metadata must not erase established series canon.
+            if not str(existing.get("appearance") or "").strip():
+                existing["appearance"] = appearance.strip()
+            if not str(existing.get("name") or "").strip():
+                existing["name"] = str(voice.get("name") or character_id).strip()
+            if voice and not str(existing.get("voice_profile") or "").strip():
+                existing["voice_profile"] = json.dumps(voice, ensure_ascii=False)
+        else:
+            remember_character(
+                state, character_id, name=str(voice.get("name") or character_id),
+                appearance=appearance, outfit="",
+                voice_profile=json.dumps(voice, ensure_ascii=False) if voice else "",
+            )
+
     title = str(episode_title or story.get("title") or "Untitled episode").strip()
     summary = str(story.get("idea") or story.get("title") or "Story draft").strip()
     if not any(item.get("episode_id") == episode_id for item in state.get("episodes", [])):
