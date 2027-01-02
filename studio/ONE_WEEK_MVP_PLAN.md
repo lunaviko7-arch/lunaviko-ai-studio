@@ -1,59 +1,59 @@
-# LUNAVIKO One-Week Anime MVP Sprint
+# LUNAVIKO One-Week YouTube Creator MVP Sprint
 
 ## Goal
 
-Deliver a usable, local-first prototype that can turn an original short episode idea into a reviewable video package. This is a prototype milestone, not a claim of studio-grade animation or feature-length production.
+Finish a reliable first version of the original LUNAVIKO YouTube video creator: one original idea in, one reviewable Short or landscape story video out. Prioritise repeatability, clear storytelling, readable captions, usable audio, and a complete creator handoff. This is a working MVP target, not a promise of professional studio quality.
 
-## Day 1 — Reliable project and story intake
-- Validate project JSON, character IDs, episode/scene/shot relationships and assets.
-- Convert the existing one-prompt story format into a production shot list.
-- Export CSV/JSON shot list, storyboard panel metadata and animatic timing.
-- Acceptance: sample story produces all four planning exports; CI tests pass.
+## Day 1 — Stabilise the one-prompt pipeline
+- Keep story intake, format selection, narration, music, subtitles, rendering, metadata, and ZIP packaging in one predictable workflow.
+- Validate every stage's inputs and outputs; make failures visible in pipeline_status.json.
+- Ensure a fresh run cannot accidentally reuse stale assets.
+- Acceptance: clean CI and a complete local sample run with all expected output files.
 
-## Day 2 — Character and visual continuity
-- Define reusable character sheets, visual descriptions, costume/palette notes and per-character speaker IDs.
-- Add asset manifest and rights/licence fields.
-- Add consistency checks that flag missing or conflicting references.
-- Acceptance: two scenes can refer to the same character and shared asset IDs without duplication.
+## Day 2 — Improve story quality
+- Improve the story prompt and scene structure for a clear hook, rising interest, payoff, and ending.
+- Check that every scene has a useful visual prompt and caption/narration.
+- Keep reference-premise use high-level and require genuinely original story elements.
+- Acceptance: several varied original premises produce coherent, reviewable scripts without copying existing works.
 
-## Day 3 — Dialogue and sound
-- Support multiple dialogue lines and speaker IDs per scene.
-- Generate per-speaker offline voice tracks where supported; keep online TTS optional.
-- Add ambience, music and cue manifests with safe default levels.
-- Acceptance: generated dialogue timing and audio assets are packaged and inspectable.
+## Day 3 — Improve artwork and character continuity
+- Strengthen reusable character descriptions, scene references, and visual prompt consistency.
+- Add clear missing-artwork and quality warnings; keep the procedural fallback labelled as a fallback.
+- Record asset provenance and licence notes where known.
+- Acceptance: a sample story has complete scene artwork and a reviewer can identify continuity issues.
 
-## Day 4 — Storyboard and animatic
-- Generate storyboard contact sheets from available scene artwork.
-- Assemble a timed animatic from storyboard images, shot durations and audio.
-- Add deterministic camera presets and transition metadata.
-- Acceptance: a low-resolution animatic renders and its duration matches the manifest within tolerance.
+## Day 4 — Improve motion and editing
+- Refine camera movement, transitions, caption animation, scene pacing, and phone-safe text placement.
+- Keep rendering deterministic and provide a reliable still-artwork fallback if optional motion generation fails.
+- Test both vertical 9:16 Shorts and horizontal landscape output.
+- Acceptance: both formats render, decode, and have the expected dimensions and timing.
 
-## Day 5 — Episode assembly
-- Connect the pre-production outputs to the existing FFmpeg video pipeline.
-- Add subtitle timing, audio mixing, title/end cards and landscape/vertical output settings.
-- Keep advanced GPU animation optional; still-image camera motion is the fallback.
-- Acceptance: a short episode draft renders locally without paid services.
+## Day 5 — Improve voice and sound
+- Verify narration timing, voice selection, music levels, and audio mixing.
+- Keep offline voice/music available by default and optional online services opt-in.
+- Add checks for missing, silent, clipped, or badly timed audio where technically measurable.
+- Acceptance: a complete sample export contains the intended audio streams and readable subtitles, with human listening still required.
 
-## Day 6 — Quality checks and creator handoff
-- Validate video dimensions, duration, audio presence, decode integrity and subtitle timing.
-- Package MP4, audio, subtitles, manifests, artwork and review reports.
-- Add clear warnings for missing assets and incomplete animation.
-- Acceptance: a fresh run produces a complete review ZIP and actionable QA report.
+## Day 6 — Creator handoff and quality review
+- Validate MP4 dimensions, duration, audio streams, full-file decode, subtitles, thumbnail, metadata, and package contents.
+- Make the review ZIP self-contained and include diagnostics, story, artwork, and pre-production manifests.
+- Add a concise manual review checklist and clear known-limitations report.
+- Acceptance: a clean run produces a complete review package and actionable QA report.
 
-## Day 7 — Clean install and demo
-- Run CI, sample-project validation and a clean-environment smoke test.
-- Fix release-blocking issues and document hardware/software requirements.
-- Produce one original short demo and a known-limitations list.
-- Acceptance: reproducible demo, passing tests, clear manual-review checklist.
+## Day 7 — End-to-end demo and handover
+- Run a fresh environment smoke test and the full automated suite.
+- Run the workflow in an available supported runtime; inspect the actual video and listen to the audio.
+- Fix release-blocking issues and document setup, compute requirements, and fallback behaviour.
+- Acceptance: one original Short is reproducibly generated, manually reviewed, and delivered as a review package.
 
-## Explicit exclusions from the one-week target
+## Deferred until after the YouTube MVP
 
-- Feature-length episodes or an entire multi-episode season.
-- Studio-grade hand-drawn frame-by-frame animation or Blue Lock-equivalent production quality.
-- Guaranteed character identity across arbitrary AI image/video models.
-- GPU-heavy generative video on hardware that is not available.
-- Automatic copyright clearance, publishing, monetization, contracts or payment processing.
+- Full anime episodes, series bible tooling, and episode-scale production.
+- Professional hand-drawn animation, rigged character animation, advanced lip-sync, and major-studio quality.
+- Guaranteed identity consistency across arbitrary AI models.
+- GPU-heavy generation where compatible hardware is unavailable.
+- Automatic publishing, copyright clearance, monetization guarantees, contracts, or payment processing.
 
 ## Definition of done
 
-A user can enter an original premise, create a structured short story, generate a shot list/storyboard plan/animatic timing, produce narration and a draft video with sound where supported, run objective media checks, and export a review package. Human creative review remains required.
+A creator can enter an original idea, generate a coherent story and scene plan, create scene artwork, produce a vertical Short or landscape video with narration/music/subtitles where supported, run technical media checks, and receive a complete review package. A human must watch the video, listen to the audio, check rights and approve the final version. Nothing is uploaded automatically.
