@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -25,20 +26,30 @@ def _positive_number(value: Any, label: str) -> float:
         raise ValueError(f"{label} must be a positive number.")
     return float(value)
 
-def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
-    """Create ordered timed shots while retaining story text and directions."""
+def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Create ordered timed shots, optionally aligned to generated narration segments."""
     if not isinstance(story, dict):
         raise ValueError("Story root must be an object.")
     scenes = story.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("Story must contain a non-empty scenes list.")
     default_duration = _positive_number(story.get("scene_duration_seconds", 4), "scene_duration_seconds")
+    timed_durations = None
+    if narration_timing is not None:
+        if not isinstance(narration_timing, dict):
+            raise ValueError("Narration timing root must be an object.")
+        timed_durations = narration_timing.get("scene_durations")
+        if not isinstance(timed_durations, list) or len(timed_durations) != len(scenes):
+            raise ValueError("Narration timing scene_durations must match the story scene count.")
+        for index, value in enumerate(timed_durations):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value <= 60:
+                raise ValueError(f"narration scene_durations[{index}] must be finite and between 0 and 60 seconds.")
     shots = []
     cursor = 0.0
     for index, scene in enumerate(scenes, start=1):
         if not isinstance(scene, dict):
             raise ValueError(f"scenes[{index - 1}] must be an object.")
-        duration = _positive_number(scene.get("duration_seconds", default_duration), f"scenes[{index - 1}].duration_seconds")
+        duration = _positive_number(timed_durations[index - 1], f"narration scene_durations[{index - 1}]") if timed_durations is not None else _positive_number(scene.get("duration_seconds", default_duration), f"scenes[{index - 1}].duration_seconds")
         caption = scene.get("caption") or scene.get("narration") or scene.get("description")
         if not isinstance(caption, str) or not caption.strip():
             raise ValueError(f"scenes[{index - 1}] needs a caption or narration.")
@@ -101,10 +112,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Convert story.json to a Blender-friendly shot plan.")
     parser.add_argument("--story", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json from generate_narration.py.")
     args = parser.parse_args()
     try:
         story = json.loads(args.story.read_text(encoding="utf-8"))
-        plan = build_shot_plan(story)
+        timing = json.loads(args.narration_timing.read_text(encoding="utf-8")) if args.narration_timing else None
+        plan = build_shot_plan(story, timing)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         raise SystemExit(f"Could not build shot plan: {exc}") from exc
     if plan["total_duration_seconds"] > 30:
