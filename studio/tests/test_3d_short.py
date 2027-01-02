@@ -24,6 +24,24 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("--quality", command)
         self.assertIn("premium", command)
 
+    def test_audio_mux_options_require_narration(self):
+        with self.assertRaises(SystemExit):
+            generate_3d_short.main(["--idea", "A short story", "--music-audio", "music.wav"])
+
+    def test_validate_video_requires_audio_when_requested(self):
+        import json
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(generate_3d_short.subprocess, "run", return_value=SimpleNamespace(
+            returncode=0, stderr="", stdout=json.dumps({
+                "format": {"duration": "12.0"},
+                "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920}],
+            })
+        })):
+            ok, message = generate_3d_short.validate_video("ffprobe", Path("video.mp4"), 12, require_audio=True)
+        self.assertFalse(ok)
+        self.assertIn("audio stream", message)
+
     def test_narration_timing_option_requires_story_json(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "A short story", "--narration-timing", "timing.json"])
