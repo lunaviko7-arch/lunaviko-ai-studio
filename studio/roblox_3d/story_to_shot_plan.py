@@ -16,7 +16,8 @@ CAMERA_PRESETS = (
     {"id": "hero_close", "framing": "hero close-up", "angle": "slightly low", "movement": "slow push-in", "focus": "hero"},
     {"id": "friend_close", "framing": "friend close-up", "angle": "eye-level", "movement": "subtle drift", "focus": "friend"},
     {"id": "over_shoulder", "framing": "over-the-shoulder medium shot", "angle": "eye-level", "movement": "short lateral slide", "focus": "both"},
-    {"id": "detail", "framing": "expressive detail close-up", "angle": "slightly high", "movement": "gentle push-in", "focus": "hero"},\n    {"id": "tracking", "framing": "moving medium shot", "angle": "eye-level", "movement": "tracking follow", "focus": "action"},
+    {"id": "detail", "framing": "expressive detail close-up", "angle": "slightly high", "movement": "gentle push-in", "focus": "hero"},
+    {"id": "tracking", "framing": "moving medium shot", "angle": "eye-level", "movement": "tracking follow", "focus": "action"},
 )
 
 def _positive_number(value: Any, label: str) -> float:
@@ -44,7 +45,9 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
         preset = CAMERA_PRESETS[(index - 1) % len(CAMERA_PRESETS)]
         camera_direction = str(scene.get("camera_direction") or "").strip()
         camera_text = camera_direction.lower()
-        if "track" in camera_text or "follow" in camera_text:\n            preset = CAMERA_PRESETS[5]\n        elif "wide" in camera_text or "establish" in camera_text:
+        if "track" in camera_text or "follow" in camera_text:
+            preset = CAMERA_PRESETS[5]
+        elif "wide" in camera_text or "establish" in camera_text:
             preset = CAMERA_PRESETS[0]
         elif "over-the-shoulder" in camera_text or "over the shoulder" in camera_text:
             preset = CAMERA_PRESETS[3]
@@ -97,7 +100,8 @@ def main() -> None:
         raise SystemExit("The Blender Shorts prototype supports shot plans up to 30 seconds.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(args.output.suffix + ".tmp")
-    temporary.write_text(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "
+", encoding="utf-8")
     temporary.replace(args.output)
     print(f"Shot plan saved: {args.output} ({plan['shot_count']} shots, {plan['total_duration_seconds']:.2f}s)")
 
