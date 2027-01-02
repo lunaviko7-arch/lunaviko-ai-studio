@@ -17,6 +17,7 @@ class OnePromptTests(unittest.TestCase):
     def test_one_prompt_runs_all_draft_stages_without_publishing(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
+            (output / "creative_review.json").write_text('{"stale": true}', encoding="utf-8")
             calls = []
 
             def fake_run(*command, optional=False, track_status=True, stage_name=None):
@@ -52,6 +53,7 @@ class OnePromptTests(unittest.TestCase):
             )
             self.assertTrue((output / "lunaviko_short.mp4").is_file())
             self.assertTrue((output / "lunaviko_review_package.zip").is_file())
+            self.assertFalse((output / "creative_review.json").exists())
             self.assertFalse(any("upload" in " ".join(call).lower() for call in calls))
 
     def test_ai_prompt_routes_through_both_models_before_review_pipeline(self):
