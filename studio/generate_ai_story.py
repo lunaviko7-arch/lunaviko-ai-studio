@@ -62,6 +62,8 @@ Requirements:
 - Exactly {count} scenes, with a clear beginning, problem, attempts, climax and satisfying ending.
 - Create original polished stylized blocky 3D game-avatar characters: articulated square-rounded heads, torsos, arms and legs, expressive faces, distinctive clothing and believable 3D materials. Do not make flat 2D storybook art or copy any existing game character.
 - Keep each character's face, body proportions, hairstyle, clothing and colours identical across every scene. Repeat the relevant character-bible details in every visual_prompt.
+- Scene 1 must create an instantly understandable visual hook in the first second: an unusual action, surprising image, urgent question or funny/emotional moment. Do not begin with a logo, greeting or slow exposition.
+- Establish a simple curiosity gap early, escalate the problem with meaningful visual changes, and deliver a clear emotional or funny payoff. Use a natural loop only when it strengthens the story.
 - Every scene must show a different clear action. Describe body movement, facial expression, gestures and environmental movement (such as cloth, hair, leaves, lights, particles or water).
 - Use varied cinematic shots across the story: wide establishing shots, medium tracking shots, low-angle hero shots, over-the-shoulder shots, overhead views and expressive close-ups. Do not use the same shot type in consecutive scenes.
 - camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
@@ -72,7 +74,9 @@ Requirements:
 - The output video layout is {video_format}; compose every scene for {composition}.
 - Make narration natural, specific and emotionally engaging.
 - Do not include copyrighted characters or imitate a named franchise, creator or existing video.
-- If trend signals are provided, use at most one broad theme as original inspiration; never copy a trend title, script, creator, character or distinctive style. The user's idea always has priority.
+- If trend signals are provided, identify broad audience interests and use at most one as original inspiration; never copy a trend title, script, creator, character, footage, audio or distinctive style. The user's idea always has priority.
+- Be creatively bold: propose specific character choices, unexpected but coherent story turns, memorable visual gags, expressive acting and a satisfying ending. Avoid generic template stories.
+- Treat performance lessons as experiments, not fixed formulas. Preserve what appears to work while changing the story, characters, visual execution and payoff.
 """
 
 
