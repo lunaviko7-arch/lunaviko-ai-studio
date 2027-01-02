@@ -18,6 +18,9 @@ These are prototype cinematic techniques, not a guarantee of commercial studio q
 
 - When `--story-json` is supplied, the launcher adapts the story, character registry and timed shot plan into the shared validated production contract. It writes a sibling `.production_project.json` and a renderer-compatible `.shot_plan.json`; both are included in the review package when produced by the main pipeline.
 
+- Story scenes may include `dialogue_lines`: an ordered list of `{text, speaker_id, start_offset_seconds, duration_seconds, emotion}`. If timing is omitted, lines are distributed evenly across the scene. Supported stylized expressions are `neutral`, `happy`, `excited`, `surprised`, `worried`, `sad`, `curious` and `angry`.
+- The Blender scene animates each identified speaker's mouth and brows over the supplied line interval. This is text-timed stylized acting, not audio waveform or phoneme-accurate lip-sync. The current offline narration generator still has scene-level narration; multi-line per-speaker audio synthesis is a separate remaining integration.
+
 ## Requirements
 
 Install Blender and FFmpeg (including `ffprobe`) with command-line executables on PATH. On headless Linux/Colab, also install the EGL/OpenGL runtime libraries (`libegl1` and `libgl1`) required by the Blender package. A GPU is recommended for the premium preset; preview is faster on limited hardware.
