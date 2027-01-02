@@ -136,7 +136,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Create a complete review-ready LUNAVIKO video from one prompt."
     )
-    parser.add_argument("--idea", required=True, help="Your new story idea")\n    parser.add_argument("--resume", action="store_true", help="Resume from recorded completed stages when their output files still exist.")\n    parser.add_argument("--episode-id", default=None, help="Stable episode ID for series continuity; auto-generated when omitted.")\n    parser.add_argument("--episode-title", default=None, help="Optional episode title stored in project memory.")
+    parser.add_argument("--idea", required=True, help="Your new story idea")
+    parser.add_argument("--resume", action="store_true", help="Resume from recorded completed stages when their output files still exist.")
+    parser.add_argument("--episode-id", default=None, help="Stable episode ID for series continuity; auto-generated when omitted.")
+    parser.add_argument("--episode-title", default=None, help="Optional episode title stored in project memory.")
     parser.add_argument("--reference-premise", default=None, help="Optional short, high-level manhwa/comic premise reference; never paste panels or chapters.")
     parser.add_argument("--visual-style", choices=("cinematic_3d", "anime_inspired", "anime_action", "manhwa_panel", "comic_ink", "watercolor", "stop_motion", "claymation", "pixel_art", "paper_cutout", "storybook_2d", "realistic_cinematic"), default="cinematic_3d")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
@@ -225,7 +228,10 @@ def main() -> None:
         run(*offline_story_command)
         run("studio/generate_art.py")
     memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",
-                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]\n    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])\n    run(*memory_command, stage_name="apply_project_memory")\n    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
+                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]
+    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])
+    run(*memory_command, stage_name="apply_project_memory")
+    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
     run("studio/check_story.py")
     if args.tts_provider == "edge":
