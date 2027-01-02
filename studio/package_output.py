@@ -121,7 +121,8 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
 
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
                  "narration.wav", "background_music.wav", "whisper_validation.json",
-                 "creative_review.json", "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4"):
+                 "creative_review.json", "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4",
+                 "lunaviko_3d_short.production_project.json", "lunaviko_3d_short.shot_plan.json"):
         path = output_dir / name
         report["assets"][name] = {"present": path.is_file(),
                                   "size_bytes": path.stat().st_size if path.is_file() else 0}
@@ -186,6 +187,8 @@ def main() -> None:
         output_dir / "creative_review.json",
         output_dir / "lunaviko_hyperframes.mp4",
         output_dir / "lunaviko_3d_short.mp4",
+        output_dir / "lunaviko_3d_short.production_project.json",
+        output_dir / "lunaviko_3d_short.shot_plan.json",
     ]
 
     # Include the exact scene images referenced by the final story, not every
