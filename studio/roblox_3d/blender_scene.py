@@ -87,7 +87,7 @@ def main():
     scene.render.resolution_x = 720
     scene.render.resolution_y = 1280
     scene.render.resolution_percentage = 100
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
     scene.render.image_settings.file_format = "FFMPEG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.ffmpeg.format = "MPEG4"
@@ -126,7 +126,7 @@ def main():
 
     bpy.ops.object.camera_add(location=(0, -10.8, 4.3))
     camera = bpy.context.object
-    camera.data.lens = 48
+    camera.data.lens = 35
     aim(camera, (0, 0, 1.6))
     scene.camera = camera
     camera.location.x = -0.12
