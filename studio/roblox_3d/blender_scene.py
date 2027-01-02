@@ -719,6 +719,10 @@ def main():
         "characters_sha256": hashlib.sha256(Path(args.characters_json).read_bytes()).hexdigest(),
         "shot_plan_sha256": hashlib.sha256(Path(args.shot_plan).read_bytes()).hexdigest()
             if args.shot_plan else "default-template",
+        "viseme_sha256": hashlib.sha256(Path(args.viseme_json).read_bytes()).hexdigest()
+            if args.viseme_json else "no-viseme-cues",
+        "environment_sha256": hashlib.sha256(Path(args.environment_json).read_bytes()).hexdigest()
+            if args.environment_json else "default-environment",
         "blender_version": bpy.app.version_string,
         "render_engine": scene.render.engine,
         "resolution": [scene.render.resolution_x, scene.render.resolution_y],
