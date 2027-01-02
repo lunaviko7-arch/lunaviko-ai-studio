@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Convert a generated LUNAVIKO story JSON into a timed 3D shot plan.
+
+This is a deterministic bridge: it preserves each scene's creative directions
+and assigns a readable camera setup that the Blender renderer can consume.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+CAMERA_PRESETS = (
+    {"id": "wide", "framing": "wide two-shot", "angle": "eye-level", "movement": "gentle push-in", "focus": "both"},
+    {"id": "hero_close", "framing": "hero close-up", "angle": "slightly low", "movement": "slow push-in", "focus": "hero"},
+    {"id": "friend_close", "framing": "friend close-up", "angle": "eye-level", "movement": "subtle drift", "focus": "friend"},
+    {"id": "over_shoulder", "framing": "over-the-shoulder medium shot", "angle": "eye-level", "movement": "short lateral slide", "focus": "both"},
+    {"id": "detail", "framing": "expressive detail close-up", "angle": "slightly high", "movement": "gentle push-in", "focus": "hero"},
+)
+
+def _positive_number(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        raise ValueError(f"{label} must be a positive number.")
+    return float(value)
+
+def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
+    """Create ordered timed shots while retaining story text and directions."""
+    if not isinstance(story, dict):
+        raise ValueError("Story root must be an object.")
+    scenes = story.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("Story must contain a non-empty scenes list.")
+    default_duration = _positive_number(story.get("scene_duration_seconds", 4), "scene_duration_seconds")
+    shots = []
+    cursor = 0.0
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"scenes[{index - 1}] must be an object.")
+        duration = _positive_number(scene.get("duration_seconds", default_duration), f"scenes[{index - 1}].duration_seconds")
+        caption = scene.get("caption") or scene.get("narration") or scene.get("description")
+        if not isinstance(caption, str) or not caption.strip():
+            raise ValueError(f"scenes[{index - 1}] needs a caption or narration.")
+        preset = CAMERA_PRESETS[(index - 1) % len(CAMERA_PRESETS)]
+        camera_direction = str(scene.get("camera_direction") or "").strip()
+        camera_text = camera_direction.lower()
+        if "wide" in camera_text or "establish" in camera_text:
+            preset = CAMERA_PRESETS[0]
+        elif "over-the-shoulder" in camera_text or "over the shoulder" in camera_text:
+            preset = CAMERA_PRESETS[3]
+        elif "close" in camera_text:
+            preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
+        elif "friend" in camera_text:
+            preset = CAMERA_PRESETS[2]
+        elif "low-angle" in camera_text or "low angle" in camera_text:
+            preset = {**CAMERA_PRESETS[1], "angle": "low-angle"}
+        start = round(cursor, 3)
+        end = round(start + duration, 3)
+        shots.append({
+            "shot_id": f"shot_{index:03d}",
+            "scene_index": index,
+            "start_seconds": start,
+            "end_seconds": end,
+            "duration_seconds": duration,
+            "caption": caption.strip(),
+            "narration": str(scene.get("narration") or caption).strip(),
+            "speaker_id": str(scene.get("speaker_id") or "").strip() or None,
+            "camera": {**preset, "source_direction": camera_direction or None},
+            "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
+            "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
+            "action_beat": scene.get("action_beat") is True,
+            "motion_preset": str(scene.get("motion_preset") or "gentle_idle").strip(),
+        })
+        cursor = end
+    return {
+        "schema_version": 1,
+        "title": str(story.get("title") or "LUNAVIKO Story"),
+        "idea": str(story.get("idea") or ""),
+        "video_format": str(story.get("video_format") or "shorts"),
+        "fps": int(story.get("fps") or 24),
+        "total_duration_seconds": round(cursor, 3),
+        "shot_count": len(shots),
+        "shots": shots,
+    }
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Convert story.json to a Blender-friendly shot plan.")
+    parser.add_argument("--story", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        story = json.loads(args.story.read_text(encoding="utf-8"))
+        plan = build_shot_plan(story)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raise SystemExit(f"Could not build shot plan: {exc}") from exc
+    if plan["total_duration_seconds"] > 30:
+        raise SystemExit("The Blender Shorts prototype supports shot plans up to 30 seconds.")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    temporary = args.output.with_suffix(args.output.suffix + ".tmp")
+    temporary.write_text(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.replace(args.output)
+    print(f"Shot plan saved: {args.output} ({plan['shot_count']} shots, {plan['total_duration_seconds']:.2f}s)")
+
+if __name__ == "__main__":
+    main()
