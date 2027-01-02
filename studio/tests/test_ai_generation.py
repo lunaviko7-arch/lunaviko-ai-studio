@@ -191,11 +191,12 @@ class AIGenerationUnitTests(unittest.TestCase):
 
     def test_narration_output_rejects_invalid_scene_timing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(ValueError, "scene durations"):
-                generate_narration.write_narration_outputs(
-                    Path(tmp), generate_narration.array("h", [0, 1]), 22050,
-                    {"scene_durations": [float("inf")]}
-                )
+            for invalid in (float("inf"), True, False, 0, 61):
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "scene durations"):
+                    generate_narration.write_narration_outputs(
+                        Path(tmp), generate_narration.array("h", [0, 1]), 22050,
+                        {"scene_durations": [invalid]}
+                    )
 
     def test_save_clip_rejects_empty_animation_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
