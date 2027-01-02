@@ -1110,5 +1110,16 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["expectations"]["status"], "not_checked")
 
 
+
+    def test_offline_story_includes_action_and_speaker_cues_for_3d(self):
+        story = generate_story.make_story("Two friends discover a glowing map", "shorts", "short")
+        self.assertEqual(story["scenes"][0]["motion_action"], "walk")
+        self.assertEqual(story["scenes"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(story["scenes"][1]["motion_action"], "point")
+        plan = __import__("roblox_3d.story_to_shot_plan", fromlist=["build_shot_plan"]).build_shot_plan(story)
+        self.assertEqual(plan["shots"][0]["motion_preset"], "walk")
+        self.assertEqual(plan["shots"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(plan["shots"][1]["motion_preset"], "point")
+
 if __name__ == "__main__":
     unittest.main()
