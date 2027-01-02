@@ -52,6 +52,19 @@ class PipelineTests(unittest.TestCase):
         later = generate_art.make_scene(5, "LUNAVIKO", "A robot finds a river")
         self.assertNotEqual(list(first.getdata()), list(later.getdata()))
 
+    def test_ai_story_prompt_receives_previous_series_canon(self):
+        prompt = generate_ai_story.build_prompt(
+            "A friend finds a glowing map", "shorts", "short",
+            continuity_context={
+                "characters": {"Luna": {"appearance": "blue jacket"}},
+                "open_threads": ["Who sent the map?"],
+                "recent_episodes": [{"summary": "Luna found a map."}],
+            },
+        )
+        self.assertIn("blue jacket", prompt)
+        self.assertIn("Who sent the map?", prompt)
+        self.assertIn("Luna found a map.", prompt)
+
     def test_ai_story_json_write_is_atomic_and_keeps_unicode(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "nested" / "story.json"
