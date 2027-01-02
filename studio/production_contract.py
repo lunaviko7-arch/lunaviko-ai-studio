@@ -195,12 +195,29 @@ def adapt_existing_pipeline(
             cast = [normalized_target]
         else:
             cast = [item["id"] for item in characters]
-        narration = str(shot.get("dialogue_text") or shot.get("narration") or shot.get("caption") or "").strip()
-        speaker_id = shot.get("speaker_id")
         dialogue = []
-        if narration:
-            mapped_speaker = speaker_aliases.get(str(speaker_id).strip().lower()) if speaker_id is not None else None
-            dialogue.append({"text": narration, "speaker_id": mapped_speaker})
+        raw_lines = shot.get("dialogue_lines")
+        if raw_lines is not None:
+            if not isinstance(raw_lines, list):
+                raise ValueError(f"shot_plan.shots[{index}].dialogue_lines must be a list.")
+            for line_index, line in enumerate(raw_lines):
+                if not isinstance(line, dict):
+                    raise ValueError(f"shot_plan.shots[{index}].dialogue_lines[{line_index}] must be an object.")
+                raw_speaker = line.get("speaker_id")
+                mapped_speaker = speaker_aliases.get(str(raw_speaker).strip().lower()) if raw_speaker is not None else None
+                dialogue.append({
+                    "text": _text(line.get("text"), f"shot_plan.shots[{index}].dialogue_lines[{line_index}].text"),
+                    "speaker_id": mapped_speaker,
+                    "start_offset_seconds": line.get("start_offset_seconds", 0.0),
+                    "duration_seconds": line.get("duration_seconds"),
+                    "emotion": line.get("emotion", "neutral"),
+                })
+        else:
+            narration = str(shot.get("dialogue_text") or shot.get("narration") or shot.get("caption") or "").strip()
+            speaker_id = shot.get("speaker_id")
+            if narration:
+                mapped_speaker = speaker_aliases.get(str(speaker_id).strip().lower()) if speaker_id is not None else None
+                dialogue.append({"text": narration, "speaker_id": mapped_speaker})
         scenes.append({
             "id": str(shot.get("shot_id") or f"scene_{index + 1:03d}"),
             "summary": str(shot.get("caption") or shot.get("visual_prompt") or f"Shot {index + 1}").strip(),
@@ -247,6 +264,20 @@ def production_project_to_shot_plan(project: dict) -> dict:
     for index, scene in enumerate(project["scenes"], start=1):
         dialogue = scene.get("dialogue", [])
         primary_line = dialogue[0] if dialogue else {}
+        scene_start = float(scene.get("start_seconds", 0.0))
+        scene_duration = float(scene["duration_seconds"])
+        timeline_lines = []
+        for line_index, line in enumerate(dialogue):
+            offset = float(line.get("start_offset_seconds", 0.0))
+            remaining = max(0.05, scene_duration - offset)
+            line_duration = float(line.get("duration_seconds") or remaining)
+            timeline_lines.append({
+                "text": line["text"],
+                "speaker_id": line.get("speaker_id"),
+                "start_seconds": round(scene_start + offset, 3),
+                "end_seconds": round(scene_start + min(scene_duration, offset + line_duration), 3),
+                "emotion": line.get("emotion", "neutral"),
+            })
         action = scene.get("action", {})
         start = float(scene.get("start_seconds", 0.0))
         duration = float(scene["duration_seconds"])
@@ -260,6 +291,7 @@ def production_project_to_shot_plan(project: dict) -> dict:
             "narration": str(primary_line.get("text", "")),
             "speaker_id": primary_line.get("speaker_id"),
             "dialogue_text": str(primary_line.get("text", "")),
+            "dialogue_lines": timeline_lines,
             "camera": dict(scene.get("camera") or {}),
             "character_motion": str(action.get("description", "")),
             "motion_preset": str(action.get("preset", "gentle_idle")),
