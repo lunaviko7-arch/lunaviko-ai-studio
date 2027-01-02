@@ -115,6 +115,7 @@ def build_audio_timeline(events: list[dict[str, Any]], fps: int) -> dict[str, An
     """Convert animation frame cues to a stable, editable seconds-based event list."""
     if not isinstance(events, list):
         raise ValueError("events must be a list")
+    frame_to_seconds(0, fps)  # Validate the frame rate even when there are no cues.
     mapped = []
     for index, event in enumerate(events):
         if not isinstance(event, dict):
@@ -125,6 +126,9 @@ def build_audio_timeline(events: list[dict[str, Any]], fps: int) -> dict[str, An
             raise ValueError(f"events[{index}].duration_frames must be a positive integer")
         if not isinstance(event.get("asset"), str) or not event["asset"].strip():
             raise ValueError(f"events[{index}].asset is required")
+        gain_db = event.get("gain_db", 0.0)
+        if isinstance(gain_db, bool) or not isinstance(gain_db, (int, float)) or not math.isfinite(gain_db):
+            raise ValueError(f"events[{index}].gain_db must be a finite number")
         mapped.append({
             "id": str(event.get("id") or f"cue_{index + 1:03d}"),
             "frame": frame, "start_seconds": frame_to_seconds(frame, fps),
