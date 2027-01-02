@@ -8,12 +8,23 @@ import unittest
 import wave
 from pathlib import Path
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import create_video
 import package_output
 
 
 class RenderSmokeTests(unittest.TestCase):
+    def test_anime_action_finish_adds_visible_accents_and_selective_impact_flash(self):
+        source = Image.new("RGB", (160, 288), (80, 100, 130))
+        subtle = create_video.anime_action_frame(source, 0.2, 0, intensity=0.45)
+        impact_mid = create_video.anime_action_frame(source, 0.52, 0, intensity=0.9, impact=True)
+        impact_outside = create_video.anime_action_frame(source, 0.1, 0, intensity=0.9, impact=True)
+        self.assertNotEqual(list(source.getdata()), list(subtle.getdata()))
+        self.assertNotEqual(list(impact_mid.getdata()), list(impact_outside.getdata()))
+        self.assertEqual(create_video.anime_action_frame(source, 0.5, 0, intensity=0), source)
+
     def _write_silent_wav(self, path: Path, duration: float = 1.0) -> None:
         sample_rate = 8000
         frames = int(sample_rate * duration)
