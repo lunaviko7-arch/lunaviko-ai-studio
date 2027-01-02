@@ -40,15 +40,21 @@ class ThreeDShortTests(unittest.TestCase):
 
     def test_validate_video_requires_audio_when_requested(self):
         import json
-        from unittest.mock import patch
         from types import SimpleNamespace
-        with patch.object(generate_3d_short.subprocess, "run", return_value=SimpleNamespace(
-            returncode=0, stderr="", stdout=json.dumps({
-                "format": {"duration": "12.0"},
-                "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920}],
-            })
-        })):
-            ok, message = generate_3d_short.validate_video("ffprobe", Path("video.mp4"), 12, require_audio=True)
+        from unittest.mock import patch
+
+        probe_output = json.dumps({
+            "format": {"duration": "12.0"},
+            "streams": [{
+                "codec_type": "video", "codec_name": "h264",
+                "width": 1080, "height": 1920,
+            }],
+        })
+        fake_probe = SimpleNamespace(returncode=0, stderr="", stdout=probe_output)
+        with patch.object(generate_3d_short.subprocess, "run", return_value=fake_probe):
+            ok, message = generate_3d_short.validate_video(
+                "ffprobe", Path("video.mp4"), 12, require_audio=True
+            )
         self.assertFalse(ok)
         self.assertIn("audio stream", message)
 
