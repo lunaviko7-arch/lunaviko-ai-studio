@@ -178,9 +178,9 @@ def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
 
 
 def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame, end_frame, preset="walk", phase=0):
-    """Animate reusable block-character pivots for idle, walk, run and point beats."""
+    """Animate reusable block-character pivots for locomotion and expressive story beats."""
     preset = str(preset or "gentle_idle").lower().replace("-", "_").replace(" ", "_")
-    if preset not in {"walk", "run", "point", "react", "gentle_idle", "idle"}:
+    if preset not in {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}:
         preset = "gentle_idle"
     if preset in {"walk", "run"}:
         stride = 24 if preset == "walk" else 38
@@ -220,6 +220,24 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
                              (start_frame + 11, math.radians(12)), (end_frame, 0)):
             right_arm.rotation_euler[1] = angle
             left_arm.rotation_euler[1] = -angle
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+            left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+    elif preset == "wave":
+        span = max(1, end_frame - start_frame)
+        cues = ((0.0, 0), (0.22, -58), (0.46, -34), (0.70, -58), (1.0, 0))
+        for fraction, angle in cues:
+            frame = start_frame + round(span * fraction)
+            right_arm.rotation_euler[1] = math.radians(angle)
+            right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
+    elif preset == "celebrate":
+        span = max(1, end_frame - start_frame)
+        cues = ((0.0, 0.0), (0.25, 0.16), (0.5, 0.0), (0.75, 0.13), (1.0, 0.0))
+        for fraction, height in cues:
+            frame = start_frame + round(span * fraction)
+            root.location.z = height
+            root.keyframe_insert(data_path="location", frame=frame)
+            right_arm.rotation_euler[1] = math.radians(-62 if fraction < 1.0 else 0)
+            left_arm.rotation_euler[1] = math.radians(62 if fraction < 1.0 else 0)
             right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
     else:
