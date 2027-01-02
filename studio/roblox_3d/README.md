@@ -11,7 +11,7 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Reusable character root, shoulder and hip pivots; walk/run gait cycles, pointing and reaction gestures can be driven by story motion fields, with optional `motion_target` values (`hero`, `friend`, or `both`) to direct an action to one character.\n- Facial expression cues (blinks and brows), speaker-targeted narration mouth cues, plus secondary hair/accessory sway.
 - Story JSON conversion into timed camera shots, with optional per-scene duration alignment from `narration_timing.json`.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
-- Quality presets: premium 1080 × 1920 at 24 fps (default) and preview 720 × 1280.
+- Quality presets: automatic hardware-aware selection (default), premium 1080 × 1920 at 24 fps, and preview 720 × 1280. Auto mode is conservative: it selects premium only when a capable NVIDIA GPU and sufficient reported RAM/VRAM are detected; otherwise it selects preview.
 - Blender renders temporary PNG frames, then FFmpeg encodes an H.264 MP4; this avoids Blender 5's removed legacy FFMPEG output setting. The launcher validates the MP4 with ffprobe. Optional narration/music mux uses FFmpeg; available SRT subtitles are muxed as a selectable text track, and audio presence is checked when narration is supplied. No upload or publishing.
 
 These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
@@ -28,8 +28,11 @@ Install Blender and FFmpeg (including `ffprobe`) with command-line executables o
 ## Run
 
 ```bash
-# Premium 1080x1920 render (default)
-python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --output studio/output/premium_short.mp4
+# Automatic hardware-aware quality (default)
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12
+
+# Force premium 1080x1920 render
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --quality premium
 
 # Faster 720x1280 preview
 python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --quality preview
@@ -51,3 +54,10 @@ Duration must be between 5 and 30 seconds.
 4. Render and review on the target Colab runtime; adjust premium sample settings to its GPU/VRAM budget.
 
 Use only original or properly licensed models, textures, voices, music and other assets.
+
+
+## Persistent project services (local JSON)
+
+`studio/production_services.py` provides reusable local services for project memory and continuity, render-stage checkpoints, conservative hardware profiling, asset-rights completeness checks, and explicit opt-in for hosted providers. Store the project state and checkpoint JSON alongside a project, back them up, and pass the continuity brief into story planning when starting the next episode. Checkpoints record completed stages so a caller can skip those stages on retry; the current renderer does not yet automatically resume individual Blender frames or scene renders.
+
+Asset checks block records with missing source/licence/use details, missing required attribution, or no explicit commercial-use confirmation. This is a metadata completeness gate, not a legal determination: verify each original licence and permission before publishing. Local mode is the default; a hosted provider is rejected unless `allow_external_services=true` is explicitly set.
