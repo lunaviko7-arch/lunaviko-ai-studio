@@ -59,6 +59,15 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
             preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
         start = round(cursor, 3)
         end = round(start + duration, 3)
+        motion_preset = str(scene.get("motion_preset") or "gentle_idle").strip().lower()
+        if motion_preset in {"", "gentle_idle", "idle"}:
+            motion_text = str(scene.get("character_motion") or "").lower()
+            if "run" in motion_text: motion_preset = "run"
+            elif "walk" in motion_text: motion_preset = "walk"
+            elif "point" in motion_text: motion_preset = "point"
+            elif "react" in motion_text or "surprise" in motion_text: motion_preset = "react"
+        if motion_preset not in {"walk", "run", "point", "react", "gentle_idle", "idle"}:
+            motion_preset = "gentle_idle"
         shots.append({
             "shot_id": f"shot_{index:03d}",
             "scene_index": index,
@@ -72,7 +81,7 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
             "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
             "action_beat": scene.get("action_beat") is True,
-            "motion_preset": str(scene.get("motion_preset") or "gentle_idle").strip(),
+            "motion_preset": motion_preset,
         })
         cursor = end
     return {
