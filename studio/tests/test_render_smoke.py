@@ -23,6 +23,11 @@ class RenderSmokeTests(unittest.TestCase):
         impact_outside = create_video.anime_action_frame(source, 0.1, 0, intensity=0.9, impact=True)
         self.assertNotEqual(list(source.getdata()), list(subtle.getdata()))
         self.assertNotEqual(list(impact_mid.getdata()), list(impact_outside.getdata()))
+        # Repeated rendering is deterministic, avoiding distracting random shake.
+        self.assertEqual(
+            list(impact_mid.getdata()),
+            list(create_video.anime_action_frame(source, 0.52, 0, intensity=0.9, impact=True).getdata()),
+        )
         self.assertEqual(create_video.anime_action_frame(source, 0.5, 0, intensity=0), source)
 
     def _write_silent_wav(self, path: Path, duration: float = 1.0) -> None:
