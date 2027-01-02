@@ -8,13 +8,13 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Foreground, performer mid-ground and distant environment depth layers.
 - Golden-hour sunlight, broad soft fill, warm rim light and AgX color grading.
 - Tracking camera with a target-follow constraint, shot-scoped lateral camera movement, camera cuts and depth-of-field lens blur.
-- Reusable character root, shoulder and hip pivots; walk/run gait cycles, pointing and reaction gestures can be driven by story motion fields, with optional `motion_target` values (`hero`, `friend`, or `both`) to direct an action to one character.\n- Facial expression cues (blinks, brows and stylized mouth shapes) plus secondary hair/accessory sway.
+- Reusable character root, shoulder and hip pivots; walk/run gait cycles, pointing and reaction gestures can be driven by story motion fields, with optional `motion_target` values (`hero`, `friend`, or `both`) to direct an action to one character.\n- Facial expression cues (blinks and brows), speaker-targeted narration mouth cues, plus secondary hair/accessory sway.
 - Story JSON conversion into timed camera shots.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
 - Quality presets: premium 1080 × 1920 at 24 fps (default) and preview 720 × 1280.
 - H.264 MP4 output with ffprobe validation. No upload or publishing.
 
-These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, facial movement is not speech-accurate lip-sync, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
+These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
 ## Requirements
 
