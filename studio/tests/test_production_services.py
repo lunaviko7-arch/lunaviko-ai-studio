@@ -1,9 +1,11 @@
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from apply_project_memory import seed_character_registry
 from production_services import (
     apply_continuity_to_story, audit_asset_rights, continuity_brief, detect_hardware, hardware_quality,
     load_project_state, local_first_config, record_episode, remember_character,
@@ -12,6 +14,28 @@ from production_services import (
 
 
 class ProductionServicesTests(unittest.TestCase):
+
+    def test_registry_seeding_preserves_existing_character_canon(self):
+        with tempfile.TemporaryDirectory() as temp:
+            registry = Path(temp) / "characters.json"
+            registry.write_text(json.dumps({
+                "hero": {"id": "LunaHero", "display_name": "Luna", "x": -0.8,
+                         "body_color": "#3366AA", "accent_color": "#FFCC44", "skin_color": "#DDAA88"},
+                "friend": {"id": "StoryFriend", "display_name": "Kai", "x": 0.9,
+                           "body_color": "#44AA66", "accent_color": "#FFFFFF", "skin_color": "#DDAA88"},
+            }), encoding="utf-8")
+            state = load_project_state(Path(temp) / "state.json")
+            state["characters"]["LunaHero"] = {
+                "name": "Luna", "appearance": "Established blue-haired hero",
+                "outfit": "Gold explorer jacket", "voice_profile": "bright",
+                "notes": "Never remove the star badge",
+            }
+            seed_character_registry(state, registry)
+            self.assertEqual(state["characters"]["LunaHero"]["appearance"], "Established blue-haired hero")
+            self.assertEqual(state["characters"]["LunaHero"]["outfit"], "Gold explorer jacket")
+            self.assertEqual(state["characters"]["LunaHero"]["notes"], "Never remove the star badge")
+            self.assertIn("StoryFriend", state["characters"])
+
     def test_character_and_episode_memory_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "state.json"
