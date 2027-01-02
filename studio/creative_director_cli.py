@@ -8,7 +8,7 @@ from pathlib import Path
 
 from creative_director import (
     build_audio_timeline, build_editable_timeline, creative_review,
-    generate_tone_sfx, search_openverse,
+    generate_tone_sfx, search_openverse, build_environment_keyframes,\n    apply_canon_update,
 )
 
 
@@ -46,6 +46,18 @@ def main(argv: list[str] | None = None) -> int:
     review.add_argument("--audio-events", type=Path)
     review.add_argument("--output", type=Path, required=True)
 
+    environment = commands.add_parser("environment", help="Validate and map environment changes to frames")
+    environment.add_argument("--changes", type=Path, required=True)
+    environment.add_argument("--fps", type=int, required=True)
+    environment.add_argument("--duration", type=float, required=True)
+    environment.add_argument("--output", type=Path, required=True)
+
+    canon = commands.add_parser("canon-update", help="Review a proposed story-universe canon update")
+    canon.add_argument("--canon", type=Path, required=True)
+    canon.add_argument("--update", type=Path, required=True)
+    canon.add_argument("--approve-conflicts", action="store_true")
+    canon.add_argument("--output", type=Path, required=True)
+
     export = commands.add_parser("export-otio", help="Export an editable multi-track OTIO JSON timeline")
     export.add_argument("--project", type=Path, required=True)
     export.add_argument("--output", type=Path, required=True)
@@ -69,6 +81,16 @@ def main(argv: list[str] | None = None) -> int:
             report = creative_review(_read_json(args.shot_plan), audio_events=cues)
             _write_json(report, args.output)
             print(f"Advisory creative review saved: {args.output} ({report['status']})")
+        elif args.command == "environment":
+            changes = _read_json(args.changes)
+            result = build_environment_keyframes(changes, fps=args.fps, duration_seconds=args.duration)
+            _write_json({"keyframes": result}, args.output)
+            print(f"Environment keyframes saved: {args.output}")
+        elif args.command == "canon-update":
+            merged = apply_canon_update(_read_json(args.canon), _read_json(args.update),
+                                        approve_conflicts=args.approve_conflicts)
+            _write_json(merged, args.output)
+            print(f"Approved canon snapshot saved: {args.output}")
         elif args.command == "export-otio":
             path = build_editable_timeline(_read_json(args.project), args.output)
             print(f"Editable OTIO timeline saved: {path}")
