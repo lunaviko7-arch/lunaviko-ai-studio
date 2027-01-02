@@ -7,7 +7,8 @@ from pathlib import Path
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
-from roblox_3d.story_to_shot_plan import build_shot_plan\nfrom generate_story import make_story
+from roblox_3d.story_to_shot_plan import build_shot_plan
+from generate_story import make_story
 
 
 class StoryToShotPlanTests(unittest.TestCase):
