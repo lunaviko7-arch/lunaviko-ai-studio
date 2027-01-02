@@ -62,6 +62,8 @@ def load_business_data(path: str | Path) -> dict[str, Any]:
         data = json.load(handle)
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Unsupported or invalid creator business data schema")
+    for key in ("digital_assets", "client_projects", "sponsorship_drafts"):
+        data.setdefault(key, [])
     for key in ("transactions", "content_metrics", "asset_licenses", "opportunities", "digital_assets", "client_projects", "sponsorship_drafts"):
         if not isinstance(data.get(key), list):
             raise ValueError(f"Invalid creator business data: {key} must be a list")
@@ -71,7 +73,9 @@ def load_business_data(path: str | Path) -> dict[str, Any]:
 def save_business_data(path: str | Path, data: dict[str, Any]) -> None:
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Unsupported or invalid creator business data schema")
-    for key in ("transactions", "content_metrics", "asset_licenses", "opportunities"):
+    for key in ("digital_assets", "client_projects", "sponsorship_drafts"):
+        data.setdefault(key, [])
+    for key in ("transactions", "content_metrics", "asset_licenses", "opportunities", "digital_assets", "client_projects", "sponsorship_drafts"):
         if not isinstance(data.get(key), list):
             raise ValueError(f"{key} must be a list")
     _atomic_save(path, data)
