@@ -46,3 +46,17 @@ jobs:
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story
         run: python studio/check_story.py
+  blender-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+      - name: Render and validate a real vertical Blender preview
+        run: |
+          mkdir -p studio/output
+          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/ci_blender_smoke.mp4
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/ci_blender_smoke.mp4
