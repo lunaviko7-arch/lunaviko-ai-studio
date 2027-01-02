@@ -64,6 +64,24 @@ class ClaudeReviewerSafetyTests(unittest.TestCase):
         self.assertIn("[REDACTED_ANTHROPIC_KEY]", source)
         self.assertIn("[REDACTED_GITHUB_TOKEN]", source)
 
+    def test_redacts_bearer_aws_jwt_and_private_key_material(self):
+        self.write(
+            "studio/credentials.py",
+            "authorization = Bearer abcdefghijklmnopqrstuvwxyz123456\\n"
+            "aws = AKIA1234567890ABCDEF\\n"
+            "jwt = eyJabcdefgh.abcdefghijk.abcdefghijk\\n"
+            "-----BEGIN PRIVATE KEY-----\\nsecret-material\\n-----END PRIVATE KEY-----\\n",
+        )
+        _, source = reviewer.safe_source("studio/credentials.py")
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz123456", source)
+        self.assertNotIn("AKIA1234567890ABCDEF", source)
+        self.assertNotIn("eyJabcdefgh.abcdefghijk.abcdefghijk", source)
+        self.assertNotIn("secret-material", source)
+        self.assertIn("[REDACTED_TOKEN]", source)
+        self.assertIn("[REDACTED_AWS_ACCESS_KEY]", source)
+        self.assertIn("[REDACTED_JWT]", source)
+        self.assertIn("[REDACTED_PRIVATE_KEY]", source)
+
     def test_caps_each_file_size(self):
         self.write("studio/large.py", "x" * (reviewer.MAX_FILE_CHARS + 100))
         _, source = reviewer.safe_source("studio/large.py")
