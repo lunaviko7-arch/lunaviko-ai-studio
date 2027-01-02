@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
     parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
+    parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json to align shot durations with generated voice segments; requires --story-json.")
     parser.add_argument("--quality", choices=tuple(QUALITY_PRESETS), default="premium",
                         help="Premium 1080x1920 render or faster 720x1280 preview.")
     args = parser.parse_args(argv)
@@ -80,10 +81,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.characters_json.is_file():
         parser.error(f"Character profile file missing: {args.characters_json}")
     shot_plan_path = None
+    if args.narration_timing and not args.story_json:
+        parser.error("--narration-timing requires --story-json")
     if args.story_json:
         try:
             story = json.loads(args.story_json.read_text(encoding="utf-8"))
-            shot_plan = build_shot_plan(story)
+            timing = json.loads(args.narration_timing.read_text(encoding="utf-8")) if args.narration_timing else None
+            shot_plan = build_shot_plan(story, timing)
         except (OSError, json.JSONDecodeError, ValueError) as exc:
             parser.error(f"Could not convert --story-json into a shot plan: {exc}")
         if not 5 <= shot_plan["total_duration_seconds"] <= 30:
