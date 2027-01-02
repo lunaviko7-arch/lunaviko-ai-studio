@@ -151,6 +151,30 @@ def animate_dialogue_mouth(mouth, start_frame, end_frame, narration):
     mouth.keyframe_insert(data_path="scale", frame=end_frame)
 
 
+
+def animate_dialogue_expression(mouth, brows, start_frame, end_frame, emotion="neutral"):
+    """Apply readable stylized expression cues during a dialogue line."""
+    presets = {
+        "neutral": (0.9, 0, 0),
+        "happy": (1.35, 12, -12),
+        "excited": (1.65, 18, -18),
+        "surprised": (1.8, 24, -24),
+        "worried": (0.8, -14, 14),
+        "sad": (0.72, -10, 10),
+        "curious": (1.05, 15, -5),
+        "angry": (1.0, -18, 18),
+    }
+    mouth_scale, left_angle, right_angle = presets.get(str(emotion).lower(), presets["neutral"])
+    mid = max(start_frame, (start_frame + end_frame) // 2)
+    for frame, scale in ((start_frame, 0.75), (mid, mouth_scale), (end_frame, 0.75)):
+        mouth.scale.z = scale
+        mouth.keyframe_insert(data_path="scale", frame=frame)
+    for brow, angle in zip(brows, (left_angle, right_angle)):
+        for frame, value in ((start_frame, 0), (mid, angle), (end_frame, 0)):
+            brow.rotation_euler[1] = math.radians(value)
+            brow.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+
 def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
     # Alternating mouth shapes are a stylized expression cue, not phoneme lip-sync.
     for frame, scale in ((start_frame, 0.75), (start_frame + 6, 1.8),
@@ -489,13 +513,29 @@ def main():
                 tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
                 tracking_camera.data.lens = 52
                 tracking_camera.data.keyframe_insert(data_path="lens", frame=end_frame)
-            # Animate only the named speaker. Text-derived timing is an approximation;
-            # audio waveform/phoneme alignment is not implemented yet.
-            speaker = str(shot.get("speaker_id") or "").strip().lower()
-            if speaker in hero_names:
-                animate_dialogue_mouth(hero_mouth, frame, end_frame, shot.get("narration", ""))
-            elif speaker in friend_names:
-                animate_dialogue_mouth(friend_mouth, frame, end_frame, shot.get("narration", ""))
+            # Multiple dialogue lines use per-line timing and stable speaker IDs.
+            # These cues are text-timed approximations, not phoneme-aligned lip-sync.
+            dialogue_lines = shot.get("dialogue_lines") or []
+            if not dialogue_lines and shot.get("narration"):
+                dialogue_lines = [{
+                    "text": shot.get("narration", ""),
+                    "speaker_id": shot.get("speaker_id"),
+                    "start_seconds": shot.get("start_seconds", 0),
+                    "end_seconds": shot.get("end_seconds", args.duration),
+                    "emotion": "neutral",
+                }]
+            for line in dialogue_lines:
+                speaker = str(line.get("speaker_id") or "").strip().lower()
+                line_start = max(frame, round(float(line.get("start_seconds", shot.get("start_seconds", 0))) * scene.render.fps) + 1)
+                line_end = min(end_frame, max(line_start + 1, round(float(line.get("end_seconds", shot.get("end_seconds", args.duration))) * scene.render.fps)))
+                if line_start >= end_frame or line_end <= line_start:
+                    continue
+                if speaker in hero_names:
+                    animate_dialogue_mouth(hero_mouth, line_start, line_end, line.get("text", ""))
+                    animate_dialogue_expression(hero_mouth, hero_brows, line_start, line_end, line.get("emotion", "neutral"))
+                elif speaker in friend_names:
+                    animate_dialogue_mouth(friend_mouth, line_start, line_end, line.get("text", ""))
+                    animate_dialogue_expression(friend_mouth, friend_brows, line_start, line_end, line.get("emotion", "neutral"))
             if target in hero_names:
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
             elif target in friend_names:
