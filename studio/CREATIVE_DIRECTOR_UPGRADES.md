@@ -25,6 +25,9 @@ Important current limitation: the Blender dialogue mouth cue is text/word-timed.
 - Added a known-licence constraint review for Openverse candidates, with explicit creator approval and manual source-page review gates.
 - Integrated environment lighting/world-colour keyframes into Blender, optional viseme/environment files into the launcher, and OTIO editable-track plus media-quality reports into the review package.
 - Added tests and CLI documentation for these workflows.
+- Added persistent character-registry snapshots to project memory with approval gates for appearance/ID/name changes and removals; retired characters remain in episode history.
+- Added clamped Bezier interpolation for keyed Blender motion curves and expanded Openverse metadata discovery to image as well as audio candidates.
+- Expanded creative review with explainable shot pacing, caption-density, emotional-range, motion-coverage, and camera-variety recommendations.
 - These are foundations only. The new motion profiles do not yet drive a complete advanced Blender rig; Openverse results are not automatically downloaded or rights-approved; procedural SFX are simple synthesized tones; and OTIO output still requires validation in a target editor. Full multi-episode canon persistence, advanced phoneme/viseme lip-sync, and render-based quality review remain future work.
 - GitHub Actions must pass, and rendered motion/audio/editable-project outputs must be reviewed before any feature is considered production-ready.
 
