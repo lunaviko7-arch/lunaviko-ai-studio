@@ -114,7 +114,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Create a complete review-ready LUNAVIKO video from one prompt."
     )
-    parser.add_argument("--idea", required=True, help="One-sentence original story idea")
+    parser.add_argument("--idea", required=True, help="Your new story idea")
+    parser.add_argument("--reference-premise", default=None, help="Optional short, high-level manhwa/comic premise reference; never paste panels or chapters.")
+    parser.add_argument("--visual-style", choices=("cinematic_3d", "anime_inspired", "manhwa_panel", "comic_ink", "watercolor", "stop_motion", "claymation", "pixel_art", "paper_cutout", "storybook_2d", "realistic_cinematic"), default="cinematic_3d")
     parser.add_argument("--format", choices=("shorts", "landscape"), default="shorts")
     parser.add_argument("--length", choices=("short", "long"), default="short")
     parser.add_argument("--voice", default="en-us", help="eSpeak voice name (used when --tts-provider espeak).")
@@ -156,7 +158,7 @@ def main() -> None:
     stale_project = OUTPUT / "hyperframes_project"
     if stale_project.is_dir():
         shutil.rmtree(stale_project)
-    record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}")
+    record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
 
     trend_brief = OUTPUT / "trend_brief.json"
     if args.trend_aware:
@@ -166,7 +168,9 @@ def main() -> None:
     if args.ai:
         story_command = ["studio/generate_ai_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length,
-            "--model", args.story_model]
+            "--model", args.story_model, "--visual-style", args.visual_style]
+        if args.reference_premise:
+            story_command.extend(["--reference-premise", args.reference_premise])
         if args.trend_aware and trend_brief.is_file():
             story_command.extend(["--trend-brief", str(trend_brief)])
         run(*story_command)
@@ -186,8 +190,11 @@ def main() -> None:
             write_animation_status(OUTPUT, animation_ok=False, disabled=True)
             record_stage("animation", "skipped", "Disabled by --no-animation.")
     else:
-        run("studio/generate_story.py", "--idea", args.idea,
-            "--format", args.format, "--length", args.length)
+        offline_story_command = ["studio/generate_story.py", "--idea", args.idea,
+            "--format", args.format, "--length", args.length, "--visual-style", args.visual_style]
+        if args.reference_premise:
+            offline_story_command.extend(["--reference-premise", args.reference_premise])
+        run(*offline_story_command)
         run("studio/generate_art.py")
     run("studio/check_story.py")
     if args.tts_provider == "edge":
