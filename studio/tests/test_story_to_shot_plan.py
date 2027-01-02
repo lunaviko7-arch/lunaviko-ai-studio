@@ -149,6 +149,28 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["shots"][0]["camera"]["id"], "tracking")
         self.assertEqual(plan["shots"][0]["camera"]["movement"], "tracking follow")
 
+    def test_scene_emotion_is_inferred_from_story_cues(self):
+        plan = build_shot_plan({"scenes": [
+            {"caption": "Luna is curious about the glowing mystery."},
+            {"caption": "Kai is worried about the strange noise."},
+            {"caption": "They laugh and celebrate together."},
+        ]})
+        self.assertEqual([shot["emotion"] for shot in plan["shots"]],
+                         ["curious", "worried", "happy"])
+
+    def test_explicit_emotion_overrides_inference_and_invalid_line_emotion_falls_back(self):
+        plan = build_shot_plan({"scenes": [{
+            "caption": "Luna is sad about the lost map.",
+            "emotion": "excited",
+            "dialogue_lines": [
+                {"text": "I found it!", "emotion": "not-a-supported-emotion"},
+                {"text": "Really?", "emotion": "surprised"},
+            ],
+        }]})
+        self.assertEqual(plan["shots"][0]["emotion"], "excited")
+        self.assertEqual([line["emotion"] for line in plan["shots"][0]["dialogue_lines"]],
+                         ["excited", "surprised"])
+
     def test_rejects_missing_scenes_or_invalid_duration(self):
         with self.assertRaises(ValueError):
             build_shot_plan({"scenes": []})
