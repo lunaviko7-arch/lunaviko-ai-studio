@@ -172,3 +172,7 @@ python studio/run_studio.py \
 Available broad visual treatments: `cinematic_3d`, `anime_inspired`, `manhwa_panel` (original webcomic-like composition, not copied artwork), `comic_ink`, `watercolor`, `stop_motion`, `claymation`, `pixel_art`, `paper_cutout`, `storybook_2d`, and `realistic_cinematic`.
 
 The `--format` option selects vertical Shorts or horizontal landscape output; `--length` selects a short or longer story. AI mode uses the local story model to generate the new story. The offline template mode records the premise/style and supplies styled scene prompts, but is a deterministic fallback rather than a full story-rewriting model. Visual style labels are broad visual categories; they do not guarantee every scene will render perfectly consistently.
+
+## Integrated production architecture
+
+The ten connected production systems and their implementation gates are documented in [`INTEGRATED_PRODUCTION_SYSTEMS.md`](INTEGRATED_PRODUCTION_SYSTEMS.md). The shared versioned project contract and adapters live in `production_contract.py`; tests are in `tests/test_production_contract.py`. These are foundational architecture and validation components, not a claim that every production feature is complete.
