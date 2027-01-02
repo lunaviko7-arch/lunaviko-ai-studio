@@ -216,6 +216,13 @@ Generate word/phoneme-timed viseme cues from an aligned word JSON file (each wor
 python studio/creative_director_cli.py visemes --words studio/output/whisper_words.json --duration 12 --fps 24 --phonemize --output studio/output/visemes.json
 ```
 
+Create bounded environment keyframes (for example, begin in a clear day and transition to mist):
+
+```bash
+printf '[{"at_seconds":0,"profile":{"preset":"clear_day"}},{"at_seconds":5,"profile":{"preset":"night_mist","fog_density":0.4}}]' > studio/output/environment_changes.json
+python studio/creative_director_cli.py environment --changes studio/output/environment_changes.json --fps 24 --duration 12 --output studio/output/environment_keyframes.json
+```
+
 Pass the generated cues and optional environment keyframes into the Blender launcher:
 
 ```bash
