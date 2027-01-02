@@ -52,7 +52,7 @@ def _mark_abandoned_runs(run_root: Path) -> None:
 def _run_logged(command: list[str], cwd: Path, log_path: Path, env: dict | None = None) -> int:
     """Run a fixed command, streaming combined output to Colab and a durable log."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+    with log_path.open("a", encoding="utf-8", errors="replace") as log:
         log.write("$ " + " ".join(command) + "\n\n")
         log.flush()
         process = subprocess.Popen(
@@ -118,17 +118,6 @@ def run_task(repo: str | Path, task: str, idea: str, confirm_ai: bool = False) -
             "--output", str(output_root / "lunaviko_3d_short.mp4"),
         ]]
     elif task == "ai_short":
-        if not confirm_ai:
-            raise PermissionError(
-                "AI mode can download model weights and use substantial GPU/storage. "
-                "Set CONFIRM_AI_RUN = True in the notebook only when you want to start it."
-            )
-        try:
-            import torch
-        except ImportError as exc:
-            raise RuntimeError("PyTorch is unavailable; rerun the notebook setup cell.") from exc
-        if not torch.cuda.is_available():
-            raise RuntimeError("ai_short requires a CUDA GPU. Select a GPU runtime and rerun.")
         commands = [
             [py, "-m", "pip", "install", "-q", "-r", "studio/requirements-ai.txt"],
             [
