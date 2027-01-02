@@ -65,6 +65,17 @@ Example:
 python studio/run_studio.py --idea "A brave little cloud learns to make rainbows" --format shorts --length short
 ```
 
+## Creator business system
+
+The local-first creator business record module is `studio/creator_business.py`. It provides reusable functions to:
+- Track estimated income separately from received income, and planned expenses separately from paid expenses.
+- Record views, watch time and subscriber changes by content item and platform.
+- Keep an asset/source/licence/permission/attribution register for music, artwork, fonts and other media.
+- Track creator programmes, competitions and sponsorship leads with explicit verification status.
+- Save and load records as local JSON using an atomic write.
+
+See `studio/CREATOR_BUSINESS.md` for the data model and safety boundaries. This is a record-keeping foundation, not a live YouTube analytics integration, payment processor, tax tool, legal adviser, or guaranteed earnings estimator. Do not store passwords, bank details, payment credentials, government IDs or private customer data. Keep opportunity leads marked `unverified` until checked against the organisation's official source. Contracts, payments and age-restricted account arrangements require appropriate adult involvement.
+
 ## Review outputs
 
 The pipeline writes draft assets under `studio/output/`, including the MP4, subtitles, narration and timing, thumbnail, metadata draft, media validation, creative review, and a ZIP review package. Read `studio/REVIEW_CHECKLIST.md` and watch/listen to the complete export before making any publishing decision.
