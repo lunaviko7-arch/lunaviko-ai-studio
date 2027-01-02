@@ -42,6 +42,14 @@ class CreativeDirectorFoundationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_audio_timeline([{"frame": -1, "asset": "x.wav"}], 24)
 
+    def test_audio_timeline_validates_frame_rate_even_without_events(self):
+        with self.assertRaises(ValueError):
+            build_audio_timeline([], 0)
+
+    def test_audio_timeline_rejects_non_finite_gain(self):
+        with self.assertRaises(ValueError):
+            build_audio_timeline([{"frame": 0, "asset": "hit.wav", "gain_db": float("nan")}], 24)
+
     def test_procedural_sfx_is_valid_wav(self):
         with tempfile.TemporaryDirectory() as temp:
             path = generate_tone_sfx(Path(temp) / "impact.wav", kind="stylized_impact")
