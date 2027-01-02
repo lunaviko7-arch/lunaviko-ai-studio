@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 SCENE = ROOT / "roblox_3d" / "blender_scene.py"
 sys.path.insert(0, str(ROOT))
 from roblox_3d.story_to_shot_plan import build_shot_plan
+from roblox_3d.character_identity import load_character_registry
 from production_services import detect_hardware, hardware_quality
 from production_contract import (
     adapt_existing_pipeline,
@@ -98,6 +99,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"Blender scene script missing: {SCENE}")
     if not args.characters_json.is_file():
         parser.error(f"Character profile file missing: {args.characters_json}")
+    try:
+        character_profiles = load_character_registry(args.characters_json)
+    except ValueError as exc:
+        parser.error(f"Character identity validation failed: {exc}")
+    print(f"[LUNAVIKO 3D] Character identity registry validated: {len(character_profiles)} profiles.", flush=True)
     shot_plan_path = None
     if args.narration_timing and not args.story_json:
         parser.error("--narration-timing requires --story-json")
