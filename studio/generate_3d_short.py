@@ -30,7 +30,8 @@ def build_command(blender: str, idea: str, output: Path, duration: int,
 
 
 def validate_video(ffprobe: str, output: Path, expected_duration: int,
-                   expected_dimensions: tuple[int, int] = (1080, 1920)) -> tuple[bool, str]:
+                   expected_dimensions: tuple[int, int] = (1080, 1920),
+                   require_audio: bool = False) -> tuple[bool, str]:
     """Check that the rendered file is a readable vertical H.264 video."""
     command = [ffprobe, "-v", "error", "-show_entries",
                "format=duration:stream=codec_type,codec_name,width,height",
@@ -56,7 +57,11 @@ def validate_video(ffprobe: str, output: Path, expected_duration: int,
         return False, f"Expected {expected_dimensions[0]}x{expected_dimensions[1]} vertical video, got {dimensions[0]}x{dimensions[1]}."
     if abs(duration - expected_duration) > 1.0:
         return False, f"Expected about {expected_duration}s, got {duration:.2f}s."
-    return True, f"Validated H.264 {dimensions[0]}x{dimensions[1]} video, {duration:.2f}s."
+    has_audio = any(s.get("codec_type") == "audio" for s in metadata.get("streams", []))
+    if require_audio and not has_audio:
+        return False, "Expected an audio stream, but ffprobe found none."
+    audio_note = " with audio" if has_audio else " without audio"
+    return True, f"Validated H.264 {dimensions[0]}x{dimensions[1]} video, {duration:.2f}s{audio_note}."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--duration", type=int, default=12)
     parser.add_argument("--blender", default="blender")
     parser.add_argument("--ffprobe", default="ffprobe")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--narration-audio", type=Path, help="Optional narration WAV to mux into the rendered MP4.")
+    parser.add_argument("--music-audio", type=Path, help="Optional background music WAV to mix under narration.")
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
     parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
     parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json to align shot durations with generated voice segments; requires --story-json.")
@@ -83,6 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     shot_plan_path = None
     if args.narration_timing and not args.story_json:
         parser.error("--narration-timing requires --story-json")
+    if args.music_audio and not args.narration_audio:
+        parser.error("--music-audio requires --narration-audio")
+    for audio_path in (args.narration_audio, args.music_audio):
+        if audio_path is not None and (not audio_path.is_file() or audio_path.stat().st_size == 0):
+            parser.error(f"Audio file is missing or empty: {audio_path}")
     if args.story_json:
         try:
             story = json.loads(args.story_json.read_text(encoding="utf-8"))
@@ -113,7 +126,34 @@ def main(argv: list[str] | None = None) -> int:
     if not args.output.is_file() or args.output.stat().st_size == 0:
         print("Blender exited without creating the MP4.", file=sys.stderr)
         return 2
-    valid, message = validate_video(ffprobe, args.output, args.duration, QUALITY_PRESETS[args.quality])
+    if args.narration_audio:
+        ffmpeg = shutil.which(args.ffmpeg)
+        if not ffmpeg:
+            parser.error("ffmpeg was not found; install FFmpeg to mux the narration track.")
+        muxed = args.output.with_name(args.output.stem + "_audio_mux.mp4")
+        command = [ffmpeg, "-y", "-i", str(args.output), "-i", str(args.narration_audio)]
+        if args.music_audio:
+            command.extend(["-stream_loop", "-1", "-i", str(args.music_audio),
+                            "-filter_complex", "[1:a]volume=1.0[narr];[2:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                            "-map", "0:v:0", "-map", "[aout]"])
+        else:
+            command.extend(["-map", "0:v:0", "-map", "1:a:0"])
+        command.extend(["-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-shortest", "-movflags", "+faststart", str(muxed)])
+        try:
+            mux_result = subprocess.run(command, capture_output=True, text=True, check=False)
+        except OSError as exc:
+            mux_result = None
+            print(f"Audio mux could not start: {exc}", file=sys.stderr)
+        if mux_result is None or mux_result.returncode or not muxed.is_file() or muxed.stat().st_size == 0:
+            if muxed.exists():
+                muxed.unlink()
+            print("Audio mux failed; keeping the silent Blender render for diagnosis.", file=sys.stderr)
+            return 4
+        muxed.replace(args.output)
+    valid, message = validate_video(ffprobe, args.output, args.duration,
+                                    QUALITY_PRESETS[args.quality],
+                                    require_audio=bool(args.narration_audio))
     if not valid:
         print(f"Rendered file failed validation: {message}", file=sys.stderr)
         return 3
