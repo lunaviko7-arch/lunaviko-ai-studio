@@ -135,6 +135,7 @@ def adapt_existing_pipeline(
     profile_items = [character_profiles[key] for key in ("hero", "friend") if isinstance(character_profiles.get(key), dict)]
     characters = []
     profile_id_map: dict[str, str] = {}
+    target_aliases: dict[str, str] = {}
     speaker_aliases: dict[str, str] = {}
     for key in ("hero", "friend"):
         profile = character_profiles.get(key)
@@ -146,6 +147,9 @@ def adapt_existing_pipeline(
         speaker_aliases[character_id.lower()] = character_id
         speaker_aliases[display_name.lower()] = character_id
         speaker_aliases[key] = character_id
+        target_aliases[character_id.lower()] = character_id
+        target_aliases[display_name.lower()] = character_id
+        target_aliases[key] = character_id
     for profile in profile_items:
         character_id = _text(profile.get("id"), "character.id")
         display_name = _text(profile.get("display_name"), "character.display_name")
@@ -170,12 +174,9 @@ def adapt_existing_pipeline(
         start = shot.get("start_seconds", 0.0)
         duration = shot.get("duration_seconds")
         target = str(shot.get("motion_target") or "both").strip()
-        if target in {"hero", "friend"}:
-            key = target
-            profile = character_profiles.get(key)
-            cast = [profile["id"]] if isinstance(profile, dict) and profile.get("id") else []
-        elif target in profile_id_map:
-            cast = [target]
+        normalized_target = target_aliases.get(target.lower(), target)
+        if normalized_target in profile_id_map:
+            cast = [normalized_target]
         else:
             cast = [item["id"] for item in characters]
         narration = str(shot.get("dialogue_text") or shot.get("narration") or shot.get("caption") or "").strip()
@@ -197,8 +198,10 @@ def adapt_existing_pipeline(
             "action": {
                 "description": shot.get("character_motion", ""),
                 "preset": shot.get("motion_preset", "gentle_idle"),
-                "target": target,
+                "target": normalized_target,
             },
+            "visual_prompt": str(shot.get("visual_prompt") or ""),
+            "action_beat": shot.get("action_beat") is True,
         })
 
     project = {
