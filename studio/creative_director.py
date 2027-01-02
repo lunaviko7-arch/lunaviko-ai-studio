@@ -185,7 +185,7 @@ def build_editable_timeline(project: dict[str, Any], output: str | Path) -> Path
         raise ValueError("project duration_seconds must be positive")
     tracks = []
     for name, kind in (("picture", "Video"), ("dialogue", "Audio"), ("music", "Audio"),
-                       ("ambience", "Audio"), ("foley", "Audio"), ("captions", "Text"),
+                       ("ambience", "Audio"), ("foley", "Audio"), ("captions", "Video"),
                        ("effects", "Video")):
         clips = []
         for index, item in enumerate(project.get(name, [])):
