@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"Could not convert --story-json into a shot plan: {exc}")
         if not 5 <= shot_plan["total_duration_seconds"] <= 30:
             parser.error("Story shot-plan duration must be between 5 and 30 seconds for this prototype.")
-        args.duration = round(shot_plan["total_duration_seconds"])
+        args.duration = math.ceil(shot_plan["total_duration_seconds"])
         shot_plan_path = args.output.with_suffix(".shot_plan.json")
         shot_plan_path.parent.mkdir(parents=True, exist_ok=True)
         shot_plan_path.write_text(json.dumps(shot_plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
