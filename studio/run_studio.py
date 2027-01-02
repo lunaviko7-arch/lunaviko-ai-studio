@@ -181,6 +181,7 @@ def main() -> None:
             "thumbnail_draft.jpg", "youtube_metadata_draft.json",
             "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
             "pipeline_status.json", "whisper_validation.json", "creative_review.json",
+            "asset_rights_review.json",
             "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
         ):
             path = OUTPUT / name
@@ -200,6 +201,7 @@ def main() -> None:
         story_command = ["studio/generate_ai_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length,
             "--model", args.story_model, "--visual-style", args.visual_style]
+        story_command.extend(["--continuity-state", str(OUTPUT / "project_memory.json")])
         if args.reference_premise:
             story_command.extend(["--reference-premise", args.reference_premise])
         if args.trend_aware and trend_brief.is_file():
