@@ -166,8 +166,9 @@ def animate_dialogue_expression(mouth, brows, start_frame, end_frame, emotion="n
     }
     mouth_scale, left_angle, right_angle = presets.get(str(emotion).lower(), presets["neutral"])
     mid = max(start_frame, (start_frame + end_frame) // 2)
-    for frame, scale in ((start_frame, 0.75), (mid, mouth_scale), (end_frame, 0.75)):
-        mouth.scale.z = scale
+    # Expression changes mouth width; dialogue animation owns jaw opening (scale.z).
+    for frame, scale in ((start_frame, 1.0), (mid, mouth_scale), (end_frame, 1.0)):
+        mouth.scale.x = scale
         mouth.keyframe_insert(data_path="scale", frame=frame)
     for brow, angle in zip(brows, (left_angle, right_angle)):
         for frame, value in ((start_frame, 0), (mid, angle), (end_frame, 0)):
@@ -391,10 +392,6 @@ def main():
     friend_id = str(friend_profile.get("id", "StoryFriend"))
     hero_root, hero_pivot, hero_left_arm, hero_legs, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
     friend_root, friend_pivot, friend_left_arm, friend_legs, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
-    animate_wave(hero_pivot, scene.frame_end, 1)
-    animate_wave(friend_pivot, scene.frame_end, 18)
-    animate_face(hero_id, hero_mouth, hero_eyes, hero_brows, scene.frame_end, 1)
-    animate_face(friend_id, friend_mouth, friend_eyes, friend_brows, scene.frame_end, 15)
     animate_secondary_motion(hero_tuft, scene.frame_end, 0)
     animate_secondary_motion(friend_tuft, scene.frame_end, 4)
 
@@ -545,6 +542,12 @@ def main():
                 animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
         print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
     else:
+        # Keep template wave/face cues out of story-driven shots so they cannot
+        # overwrite dialogue mouth keyframes or intentional character actions.
+        animate_wave(hero_pivot, scene.frame_end, 1)
+        animate_wave(friend_pivot, scene.frame_end, 18)
+        animate_face(hero_id, hero_mouth, hero_eyes, hero_brows, scene.frame_end, 1)
+        animate_face(friend_id, friend_mouth, friend_eyes, friend_brows, scene.frame_end, 15)
         total_frames = scene.frame_end
         shot_two = max(2, round(total_frames * 0.34))
         shot_three = max(shot_two + 1, round(total_frames * 0.68))
