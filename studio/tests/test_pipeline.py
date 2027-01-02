@@ -267,7 +267,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(vertical["scenes"]), 5)
         longer = generate_story.make_story("A tiny robot helps a kitten", "landscape", "long")
         self.assertEqual(len(longer["scenes"]), 20)
-        self.assertEqual(longer["scene_duration_seconds"], 6)
+        self.assertEqual(longer["scene_duration_seconds"], 11)
+        self.assertEqual(len(longer["scenes"]) * longer["scene_duration_seconds"], 220)
         with self.assertRaises(ValueError):
             generate_story.make_story("tiny", "square")
 
