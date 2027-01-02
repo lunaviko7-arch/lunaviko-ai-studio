@@ -207,6 +207,78 @@ def audit_asset_rights(assets: list[dict[str, Any]]) -> dict[str, Any]:
             "notice": "Completeness check only; verify the original licence terms and permissions."}
 
 
+def apply_continuity_to_story(story: dict[str, Any], state: dict[str, Any],
+                              max_episodes: int = 5) -> dict[str, Any]:
+    """Attach canon and prior-episode context to a story before art/render stages."""
+    if not isinstance(story, dict) or not isinstance(story.get("scenes"), list):
+        raise ValueError("story must contain a scenes list.")
+    brief = continuity_brief(state, max_episodes=max_episodes)
+    story["continuity_context"] = brief
+    characters = brief.get("characters", {})
+    character_notes = []
+    for character_id, profile in characters.items():
+        if isinstance(profile, dict):
+            detail = ", ".join(str(profile.get(key, "")).strip()
+                               for key in ("name", "appearance", "outfit", "voice_profile")
+                               if str(profile.get(key, "")).strip())
+            if detail:
+                character_notes.append(f"{character_id}: {detail}")
+    canon = []
+    if character_notes:
+        canon.append("Keep these established characters consistent: " + "; ".join(character_notes))
+    if brief.get("open_threads"):
+        canon.append("Respect these unresolved story threads: " + "; ".join(map(str, brief["open_threads"])))
+    if brief.get("events"):
+        canon.append("Previously established events: " + "; ".join(map(str, brief["events"])))
+    if brief.get("relationships"):
+        canon.append("Established relationships: " + "; ".join(map(str, brief["relationships"])))
+    if brief.get("locations"):
+        canon.append("Established locations: " + "; ".join(map(str, brief["locations"])))
+    if brief.get("recent_episodes"):
+        canon.append("Recent episode summaries: " + "; ".join(
+            str(item.get("summary", "")) for item in brief["recent_episodes"] if isinstance(item, dict)
+        ))
+    if canon:
+        suffix = " SERIES CONTINUITY: " + " ".join(canon)
+        for scene in story["scenes"]:
+            if isinstance(scene, dict):
+                prompt = str(scene.get("visual_prompt", "")).strip()
+                scene["visual_prompt"] = (prompt + suffix).strip()
+    return story
+
+
+def update_state_from_story(state: dict[str, Any], story: dict[str, Any], *,
+                             episode_id: str, episode_title: str | None = None) -> dict[str, Any]:
+    """Persist stable generated character and episode records without overwriting canon."""
+    if not isinstance(story, dict):
+        raise ValueError("story must be an object.")
+    bible = story.get("character_bible", [])
+    voices = story.get("character_voice_profiles", [])
+    if isinstance(bible, str):
+        bible = [bible]
+    if not isinstance(bible, list):
+        bible = []
+    if not isinstance(voices, list):
+        voices = []
+    for index, appearance in enumerate(bible, start=1):
+        if not isinstance(appearance, str) or not appearance.strip():
+            continue
+        voice = next((item for item in voices if isinstance(item, dict)
+                      and item.get("speaker_id") in {f"character_{index}", f"character{index}"}), {})
+        character_id = str(voice.get("speaker_id") or f"character_{index}")
+        remember_character(
+            state, character_id, name=str(voice.get("name") or character_id),
+            appearance=appearance, outfit="", voice_profile=json.dumps(voice, ensure_ascii=False)
+            if voice else "",
+        )
+    title = str(episode_title or story.get("title") or "Untitled episode").strip()
+    summary = str(story.get("idea") or story.get("title") or "Story draft").strip()
+    if not any(item.get("episode_id") == episode_id for item in state.get("episodes", [])):
+        record_episode(state, episode_id=episode_id, title=title, summary=summary,
+                       canon_updates={"character_ids": list(state.get("characters", {}).keys())})
+    return state
+
+
 def local_first_config(config: dict[str, Any]) -> dict[str, Any]:
     """Reject hosted providers unless the user explicitly opts in."""
     provider = config.get("provider", "local")
