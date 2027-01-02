@@ -23,15 +23,22 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
         return state
     registry = json.loads(character_registry.read_text(encoding="utf-8"))
     current_profiles = validate_character_registry(registry)
-    canonical = {}
     canonical_roles = {}
+    for character_id, record in state.setdefault("characters", {}).items():
+        if not isinstance(record, dict):
+            continue
+        saved = record.get("registry_profile")
+        slot = record.get("registry_slot")
+        if isinstance(saved, dict) and isinstance(slot, str):
+            canonical_roles[slot] = saved
     for role in ("hero", "friend"):
         profile = registry.get(role, {})
-        if isinstance(profile, dict) and profile.get("id"):
-            record = state.setdefault("characters", {}).get(str(profile["id"]), {})
+        if isinstance(profile, dict) and profile.get("id") and role not in canonical_roles:
+            record = state["characters"].get(str(profile["id"]), {})
             saved = record.get("registry_profile") if isinstance(record, dict) else None
             if isinstance(saved, dict):
                 canonical_roles[role] = saved
+    canonical = {"version": 1, **canonical_roles}
     if canonical_roles:
         canonical = {"version": 1, **canonical_roles}
         enforce_character_identity(canonical, registry, approve_identity_changes=approve_identity_changes)
@@ -52,6 +59,7 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
             existing.setdefault("outfit", "")
             existing.setdefault("voice_profile", "")
             existing.setdefault("notes", "Stable character registry ID")
+            existing["registry_slot"] = role
             existing["registry_profile"] = {field: profile[field] for field in
                                             ("id", "display_name", "body_color", "accent_color", "skin_color")}
         else:
@@ -61,6 +69,7 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
                 "outfit": "",
                 "voice_profile": "",
                 "notes": "Stable character registry ID; horizontal staging x=" + str(profile.get("x", 0)),
+                "registry_slot": role,
                 "registry_profile": {field: profile[field] for field in
                                      ("id", "display_name", "body_color", "accent_color", "skin_color")},
             }
