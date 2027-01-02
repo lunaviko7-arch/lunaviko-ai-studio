@@ -156,7 +156,10 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     }
     rights_manifest_path = output_dir / "asset_rights_manifest.json"
     rights_entries = []
-    if rights_manifest_path.is_file():
+    if not rights_manifest_path.is_file():
+        rights_entries = [{"name": "asset_rights_manifest.json (missing)"}]
+        report["warnings"].append("Asset-rights manifest is missing; publication remains blocked.")
+    else:
         try:
             manifest_data = json.loads(rights_manifest_path.read_text(encoding="utf-8"))
             rights_entries = manifest_data.get("assets", []) if isinstance(manifest_data, dict) else []
