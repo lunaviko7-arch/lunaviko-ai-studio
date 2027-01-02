@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--narration-audio", type=Path, help="Optional narration WAV to mux into the rendered MP4.")
     parser.add_argument("--music-audio", type=Path, help="Optional background music WAV to mix under narration.")
+    parser.add_argument("--subtitles", type=Path, help="Optional SRT subtitles to mux as a selectable MP4 text track.")
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
     parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
     parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json to align shot durations with generated voice segments; requires --story-json.")
@@ -93,9 +94,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--narration-timing requires --story-json")
     if args.music_audio and not args.narration_audio:
         parser.error("--music-audio requires --narration-audio")
-    for audio_path in (args.narration_audio, args.music_audio):
+    for audio_path in (args.narration_audio, args.music_audio, args.subtitles):
         if audio_path is not None and (not audio_path.is_file() or audio_path.stat().st_size == 0):
-            parser.error(f"Audio file is missing or empty: {audio_path}")
+            parser.error(f"Media file is missing or empty: {audio_path}")
     if args.story_json:
         try:
             story = json.loads(args.story_json.read_text(encoding="utf-8"))
@@ -126,29 +127,54 @@ def main(argv: list[str] | None = None) -> int:
     if not args.output.is_file() or args.output.stat().st_size == 0:
         print("Blender exited without creating the MP4.", file=sys.stderr)
         return 2
-    if args.narration_audio:
+    if args.narration_audio or args.subtitles:
         ffmpeg = shutil.which(args.ffmpeg)
         if not ffmpeg:
-            parser.error("ffmpeg was not found; install FFmpeg to mux the narration track.")
+            parser.error("ffmpeg was not found; install FFmpeg to mux audio/subtitles.")
         muxed = args.output.with_name(args.output.stem + "_audio_mux.mp4")
-        command = [ffmpeg, "-y", "-i", str(args.output), "-i", str(args.narration_audio)]
+        command = [ffmpeg, "-y", "-i", str(args.output)]
+        input_index = 1
+        narration_index = None
+        music_index = None
+        subtitles_index = None
+        if args.narration_audio:
+            command.extend(["-i", str(args.narration_audio)])
+            narration_index = input_index
+            input_index += 1
         if args.music_audio:
-            command.extend(["-stream_loop", "-1", "-i", str(args.music_audio),
-                            "-filter_complex", "[1:a]volume=1.0[narr];[2:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-                            "-map", "0:v:0", "-map", "[aout]"])
-        else:
-            command.extend(["-map", "0:v:0", "-map", "1:a:0"])
-        command.extend(["-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-shortest", "-movflags", "+faststart", str(muxed)])
+            command.extend(["-stream_loop", "-1", "-i", str(args.music_audio)])
+            music_index = input_index
+            input_index += 1
+        if args.subtitles:
+            command.extend(["-i", str(args.subtitles)])
+            subtitles_index = input_index
+        command.extend(["-map", "0:v:0"])
+        if narration_index is not None:
+            if music_index is not None:
+                command.extend([
+                    "-filter_complex",
+                    f"[{narration_index}:a]volume=1.0[narr];[{music_index}:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                    "-map", "[aout]",
+                ])
+            else:
+                command.extend(["-map", f"{narration_index}:a:0"])
+        if subtitles_index is not None:
+            command.extend(["-map", f"{subtitles_index}:0"])
+        command.extend(["-c:v", "copy"])
+        if narration_index is not None:
+            command.extend(["-c:a", "aac", "-b:a", "192k"])
+        if subtitles_index is not None:
+            command.extend(["-c:s", "mov_text"])
+        command.extend(["-shortest", "-movflags", "+faststart", str(muxed)])
         try:
             mux_result = subprocess.run(command, capture_output=True, text=True, check=False)
         except OSError as exc:
             mux_result = None
-            print(f"Audio mux could not start: {exc}", file=sys.stderr)
+            print(f"Media mux could not start: {exc}", file=sys.stderr)
         if mux_result is None or mux_result.returncode or not muxed.is_file() or muxed.stat().st_size == 0:
             if muxed.exists():
                 muxed.unlink()
-            print("Audio mux failed; keeping the silent Blender render for diagnosis.", file=sys.stderr)
+            print("Media mux failed; keeping the Blender render for diagnosis.", file=sys.stderr)
             return 4
         muxed.replace(args.output)
     valid, message = validate_video(ffprobe, args.output, args.duration,
