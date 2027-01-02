@@ -131,7 +131,7 @@ def motion_frame(
 
 
 def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Image.Image:
-    """Render clean, bold, word-highlighted captions without a large panel."""
+    """Render bold word-highlighted captions inside safe margins, even for long words."""
     frame = image.convert("RGBA")
     width, height = frame.size
     words = str(caption).split()
@@ -140,46 +140,85 @@ def caption_frame(image: Image.Image, caption: str, progress: float = 0.0) -> Im
 
     overlay = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    font_size = max(32, min(76, height // 27))
-    font = load_font(font_size, True)
-    max_line_width = width - 120
+    max_line_width = max(1, int(width * 0.84))
+    base_size = max(18, min(76, height // 27))
+    minimum_size = max(12, min(24, height // 55))
+    lines: list[list[tuple[str, int, bool]]] = []
+    font = load_font(base_size, True)
     space_width = draw.textlength(" ", font=font)
-    lines: list[list[str]] = []
-    current: list[str] = []
-    current_width = 0.0
-    for word in words:
-        word_width = draw.textlength(word, font=font)
-        candidate_width = current_width + (space_width if current else 0) + word_width
-        if current and candidate_width > max_line_width:
-            lines.append(current)
-            current = [word]
-            current_width = word_width
-        else:
-            current.append(word)
-            current_width = candidate_width
-    if current:
-        lines.append(current)
 
-    active_word = min(len(words) - 1, max(0, int(progress * len(words))))
-    line_height = int(font_size * 1.25)
+    # Reduce type size until the caption fits in at most three balanced lines.
+    for font_size in range(base_size, minimum_size - 1, -2):
+        font = load_font(font_size, True)
+        space_width = draw.textlength(" ", font=font)
+        candidate_lines: list[list[tuple[str, int, bool]]] = [[]]
+        line_width = 0.0
+        for word_index, word in enumerate(words):
+            chunks: list[str] = []
+            chunk = ""
+            for character in word:
+                proposed = chunk + character
+                if chunk and draw.textlength(proposed, font=font) > max_line_width:
+                    chunks.append(chunk)
+                    chunk = character
+                else:
+                    chunk = proposed
+            if chunk:
+                chunks.append(chunk)
+
+            for chunk_index, part in enumerate(chunks):
+                part_width = draw.textlength(part, font=font)
+                has_space = bool(candidate_lines[-1]) and chunk_index == 0
+                needed = part_width + (space_width if has_space else 0)
+                if candidate_lines[-1] and line_width + needed > max_line_width:
+                    candidate_lines.append([])
+                    line_width = 0.0
+                    has_space = False
+                    needed = part_width
+                candidate_lines[-1].append((part, word_index, has_space))
+                line_width += needed
+        lines = candidate_lines
+        if len(lines) <= 3:
+            break
+
+    # Keep captions compact; signal omitted overflow rather than drawing off-screen.
+    if len(lines) > 3:
+        lines = lines[:3]
+        last_line = lines[-1]
+        if last_line:
+            part, word_index, has_space = last_line[-1]
+            ellipsis = "…"
+            while part and draw.textlength(part + ellipsis, font=font) > max_line_width:
+                part = part[:-1]
+            last_line[-1] = (part + ellipsis, word_index, has_space)
+
+    try:
+        progress = float(progress)
+    except (TypeError, ValueError, OverflowError):
+        progress = 0.0
+    if not math.isfinite(progress):
+        progress = 0.0
+    progress = max(0.0, min(1.0, progress))
+    active_word = min(len(words) - 1, int(progress * len(words)))
+    line_height = max(1, int(font_size * 1.22))
     total_height = len(lines) * line_height
-    y = int(height * 0.77 - total_height / 2)
-    word_index = 0
+    y = max(0, min(height - line_height, int(height * 0.72 - total_height / 2)))
+
     for line in lines:
-        widths = [draw.textlength(word, font=font) for word in line]
-        line_width = sum(widths) + space_width * max(0, len(line) - 1)
-        x = (width - line_width) / 2
-        for word, word_width in zip(line, widths):
+        widths = [draw.textlength(part, font=font) for part, _index, _space in line]
+        line_width = sum(widths) + space_width * sum(1 for _part, _index, has_space in line if has_space)
+        x = max(0, (width - line_width) / 2)
+        for (part, word_index, has_space), part_width in zip(line, widths):
+            if has_space:
+                x += space_width
             fill = (255, 211, 74, 255) if word_index == active_word else (255, 255, 255, 255)
             draw.text(
-                (round(x), y), word, font=font, fill=fill,
-                stroke_width=max(3, font_size // 13), stroke_fill=(12, 12, 18, 255)
+                (round(x), y), part, font=font, fill=fill,
+                stroke_width=max(1, font_size // 13), stroke_fill=(12, 12, 18, 255)
             )
-            x += word_width + space_width
-            word_index += 1
+            x += part_width
         y += line_height
     return Image.alpha_composite(frame, overlay).convert("RGB")
-
 
 def load_animation_frames(path: Path) -> list[Image.Image]:
     """Read a generated scene clip once so the main renderer can sample it efficiently."""
