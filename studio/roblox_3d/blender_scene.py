@@ -178,8 +178,9 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             pivot.rotation_euler = (0, 0, 0)
             pivot.keyframe_insert(data_path="rotation_euler", frame=end_frame)
     elif preset == "point":
+        point_hold_frame = max(start_frame + 9, end_frame - 3)
         for frame, angle in ((start_frame, 0), (start_frame + 8, math.radians(-55)),
-                             (end_frame, math.radians(-55))):
+                             (point_hold_frame, math.radians(-55)), (end_frame, 0)):
             right_arm.rotation_euler[1] = angle
             right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
     elif preset == "react":
