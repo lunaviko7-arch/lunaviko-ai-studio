@@ -169,7 +169,7 @@ def main() -> None:
     parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
     parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
-    parser.add_argument("--3d-quality", choices=("preview", "premium"), default="preview", help="Quality preset for the optional Blender render.")
+    parser.add_argument("--3d-quality", choices=("auto", "preview", "premium"), default="auto", help="Automatically choose conservative Blender quality, or force preview/premium.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
     parser.add_argument("--no-animation", action="store_true", help="Skip the optional AnimateDiff character-animation stage.")
