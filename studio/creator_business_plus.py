@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import html
 import json
+import math
 import re
 from collections import defaultdict
 from datetime import date
@@ -54,7 +55,7 @@ def import_analytics_csv(path: str | Path, *, platform: str = "YouTube") -> list
                 raw_watch *= 60
             raw_views = int(float((row.get(columns["views"], "") or "0").replace(",", "")))
             raw_subs = int(float((row.get(columns.get("subscribers_gained", ""), "") or "0").replace(",", "")))
-            if raw_views < 0 or raw_subs < 0 or raw_watch < 0:
+            if raw_views < 0 or raw_subs < 0 or not math.isfinite(raw_watch) or raw_watch < 0:
                 raise ValueError(f"CSV row {index} contains negative metrics")
             content_id = (row.get(columns.get("content_id", ""), "") or "").strip() or f"csv-row-{index}"
             measured = (row.get(columns.get("measured_on", ""), "") or "").strip() or date.today().isoformat()
@@ -99,18 +100,18 @@ def monetization_readiness(policy: dict[str, Any], *, subscribers: int,
                         ("public_uploads_90d", public_uploads_90d)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError(f"{name} must be a non-negative integer")
-    if public_watch_hours_365d < 0:
+    if isinstance(public_watch_hours_365d, bool) or not isinstance(public_watch_hours_365d, (int, float)) or not math.isfinite(float(public_watch_hours_365d)) or public_watch_hours_365d < 0:
         raise ValueError("public_watch_hours_365d must be non-negative")
     thresholds = policy.get("thresholds", {})
     required = ("subscribers", "public_uploads_90d", "watch_hours_365d", "shorts_views_90d")
-    if not all(isinstance(thresholds.get(key), (int, float)) and thresholds[key] >= 0 for key in required):
+    if not all(isinstance(thresholds.get(key), (int, float)) and not isinstance(thresholds[key], bool) and math.isfinite(float(thresholds[key])) and thresholds[key] >= 0 for key in required):
         raise ValueError("Policy snapshot needs non-negative numeric thresholds")
     early = subscribers >= thresholds["subscribers"] and public_uploads_90d >= thresholds["public_uploads_90d"] and (
         public_watch_hours_365d >= thresholds["watch_hours_365d"] or shorts_views_90d >= thresholds["shorts_views_90d"]
     )
     full_thresholds = policy.get("full_monetization_thresholds", {})
     full = False
-    if all(isinstance(full_thresholds.get(k), (int, float)) and full_thresholds[k] >= 0
+    if all(isinstance(full_thresholds.get(k), (int, float)) and not isinstance(full_thresholds[k], bool) and math.isfinite(float(full_thresholds[k])) and full_thresholds[k] >= 0
            for k in ("subscribers", "watch_hours_365d", "shorts_views_90d")):
         full = subscribers >= full_thresholds["subscribers"] and (
             public_watch_hours_365d >= full_thresholds["watch_hours_365d"] or
