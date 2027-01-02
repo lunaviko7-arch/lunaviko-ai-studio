@@ -100,6 +100,18 @@ class AIGenerationUnitTests(unittest.TestCase):
         self.assertIn("never copy a trend title", trend_prompt)
 
 
+    def test_anime_action_prompt_requests_sparse_impact_beats(self):
+        prompt = generate_ai_story.build_prompt(
+            "A young runner faces a final challenge",
+            "shorts",
+            "short",
+            visual_style="anime_action",
+        )
+        self.assertIn("high-intensity anime action animation", prompt)
+        self.assertIn('"action_beat": false', prompt)
+        self.assertIn("2-3 decisive action_beat scenes", prompt)
+        self.assertIn("expressive close-ups", prompt)
+
     def test_ai_story_prompt_honours_selected_visual_style(self):
         watercolor = generate_ai_story.build_prompt(
             "A clockmaker finds a hidden moon",
