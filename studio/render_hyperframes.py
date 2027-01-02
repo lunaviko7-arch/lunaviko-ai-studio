@@ -1,92 +1,179 @@
 #!/usr/bin/env python3
-"""Optional local HyperFrames renderer for timed scene cards and caption overlays."""
+"""Optional HyperFrames renderer for timed scene cards and caption overlays.
+
+This renderer currently produces silent scene-card output. The main FFmpeg
+renderer remains the supported audio-mixed output path.
+"""
 from __future__ import annotations
-import argparse, json, shutil, subprocess
+import argparse
+import html
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+HYPERFRAMES_PACKAGE = os.environ.get("LUNAVIKO_HYPERFRAMES_PACKAGE", "hyperframes")
+
+def node_version_supported(version: str) -> bool:
+    match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?", version.strip())
+    if not match:
+        return False
+    major, minor, _patch = map(int, match.groups())
+    return (major, minor) >= (22, 19)
+
+def validate_scene_durations(values, expected_count: int):
+    if not isinstance(values, list) or len(values) != expected_count:
+        return None
+    result = []
+    for value in values:
+        if isinstance(value, bool):
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(number) or not 0 < number <= 60:
+            return None
+        result.append(number)
+    return result
+
+def validate_resolution(value):
+    if (not isinstance(value, (list, tuple)) or len(value) != 2
+            or any(isinstance(v, bool) or not isinstance(v, int) for v in value)):
+        raise SystemExit("Story resolution must contain two integer dimensions.")
+    width, height = value
+    if width < 2 or height < 2 or width % 2 or height % 2:
+        raise SystemExit("Story resolution dimensions must be positive even integers.")
+    return width, height
+
+def validate_fps(value):
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 120:
+        raise SystemExit("--fps must be an integer from 1 to 120.")
+    return value
+
+def _run(command, *, timeout, env=None):
+    return subprocess.run(command, check=True, timeout=timeout, env=env,
+                          capture_output=True, text=True)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build and render an optional HyperFrames composition.")
     parser.add_argument("--story", default=str(ROOT / "story.json"))
     parser.add_argument("--out-dir", default=str(ROOT / "output"))
-    parser.add_argument("--fps", type=int, default=24)
+    parser.add_argument("--fps", type=int, default=None)
     args = parser.parse_args()
-    node = shutil.which("node")
-    npx = shutil.which("npx")
+
+    story_path = Path(args.story).resolve()
+    try:
+        story = json.loads(story_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"Cannot read story JSON: {exc}") from exc
+    if not isinstance(story, dict) or not isinstance(story.get("scenes"), list) or not story["scenes"]:
+        raise SystemExit("Story JSON must contain a non-empty scenes list.")
+    scenes = story["scenes"]
+    if any(not isinstance(scene, dict) for scene in scenes):
+        raise SystemExit("Every story scene must be an object.")
+
+    node, npx = shutil.which("node"), shutil.which("npx")
     if not node or not npx:
         raise SystemExit("HyperFrames needs Node.js 22.19+ and npm/npx installed.")
     version = subprocess.run([node, "--version"], capture_output=True, text=True, check=True).stdout.strip()
-    try:
-        major, minor, *_ = [int(part) for part in version.lstrip("v").split(".")]
-    except ValueError:
-        raise SystemExit(f"Could not parse Node.js version: {version}") from None
-    if (major, minor) < (22, 19):
+    if not node_version_supported(version):
         raise SystemExit(f"HyperFrames requires Node.js 22.19+; found {version}.")
-    if not shutil.which("ffmpeg"):
-        raise SystemExit("HyperFrames local rendering requires FFmpeg on PATH.")
-    story_path = Path(args.story)
-    story = json.loads(story_path.read_text(encoding="utf-8"))
-    scenes = story.get("scenes", [])
-    if not scenes:
-        raise SystemExit("Story contains no scenes.")
-    resolution = story.get("resolution", [720, 1280])
-    width, height = int(resolution[0]), int(resolution[1])
-    output = Path(args.out_dir); output.mkdir(parents=True, exist_ok=True)
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        raise SystemExit("HyperFrames requires both FFmpeg and FFprobe on PATH.")
+    fps = validate_fps(args.fps if args.fps is not None else story.get("fps", 24))
+    width, height = validate_resolution(story.get("resolution", [720, 1280]))
+    try:
+        default_duration = float(story.get("scene_duration_seconds", 4))
+    except (TypeError, ValueError):
+        raise SystemExit("scene_duration_seconds must be a finite positive number.") from None
+    if isinstance(story.get("scene_duration_seconds", 4), bool) or not math.isfinite(default_duration) or default_duration <= 0:
+        raise SystemExit("scene_duration_seconds must be a finite positive number.")
+
+    output = Path(args.out_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
     project = output / "hyperframes_project"
-    assets = project / "assets"; assets.mkdir(parents=True, exist_ok=True)
+    if project.exists():
+        shutil.rmtree(project)
+    assets = project / "assets"
+    assets.mkdir(parents=True)
     timing_path = output / "narration_timing.json"
     durations = None
     if timing_path.is_file():
         try:
-            timing = json.loads(timing_path.read_text(encoding="utf-8")).get("scene_durations")
-            if isinstance(timing, list) and len(timing) == len(scenes):
-                vals = [float(v) for v in timing]
-                if all(0 < v <= 60 for v in vals): durations = vals
-        except (OSError, ValueError, TypeError):
+            timing = json.loads(timing_path.read_text(encoding="utf-8"))
+            durations = validate_scene_durations(timing.get("scene_durations") if isinstance(timing, dict) else None, len(scenes))
+        except (OSError, json.JSONDecodeError):
             durations = None
-    default_duration = float(story.get("scene_duration_seconds", 4))
-    cursor = 0.0
-    clips = []
+
+    cursor, clips = 0.0, []
     for index, scene in enumerate(scenes, 1):
         image_rel = str(scene.get("image", f"assets/scenes/scene{index}.png"))
-        image_path = (ROOT / image_rel).resolve()
-        if not image_path.is_relative_to(ROOT) or not image_path.is_file():
-            raise SystemExit(f"Scene {index} image missing or outside studio directory: {image_rel}")
+        source = Path(image_rel)
+        image_path = (story_path.parent / source).resolve()
+        if not image_path.is_file():
+            image_path = (ROOT / source).resolve()
+        if not image_path.is_file():
+            raise SystemExit(f"Scene {index} image missing: {image_rel}")
         target = assets / f"scene_{index}{image_path.suffix.lower()}"
         shutil.copy2(image_path, target)
-        duration = durations[index-1] if durations else default_duration
-        caption = str(scene.get("caption", ""))
-        clips.append(f'<img id="scene-{index}" class="clip scene" src="assets/{target.name}" alt="Scene {index}" data-start="{cursor:.3f}" data-duration="{duration:.3f}" data-track-index="0">')
+        duration = durations[index - 1] if durations else default_duration
+        caption = html.escape(str(scene.get("caption", "")), quote=True)
+        clips.append(
+            f'<img id="scene-{index}" class="clip scene" src="assets/{target.name}" alt="Scene {index}" '
+            f'data-start="{cursor:.3f}" data-duration="{duration:.3f}" data-track-index="0">'
+        )
         if caption:
-            safe = (caption.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace('"',"&quot;"))
-            clips.append(f'<div id="caption-{index}" class="clip caption" data-start="{cursor:.3f}" data-duration="{duration:.3f}" data-track-index="2">{safe}</div>')
+            clips.append(
+                f'<div id="caption-{index}" class="clip caption" data-track-kind="captions" '
+                f'data-start="{cursor:.3f}" data-duration="{duration:.3f}" data-track-index="2">{caption}</div>'
+            )
         cursor += duration
-    html = f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width={width},height={height}">
-<title>LUNAVIKO HyperFrames Draft</title>
-<style>
+
+    html_doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>LUNAVIKO HyperFrames Draft</title><style>
 *{{box-sizing:border-box}}html,body{{margin:0;background:#090d1c;color:white}}
 #root{{position:relative;width:{width}px;height:{height}px;overflow:hidden;background:#090d1c}}
-.scene{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}}
-.caption{{position:absolute;left:8%;right:8%;bottom:9%;padding:1.1em .8em;text-align:center;
-font:800 clamp(28px,5vw,68px)/1.15 system-ui,sans-serif;color:white;
-text-shadow:0 3px 8px #000,0 0 3px #000;background:linear-gradient(transparent,rgba(0,0,0,.58));
-}}
-</style></head><body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="{cursor:.3f}" data-width="{width}" data-height="{height}" data-no-timeline>
-{''.join(clips)}
-</div></body></html>
-"""
-    (project / "index.html").write_text(html, encoding="utf-8")
+.scene{{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover}}
+.caption{{position:absolute;z-index:3;left:8%;right:8%;bottom:9%;padding:1.1em .8em;text-align:center;
+font:800 clamp(28px,5vw,68px)/1.15 system-ui,sans-serif;color:white;text-shadow:0 3px 8px #000}}
+</style></head><body><div id="root" data-composition-id="main" data-start="0"
+data-duration="{cursor:.3f}" data-width="{width}" data-height="{height}" data-no-timeline>
+{''.join(clips)}</div></body></html>"""
+    (project / "index.html").write_text(html_doc, encoding="utf-8")
+
     destination = output / "lunaviko_hyperframes.mp4"
-    subprocess.run([npx, "--yes", "hyperframes", "lint", str(project)], check=True, timeout=180)
-    subprocess.run([npx, "--yes", "hyperframes", "render", str(project), "--output", str(destination),
-                    "--fps", str(args.fps)], check=True, timeout=1800)
-    if not destination.is_file() or destination.stat().st_size == 0:
+    temporary = output / "lunaviko_hyperframes.tmp.mp4"
+    temporary.unlink(missing_ok=True)
+    env = os.environ.copy()
+    env.update({"HYPERFRAMES_NO_UPDATE_CHECK": "1", "HYPERFRAMES_SKIP_SKILLS": "1",
+                "HYPERFRAMES_NO_TELEMETRY": "1"})
+    package = HYPERFRAMES_PACKAGE
+    _run([npx, "--yes", package, "lint", str(project)], timeout=180, env=env)
+    _run([npx, "--yes", package, "render", str(project), "--output", str(temporary),
+          "--fps", str(fps)], timeout=1800, env=env)
+    if not temporary.is_file() or temporary.stat().st_size == 0:
         raise RuntimeError("HyperFrames returned without a non-empty MP4.")
+    probe = _run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type,width,height",
+                  "-show_entries", "format=duration", "-of", "json", str(temporary)],
+                 timeout=30, env=env)
+    metadata = json.loads(probe.stdout)
+    streams = metadata.get("streams", [])
+    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    duration = float(metadata.get("format", {}).get("duration", 0))
+    if not video or video.get("width") != width or video.get("height") != height or not math.isfinite(duration) or duration <= 0:
+        temporary.unlink(missing_ok=True)
+        raise RuntimeError("HyperFrames MP4 failed FFprobe dimension/duration validation.")
+    temporary.replace(destination)
     print(f"HyperFrames draft rendered: {destination}")
-    print("This is an alternate timed-scene/caption render; inspect it against the FFmpeg version.")
+    print("Note: this alternate scene-card renderer is silent; the FFmpeg render is the audio-mixed output.")
 
 if __name__ == "__main__":
     main()
