@@ -78,7 +78,7 @@ Return ONLY valid JSON, no markdown, with this exact shape:
   "title": "short catchy title",
   "character_bible": ["Detailed stable appearance description of each main character, suited to the selected visual style"],
   "character_voice_profiles": [
-    {"speaker_id": "character_1", "name": "Character name", "age_group": "teen", "voice_gender": "neutral", "vocal_quality": "clear", "vocal_condition": "natural", "energy": "medium"}
+    {{"speaker_id": "character_1", "name": "Character name", "age_group": "teen", "voice_gender": "neutral", "vocal_quality": "clear", "vocal_condition": "natural", "energy": "medium"}}
   ],
   "scenes": [
     {{
