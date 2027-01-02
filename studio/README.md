@@ -4,6 +4,10 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 **This project creates drafts only. It never uploads or publishes to YouTube.** Watch the exported video and approve the exact version before taking any publishing step.
 
+## LUNAVIKO AI Assistant foundation
+
+The local-first creative assistant is being built as a separate module in `studio/assistant/`. It provides an offline planning fallback, an optional local Ollama provider, SQLite project memory, structured plan validation, and an explicit approval gate before it invokes the existing video pipeline. See [the architecture and phased build plan](AI_ASSISTANT_ARCHITECTURE.md) and [assistant setup notes](assistant/README.md). This is an early foundation; a conversational UI and complete end-to-end assistant workflow are still pending.
+
 ## Run in Google Colab (AI mode)
 
 1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/local-creative-review-motion-memory/studio/LUNAVIKO_Colab.ipynb).
