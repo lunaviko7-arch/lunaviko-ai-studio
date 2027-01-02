@@ -64,6 +64,15 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         self.assertIn("--environment-json", command)
         self.assertEqual(command[command.index("--quality") + 1], "preview")
 
+    def test_build_command_passes_native_blender_project_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = generate_3d_short.build_command(
+                "/usr/bin/blender", "Story", root / "draft.mp4", 10,
+                root / "characters.json", project_file=root / "draft.blend",
+            )
+        self.assertEqual(command[-2:], ["--project-file", str((root / "draft.blend").resolve())])
+
     def test_main_converts_story_json_and_passes_plan_to_blender(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
