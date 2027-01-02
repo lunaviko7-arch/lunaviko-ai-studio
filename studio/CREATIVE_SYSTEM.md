@@ -7,7 +7,7 @@ This module adds free, local-first creative quality tools without a Claude or pa
 - `creative_tools.py`: local MP4 diagnostics using the project's bundled FFmpeg, Pillow, and Python standard library.
 - `project_memory.json`: editable LUNAVIKO brand palette, font choices, caption placement, and liked/disliked design patterns.
 - `MOTION_PRESETS`: 56 reusable original motion recipes for titles, subtitles, charts, explainers, scenes, characters, transitions, callouts, backgrounds, and end cards. Five scene camera recipes are now connected to the Python renderer for generated template stories.
-- `anime_action` visual treatment: optional high-energy anime action finish with restrained radial speed accents, edge focus, and opt-in impact flashes on scenes marked `action_beat`.
+- `anime_action` visual treatment: optional high-energy anime action finish with animated radial speed accents, edge focus, and opt-in impact flashes plus a controlled camera jolt on scenes marked `action_beat`. AI story generation plans 2–3 decisive beats, and AnimateDiff prompts now follow the selected visual style instead of forcing every style into blocky 3D.
 
 ## Run a local video check
 
@@ -25,7 +25,7 @@ The reviewer samples frames, checks for nearly black or low-detail samples, flag
 
 The motion recipes are original internal recipes, not an imported GSAP skills package. The template story generator assigns push-in, pan-left, orbit-soft, pull-back, and pan-right scene recipes; the renderer reads those scene fields and applies smooth camera movement to both generated artwork and still-art fallbacks. AI stories continue to use their natural-language camera directions. Title, chart, character-layer, and transition recipes remain a catalogue for future renderer integration; they are not yet animated as independent layers.
 
-Select `--visual-style anime_action` to enable the high-energy anime action finish. Scene JSON may set `action_beat: true` for a key moment; that raises the speed accents and adds a short, timed impact flash. Keep this flag for a few decisive beats rather than every scene. The treatment is an original genre-level approach, not a recreation of Blue Lock shots, characters, logos, or designs. It is a 2D post-process treatment: it does not create new character poses, hand-drawn in-betweens, true 3D camera motion, or character-reference conditioning.
+Select `--visual-style anime_action` to enable the high-energy anime action finish. Scene JSON may set `action_beat: true` for a key moment; that raises the speed accents and adds a short, timed impact flash. Keep this flag for a few decisive beats rather than every scene. The treatment is an original genre-level approach, not a recreation of Blue Lock shots, characters, logos, or designs. It is a 2D post-process treatment: it does not create new character poses, hand-drawn in-betweens, true 3D camera motion, or character-reference conditioning. AnimateDiff still uses text prompts rather than an image-reference identity adapter, so visual identity across independently generated scene clips is not guaranteed.
 
 ## Project memory
 
