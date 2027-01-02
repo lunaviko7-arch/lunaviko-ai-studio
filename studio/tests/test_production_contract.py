@@ -84,6 +84,12 @@ class ProductionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown speaker"):
             validate_production_project(project)
 
+    def test_rejects_unsupported_animation_preset(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["action"]["preset"] = "teleport"
+        with self.assertRaisesRegex(ValueError, "preset is unsupported"):
+            validate_production_project(project)
+
     def test_rejects_unknown_environment(self):
         project = adapt_existing_pipeline(*inputs())
         project["scenes"][0]["environment_id"] = "missing"
