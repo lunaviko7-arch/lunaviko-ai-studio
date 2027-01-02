@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
+
+from roblox_3d.story_to_shot_plan import build_shot_plan
+
+
+class StoryToShotPlanTests(unittest.TestCase):
+    def test_converts_story_scenes_to_ordered_timed_shots(self):
+        story = {
+            "title": "The Glowing Map",
+            "idea": "Two friends discover a map",
+            "scene_duration_seconds": 2.5,
+            "scenes": [
+                {"caption": "A map appears.", "narration": "Look at that!", "speaker_id": "luna"},
+                {"caption": "Kai reacts.", "camera_direction": "friend close-up"},
+                {"caption": "They run together.", "character_motion": "both characters run forward"},
+            ],
+        }
+        plan = build_shot_plan(story)
+        self.assertEqual(plan["shot_count"], 3)
+        self.assertEqual(plan["total_duration_seconds"], 7.5)
+        self.assertEqual([shot["start_seconds"] for shot in plan["shots"]], [0.0, 2.5, 5.0])
+        self.assertEqual(plan["shots"][1]["camera"]["id"], "friend_close")
+        self.assertEqual(plan["shots"][0]["speaker_id"], "luna")
+        self.assertEqual(plan["shots"][2]["character_motion"], "both characters run forward")
+
+    def test_respects_explicit_scene_duration_and_camera_direction(self):
+        plan = build_shot_plan({
+            "scene_duration_seconds": 2,
+            "scenes": [
+                {"caption": "Wide opening", "duration_seconds": 3, "camera_direction": "wide establishing shot"},
+                {"caption": "Hero reacts", "camera_direction": "low-angle close-up"},
+            ],
+        })
+        self.assertEqual(plan["total_duration_seconds"], 5)
+        self.assertEqual(plan["shots"][0]["camera"]["id"], "wide")
+        self.assertEqual(plan["shots"][1]["camera"]["angle"], "low-angle")
+
+    def test_rejects_missing_scenes_or_invalid_duration(self):
+        with self.assertRaises(ValueError):
+            build_shot_plan({"scenes": []})
+        with self.assertRaises(ValueError):
+            build_shot_plan({"scene_duration_seconds": 0, "scenes": [{"caption": "Hello"}]})
+        with self.assertRaises(ValueError):
+            build_shot_plan({"scenes": [{"caption": "Hello", "duration_seconds": -1}]})
+
+    def test_rejects_scene_without_caption(self):
+        with self.assertRaises(ValueError):
+            build_shot_plan({"scenes": [{"visual_prompt": "A forest"}]})
+
+
+if __name__ == "__main__":
+    unittest.main()
