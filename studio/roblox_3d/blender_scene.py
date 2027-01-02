@@ -225,6 +225,11 @@ def main():
     tracking_camera.data.dof.focus_object = tracking_target
     tracking_camera.data.dof.aperture_fstop = 5.6
     tracking_camera.data.dof.aperture_blades = 6
+    for camera in (wide_camera, hero_camera, friend_camera):
+        camera.data.dof.use_dof = True
+        camera.data.dof.focus_object = tracking_target
+        camera.data.dof.aperture_fstop = 4.0 if camera in (hero_camera, friend_camera) else 5.6
+        camera.data.dof.aperture_blades = 6
     tracking_constraint = tracking_camera.constraints.new(type="TRACK_TO")
     tracking_constraint.name = "Follow_Action_Target"
     tracking_constraint.target = tracking_target
