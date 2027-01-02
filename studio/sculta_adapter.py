@@ -65,6 +65,13 @@ def run_sculta_asset(script_path: str | Path, output_dir: str | Path, *,
     model_path = destination / f"{stem}.glb"
     preview_path = destination / f"{stem}.png"
     report_path = destination / f"{stem}.sculta-report.json"
+    # Never let artifacts from an earlier run make a failed/incomplete export
+    # look successful. These paths are this adapter's deterministic outputs.
+    for artifact in (model_path, preview_path, report_path):
+        try:
+            artifact.unlink()
+        except FileNotFoundError:
+            pass
     command = build_eval_command(executable, script, model_path, preview_path, unit)
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
