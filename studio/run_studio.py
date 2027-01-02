@@ -22,6 +22,12 @@ RESUME_MODE = False
 RUN_SIGNATURE = ""
 
 
+def configure_resume_mode(enabled: bool) -> None:
+    """Activate stage reuse only when the CLI explicitly requests resume."""
+    global RESUME_MODE
+    RESUME_MODE = bool(enabled)
+
+
 def stage_artifacts(stage: str) -> list[Path]:
     mapping = {
         "generate_story": [ROOT / "story.json"], "generate_ai_story": [ROOT / "story.json"],
@@ -196,8 +202,8 @@ def main() -> None:
         if not torch.cuda.is_available():
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
-    global RESUME_MODE, RUN_SIGNATURE
-    RESUME_MODE = bool(args.resume)
+    global RUN_SIGNATURE
+    configure_resume_mode(args.resume)
     config = {
         "idea": args.idea, "reference_premise": args.reference_premise,
         "episode_title": args.episode_title,
