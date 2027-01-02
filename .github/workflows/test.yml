@@ -41,7 +41,7 @@ jobs:
           print("Colab notebook JSON, repository bootstrap, dependency checks, and GPU guard are valid.")
           PY
       - name: Compile one-prompt and AI generation scripts
-        run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py
+        run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py studio/generate_narration_edge.py studio/validate_narration_whisper.py studio/render_hyperframes.py studio/package_output.py
       - name: Run pipeline tests
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story

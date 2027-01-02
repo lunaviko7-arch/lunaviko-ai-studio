@@ -19,7 +19,7 @@ class OnePromptTests(unittest.TestCase):
             output = Path(tmp)
             calls = []
 
-            def fake_run(*command, optional=False, track_status=True):
+            def fake_run(*command, optional=False, track_status=True, stage_name=None):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
@@ -58,7 +58,7 @@ class OnePromptTests(unittest.TestCase):
             output = Path(tmp)
             calls = []
 
-            def fake_run(*command, optional=False, track_status=True):
+            def fake_run(*command, optional=False, track_status=True, stage_name=None):
                 calls.append(command)
                 if command[0] == "studio/package_output.py":
                     (output / "lunaviko_short.mp4").write_bytes(b"mock-video")

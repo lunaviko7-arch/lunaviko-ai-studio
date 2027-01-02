@@ -69,10 +69,27 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
             report["warnings"].append(f"Media probe unavailable: {type(exc).__name__}.")
 
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-                 "narration.wav", "background_music.wav"):
+                 "narration.wav", "background_music.wav", "whisper_validation.json",
+                 "lunaviko_hyperframes.mp4"):
         path = output_dir / name
         report["assets"][name] = {"present": path.is_file(),
                                   "size_bytes": path.stat().st_size if path.is_file() else 0}
+    project = output_dir / "hyperframes_project"
+    project_files = []
+    if project.is_dir():
+        for item in project.rglob("*"):
+            if item.is_file():
+                try:
+                    resolved = item.resolve()
+                    if resolved.is_relative_to(project.resolve()):
+                        project_files.append(item)
+                except OSError:
+                    continue
+    report["assets"]["hyperframes_project"] = {
+        "present": bool(project_files),
+        "file_count": len(project_files),
+        "size_bytes": sum(item.stat().st_size for item in project_files),
+    }
     if report["probe"]["status"] != "passed":
         report["warnings"].append("Review the MP4 manually before using it.")
     report["review_status"] = (
@@ -113,6 +130,8 @@ def main() -> None:
         output_dir / "trend_brief.json",
         Path(args.story),
         ROOT / "REVIEW_CHECKLIST.md",
+        output_dir / "whisper_validation.json",
+        output_dir / "lunaviko_hyperframes.mp4",
     ]
 
     # Include the exact scene images referenced by the final story, not every
@@ -141,6 +160,19 @@ def main() -> None:
                 if asset_path.is_relative_to(ROOT) and asset_path.is_file():
                     candidates.append(asset_path)
 
+    hyperframes_project = output_dir / "hyperframes_project"
+    if hyperframes_project.is_dir():
+        root = hyperframes_project.resolve()
+        for item in sorted(hyperframes_project.rglob("*")):
+            if not item.is_file():
+                continue
+            try:
+                resolved = item.resolve()
+                if resolved.is_relative_to(root):
+                    candidates.append(item)
+            except OSError:
+                continue
+
     package = output_dir / "lunaviko_review_package.zip"
     temporary_package = package.with_name(package.name + ".tmp")
     added = set()
@@ -150,7 +182,12 @@ def main() -> None:
                 if item.is_file():
                     # Keep scene paths grouped in the ZIP while preserving the
                     # familiar top-level names for the video and review documents.
-                    arcname = item.relative_to(ROOT).as_posix() if item.is_relative_to(ROOT) and item.parent != output_dir else item.name
+                    if item.is_relative_to(hyperframes_project):
+                        arcname = (Path("hyperframes_project") / item.relative_to(hyperframes_project)).as_posix()
+                    elif item.is_relative_to(ROOT) and item.parent != output_dir:
+                        arcname = item.relative_to(ROOT).as_posix()
+                    else:
+                        arcname = item.name
                     if arcname in added:
                         continue
                     archive.write(item, arcname=arcname)
