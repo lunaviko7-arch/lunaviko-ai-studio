@@ -70,7 +70,7 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
 
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
                  "narration.wav", "background_music.wav", "whisper_validation.json",
-                 "lunaviko_hyperframes.mp4"):
+                 "creative_review.json", "lunaviko_hyperframes.mp4"):
         path = output_dir / name
         report["assets"][name] = {"present": path.is_file(),
                                   "size_bytes": path.stat().st_size if path.is_file() else 0}
@@ -131,6 +131,7 @@ def main() -> None:
         Path(args.story),
         ROOT / "REVIEW_CHECKLIST.md",
         output_dir / "whisper_validation.json",
+        output_dir / "creative_review.json",
         output_dir / "lunaviko_hyperframes.mp4",
     ]
 
