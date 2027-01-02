@@ -39,9 +39,27 @@ jobs:
           missing = [item for item in required if item not in code]
           assert not missing, f"Colab setup is missing required steps: {missing}"
           print("Colab notebook JSON, repository bootstrap, dependency checks, and GPU guard are valid.")
+          runner_path = Path("studio/LUNAVIKO_GPU_Runner.ipynb")
+          runner = json.loads(runner_path.read_text(encoding="utf-8"))
+          runner_cells = runner.get("cells", [])
+          runner_code = "\\n".join(
+              "".join(cell.get("source", []))
+              for cell in runner_cells if cell.get("cell_type") == "code"
+          )
+          runner_required = [
+              "feature/colab-task-runner-v2",
+              "from studio.colab_task_runner import run_task, recent_runs",
+              "TASK = 'tests'",
+              "CONFIRM_AI_RUN = False",
+              "torch.cuda.is_available()",
+          ]
+          runner_missing = [item for item in runner_required if item not in runner_code]
+          assert not runner_missing, f"GPU runner notebook is missing required controls: {runner_missing}"
+          assert runner.get("nbformat") == 4, "GPU runner notebook must be nbformat 4."
+          print("Controlled GPU runner notebook structure and default-safe task settings are valid.")
           PY
-      - name: Compile one-prompt and AI generation scripts
-        run: python -m py_compile studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py studio/generate_narration_edge.py studio/generate_narration.py studio/voice_profiles.py studio/validate_narration_whisper.py studio/render_hyperframes.py studio/package_output.py studio/creator_business.py studio/creator_business_plus.py studio/creator_business_cli.py studio/production_project.py studio/preproduction.py studio/export_story_preproduction.py studio/assistant/assistant_core.py studio/assistant_cli.py studio/generate_3d_short.py studio/roblox_3d/blender_scene.py
+      - name: Compile one-prompt, AI generation and Colab runner scripts
+        run: python -m py_compile studio/colab_task_runner.py studio/run_studio.py studio/generate_ai_story.py studio/generate_ai_art.py studio/generate_ai_animation.py studio/discover_trends.py studio/generate_narration_edge.py studio/generate_narration.py studio/voice_profiles.py studio/validate_narration_whisper.py studio/render_hyperframes.py studio/package_output.py studio/creator_business.py studio/creator_business_plus.py studio/creator_business_cli.py studio/production_project.py studio/preproduction.py studio/export_story_preproduction.py studio/assistant/assistant_core.py studio/assistant_cli.py studio/generate_3d_short.py studio/roblox_3d/blender_scene.py
       - name: Run pipeline tests
         run: python -m unittest discover -s studio/tests -v
       - name: Validate sample story
