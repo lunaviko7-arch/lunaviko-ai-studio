@@ -84,7 +84,7 @@ class ProductionServicesTests(unittest.TestCase):
         allowed = audit_asset_rights([{
             "name": "original theme", "source": "created in-house",
             "license": "original", "permitted_use": "all project uses",
-            "commercial_use": True,
+            "commercial_use": True, "attribution_required": False,
         }])
         self.assertTrue(allowed["publish_allowed"])
 
