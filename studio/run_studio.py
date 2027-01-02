@@ -205,6 +205,9 @@ def main() -> None:
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
 
+    if args.blender_3d and (args.format != "shorts" or args.length != "short"):
+        parser.error("--blender-3d currently supports vertical Shorts with short duration only; remove --blender-3d for landscape/long videos.")
+
     if args.ai:
         try:
             import torch
@@ -252,6 +255,7 @@ def main() -> None:
             "pipeline_status.json", "run_config.json", "whisper_validation.json", "creative_review.json",
             "asset_rights_review.json",
             "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
+            "lunaviko_3d_short.production_project.json", "lunaviko_3d_short.shot_plan.json",
         ):
             path = OUTPUT / name
             if path.is_file():
@@ -259,6 +263,9 @@ def main() -> None:
         stale_project = OUTPUT / "hyperframes_project"
         if stale_project.is_dir():
             shutil.rmtree(stale_project)
+        stale_3d_frames = OUTPUT / "lunaviko_3d_short.mp4.frames"
+        if stale_3d_frames.is_dir():
+            shutil.rmtree(stale_3d_frames)
     temporary_config = run_config_path.with_suffix(".json.tmp")
     temporary_config.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\n", encoding="utf-8")
     temporary_config.replace(run_config_path)
