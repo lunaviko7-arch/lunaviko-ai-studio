@@ -4,15 +4,19 @@ on:
   push:
     branches:
       - production/first-short
+    paths-ignore:
+      - ".github/copilot-instructions.md"
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - ".github/copilot-instructions.md"
   workflow_dispatch:
 
-# One active run per branch; newer commits supersede older attempts.
+# Keep the latest queued/running attempt; do not cancel work already in progress.
 concurrency:
   group: lunaviko-first-short-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   checks:
