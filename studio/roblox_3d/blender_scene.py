@@ -15,6 +15,7 @@ def arguments():
     parser.add_argument("--output", required=True)
     parser.add_argument("--duration", type=int, default=12)
     parser.add_argument("--characters-json", required=True)
+    parser.add_argument("--shot-plan", default=None)
     return parser.parse_args(values)
 
 def material(name, color, roughness=0.78):
@@ -56,16 +57,23 @@ def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
     arm = cube(prefix + "_right_arm", (x + 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
     cube(prefix + "_left_leg", (x - 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
     cube(prefix + "_right_leg", (x + 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
+    eyes = []
+    brows = []
     for side, offset in (("left", -0.23), ("right", 0.23)):
-        sphere(prefix + "_" + side + "_eye", (x + offset, -0.337, 2.62), (0.075, 0.035, 0.105), eye_mat)
+        eye = sphere(prefix + "_" + side + "_eye", (x + offset, -0.337, 2.62), (0.075, 0.035, 0.105), eye_mat)
+        eyes.append(eye)
+        brow = cube(prefix + "_" + side + "_brow", (x + offset, -0.35, 2.79), (0.17, 0.045, 0.045), eye_mat, 0.018)
+        brows.append(brow)
     mouth = cube(prefix + "_mouth", (x, -0.355, 2.34), (0.24, 0.045, 0.07), eye_mat, 0.025)
+    # A small accessory/hair tuft supplies a readable secondary-motion element.
+    tuft = cube(prefix + "_hair_tuft", (x, -0.02, 3.04), (0.22, 0.38, 0.18), accent_mat, 0.06)
     # A separate shoulder pivot gives a simple readable wave gesture.
     bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + 0.62, 0, 2.15))
     pivot = bpy.context.object
     pivot.name = prefix + "_wave_pivot"
     arm.parent = pivot
     arm.matrix_parent_inverse = pivot.matrix_world.inverted()
-    return pivot, mouth
+    return pivot, mouth, eyes, brows, tuft
 
 def animate_wave(pivot, end_frame, start_frame=1):
     for frame, angle in ((start_frame, 0), (start_frame + 12, -62),
@@ -84,6 +92,33 @@ def animate_mouth(mouth, end_frame, start_frame=1):
         frame += 7
     mouth.scale.z = 0.8
     mouth.keyframe_insert(data_path="scale", frame=end_frame)
+
+def animate_face(prefix, mouth, eyes, brows, end_frame, start_frame=1):
+    # Alternating mouth shapes are a stylized expression cue, not phoneme lip-sync.
+    for frame, scale in ((start_frame, 0.75), (start_frame + 6, 1.8),
+                         (start_frame + 12, 0.85), (start_frame + 18, 1.5),
+                         (end_frame, 0.75)):
+        mouth.scale.z = scale
+        mouth.keyframe_insert(data_path="scale", frame=frame)
+    for eye in eyes:
+        base = eye.scale.copy()
+        for frame, factor in ((start_frame + 20, 1.0), (start_frame + 22, 0.08),
+                              (start_frame + 24, 1.0), (end_frame, 1.0)):
+            eye.scale = base * factor
+            eye.keyframe_insert(data_path="scale", frame=frame)
+    for index, brow in enumerate(brows):
+        for frame, angle in ((start_frame, 0), (start_frame + 10, 8 if index == 0 else -8),
+                             (start_frame + 20, 0), (end_frame, 0)):
+            brow.rotation_euler[1] = math.radians(angle)
+            brow.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+
+def animate_secondary_motion(tuft, end_frame, phase=0):
+    for frame, angle in ((1 + phase, -4), (9 + phase, 5), (17 + phase, -3),
+                         (25 + phase, 4), (end_frame, 0)):
+        tuft.rotation_euler[1] = math.radians(angle)
+        tuft.keyframe_insert(data_path="rotation_euler", frame=frame)
+
 
 def add_tree(x, y, trunk_mat, leaf_mat, size=1.0):
     cube("Tree trunk", (x, y, 1.1 * size), (0.34 * size, 0.34 * size, 2.2 * size), trunk_mat)
@@ -138,16 +173,26 @@ def main():
 
     hero_id = str(hero_profile.get("id", "LunaHero"))
     friend_id = str(friend_profile.get("id", "StoryFriend"))
-    hero_pivot, hero_mouth = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
-    friend_pivot, friend_mouth = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
+    hero_pivot, hero_mouth, hero_eyes, hero_brows, hero_tuft = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
+    friend_pivot, friend_mouth, friend_eyes, friend_brows, friend_tuft = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
     animate_wave(hero_pivot, scene.frame_end, 1)
     animate_wave(friend_pivot, scene.frame_end, 18)
-    animate_mouth(hero_mouth, scene.frame_end, 1)
-    animate_mouth(friend_mouth, scene.frame_end, 30)
+    animate_face(hero_id, hero_mouth, hero_eyes, hero_brows, scene.frame_end, 1)
+    animate_face(friend_id, friend_mouth, friend_eyes, friend_brows, scene.frame_end, 15)
+    animate_secondary_motion(hero_tuft, scene.frame_end, 0)
+    animate_secondary_motion(friend_tuft, scene.frame_end, 4)
 
+    # Golden-hour sun plus a broad soft fill and warm rim light.
+    bpy.ops.object.light_add(type="SUN", location=(-6, -4, 8))
+    sun = bpy.context.object
+    sun.name = "Golden_Hour_Sun"
+    sun.data.energy = 2.2
+    sun.data.color = (1.0, 0.72, 0.43)
+    sun.data.angle = math.radians(18)
+    aim(sun, (0, 0, 0))
     bpy.ops.object.light_add(type="AREA", location=(0, -5, 8))
     key = bpy.context.object
-    key.data.energy = 1250
+    key.data.energy = 950
     key.data.shape = "DISK"
     key.data.size = 7
     aim(key, (0, 0, 1.5))
@@ -171,6 +216,25 @@ def main():
     hero_camera = add_camera("Camera_Hero_CloseUp", (-1.05, -7.0, 3.25), (-0.85, 0, 2.15), 55)
     friend_camera = add_camera("Camera_Friend_CloseUp", (1.2, -7.0, 3.25), (1.05, 0, 2.15), 55)
 
+    # A tracking camera drifts laterally while maintaining focus on the action.
+    tracking_camera = add_camera("Camera_Tracking_Move", (-0.7, -9.5, 3.6), (0, 0, 1.7), 48)
+    tracking_target = bpy.data.objects.new("Tracking_Focus_Target", None)
+    scene.collection.objects.link(tracking_target)
+    tracking_target.location = (0, 0, 1.75)
+    tracking_camera.data.dof.use_dof = True
+    tracking_camera.data.dof.focus_object = tracking_target
+    tracking_camera.data.dof.aperture_fstop = 5.6
+    tracking_camera.data.dof.aperture_blades = 6
+    tracking_camera.location = (-0.85, -9.5, 3.6)
+    aim(tracking_camera, tracking_target.location)
+    tracking_camera.keyframe_insert(data_path="location", frame=1)
+    tracking_camera.location.x = 0.85
+    tracking_camera.keyframe_insert(data_path="location", frame=scene.frame_end)
+    for frame in (1, scene.frame_end):
+        tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
+    tracking_camera.data.lens = 52
+    tracking_camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
+
     # Use generated story timing and camera choices when a shot plan is supplied.
     # The fallback keeps the original three-shot template for prompt-only runs.
     scene.camera = wide_camera
@@ -185,6 +249,7 @@ def main():
             "friend_close": friend_camera,
             "over_shoulder": wide_camera,
             "detail": hero_camera,
+            "tracking": tracking_camera,
         }
         for shot_index, shot in enumerate(shots, start=1):
             camera_id = shot.get("camera", {}).get("id", "wide")
@@ -204,10 +269,21 @@ def main():
         ):
             marker = scene.timeline_markers.new(name, frame=frame)
             marker.camera = camera
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "Medium High Contrast"
+    # Cinematic depth layers: foreground foliage, mid-ground performers, distant forest.
+    foreground_leaf = material("Foreground leaf", (0.16, 0.29, 0.10))
+    for x, z, size in ((-3.2, 1.9, 1.0), (3.1, 2.3, 0.85)):
+        leaf = sphere("Foreground_Depth_Frame", (x, -2.7, z), (0.75 * size, 0.22, 1.05 * size), foreground_leaf)
+        leaf.name = "Foreground_Depth_Frame"
+    for obj in bpy.context.scene.objects:
+        if obj.name.startswith("Tree"):
+            obj.location.y += 2.0
+    # Warm filmic finish and gentle contrast.
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.camera = wide_camera if not args.shot_plan else scene.camera
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
+    print("[LUNAVIKO 3D] Enabled depth layers, golden-hour sun, tracking camera, facial expressions, secondary motion and depth of field.")
     print("[LUNAVIKO 3D] Rendering vertical 720x1280 draft:", scene.render.filepath)
     bpy.ops.render.render(animation=True)
 
