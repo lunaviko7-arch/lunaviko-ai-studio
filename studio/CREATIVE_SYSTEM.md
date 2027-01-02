@@ -31,3 +31,9 @@ Edit `project_memory.json` to adjust the palette, fonts, motion intensity, capti
 ## Future extensions
 
 A local vision-language model can be added behind an optional adapter after checking the available runtime hardware and model licence. It must remain opt-in because model downloads and inference can require substantial storage, RAM, and GPU time. No external video or audio service is called by this module.
+
+## Story inspiration and format choices
+
+The story pipeline accepts a short high-level reference premise and a selectable broad visual treatment. The adaptation guardrails explicitly require new characters, settings, relationships, conflicts, dialogue, scene sequences, motifs and ending; source panels, dialogue, character designs and distinctive plot beats are not to be reproduced. The style catalogue includes cinematic 3D, anime-inspired, original webcomic-panel composition, ink comic, watercolor, stop-motion, claymation, pixel art, paper cutout, storybook 2D and stylized cinematic realism.
+
+Use `--format shorts` for vertical 9:16 or `--format landscape` for horizontal 16:9, and `--length short|long` for the draft duration. The offline template path is a fallback and does not perform genuine semantic story adaptation; use the local AI story mode for generated transformation.
