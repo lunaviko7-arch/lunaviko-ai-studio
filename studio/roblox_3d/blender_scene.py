@@ -16,6 +16,7 @@ def arguments():
     parser.add_argument("--duration", type=int, default=12)
     parser.add_argument("--characters-json", required=True)
     parser.add_argument("--shot-plan", default=None)
+    parser.add_argument("--quality", choices=("preview", "premium"), default="premium")
     return parser.parse_args(values)
 
 def material(name, color, roughness=0.78):
@@ -137,15 +138,23 @@ def main():
     scene.frame_start = 1
     scene.render.fps = 24
     scene.frame_end = args.duration * scene.render.fps - 1
-    scene.render.resolution_x = 720
-    scene.render.resolution_y = 1280
+    scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if args.quality == "premium" else (720, 1280)
     scene.render.resolution_percentage = 100
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
     scene.render.image_settings.file_format = "FFMPEG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.ffmpeg.format = "MPEG4"
     scene.render.ffmpeg.codec = "H264"
-    scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH" if args.quality == "premium" else "MEDIUM"
+    # Premium render settings are guarded for Blender-version compatibility.
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 96 if args.quality == "premium" else 32
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "use_gtao"):
+        scene.eevee.use_gtao = True
+        scene.eevee.gtao_distance = 3
+        scene.eevee.gtao_factor = 1.25
+    if hasattr(scene, "render") and hasattr(scene.render, "use_motion_blur"):
+        scene.render.use_motion_blur = True
     scene.render.filepath = str(Path(args.output).resolve())
     scene.world.color = (0.08, 0.08, 0.08)
 
@@ -295,9 +304,16 @@ def main():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.camera = wide_camera if not args.shot_plan else scene.camera
+    # Apply eased Bezier interpolation to all keyed motion for smooth starts/stops.
+    for action in bpy.data.actions:
+        for curve in getattr(action, "fcurves", []):
+            for point in curve.keyframe_points:
+                point.interpolation = "BEZIER"
+                point.handle_left_type = "AUTO_CLAMPED"
+                point.handle_right_type = "AUTO_CLAMPED"
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
-    print("[LUNAVIKO 3D] Enabled depth layers, golden-hour sun, tracking camera, facial expressions, secondary motion and depth of field.")
+    print(f"[LUNAVIKO 3D] Quality preset: {args.quality} ({scene.render.resolution_x}x{scene.render.resolution_y}); cinematic lighting, tracking camera, smooth keyframes and motion blur enabled.")
     print("[LUNAVIKO 3D] Rendering vertical 720x1280 draft:", scene.render.filepath)
     bpy.ops.render.render(animation=True)
 
