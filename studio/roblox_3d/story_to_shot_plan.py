@@ -79,6 +79,29 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             elif "react" in motion_text or "surprise" in motion_text: motion_preset = "react"
         if motion_preset not in {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}:
             motion_preset = "gentle_idle"
+        dialogue_lines = []
+        raw_dialogue = scene.get("dialogue_lines")
+        if raw_dialogue is not None:
+            if not isinstance(raw_dialogue, list):
+                raise ValueError(f"scenes[{index - 1}].dialogue_lines must be a list.")
+            for line_index, line in enumerate(raw_dialogue):
+                if not isinstance(line, dict) or not isinstance(line.get("text"), str) or not line["text"].strip():
+                    raise ValueError(f"scenes[{index - 1}].dialogue_lines[{line_index}] needs non-empty text.")
+                line_start = line.get("start_offset_seconds", duration * line_index / max(1, len(raw_dialogue)))
+                line_duration = line.get("duration_seconds", duration / max(1, len(raw_dialogue)))
+                if (isinstance(line_start, bool) or not isinstance(line_start, (int, float))
+                    or not math.isfinite(line_start) or line_start < 0 or line_start >= duration):
+                    raise ValueError(f"scenes[{index - 1}].dialogue_lines[{line_index}].start_offset_seconds is outside the scene.")
+                if (isinstance(line_duration, bool) or not isinstance(line_duration, (int, float))
+                    or not math.isfinite(line_duration) or line_duration <= 0 or line_start + line_duration > duration + 1e-6):
+                    raise ValueError(f"scenes[{index - 1}].dialogue_lines[{line_index}].duration_seconds must fit inside the scene.")
+                dialogue_lines.append({
+                    "text": line["text"].strip(),
+                    "speaker_id": str(line.get("speaker_id") or "").strip() or None,
+                    "start_seconds": round(start + line_start, 3),
+                    "end_seconds": round(start + line_start + line_duration, 3),
+                    "emotion": str(line.get("emotion") or "neutral").strip().lower(),
+                })
         shots.append({
             "shot_id": f"shot_{index:03d}",
             "scene_index": index,
@@ -89,6 +112,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             "narration": str(scene.get("narration") or caption).strip(),
             "speaker_id": str(scene.get("speaker_id") or "").strip() or None,
             "dialogue_text": str(scene.get("narration") or caption).strip(),
+            "dialogue_lines": dialogue_lines,
             "camera": {**preset, "source_direction": camera_direction or None},
             "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
