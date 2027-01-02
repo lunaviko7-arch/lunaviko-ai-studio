@@ -11,7 +11,7 @@ from creative_director import (
     build_audio_timeline, build_editable_timeline, creative_review,
     ease_value, frame_to_seconds, generate_tone_sfx, motion_profile,
     rank_media_candidates, validate_environment_profile, build_environment_keyframes,
-    detect_canon_conflicts, apply_canon_update,
+    detect_canon_conflicts, apply_canon_update, search_openverse,
 )
 
 
@@ -65,6 +65,10 @@ class CreativeDirectorFoundationTests(unittest.TestCase):
                 generate_tone_sfx(Path(temp) / "bad.wav", duration=float("nan"))
             with self.assertRaises(ValueError):
                 generate_tone_sfx(Path(temp) / "bad-rate.wav", sample_rate=44100.5)
+
+    def test_openverse_media_type_is_validated_before_network_access(self):
+        with self.assertRaisesRegex(ValueError, "media_type"):
+            search_openverse("forest", media_type="video")
 
     def test_media_picker_ranks_licensed_relevant_candidates(self):
         results = rank_media_candidates({"caption": "magical forest mystery"}, [
