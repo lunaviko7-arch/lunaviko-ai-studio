@@ -237,8 +237,11 @@ def animate_camera_move(camera, target, start_frame, end_frame, preset="wide", p
     """Add a restrained, eased camera move to a non-tracking story shot."""
     if end_frame <= start_frame:
         return
-    base_location = camera.location.copy()
-    base_lens = float(camera.data.lens)
+    # Keep a fixed home pose so repeated shots never accumulate camera drift.
+    base_location = Vector(camera.get("lunaviko_base_location", list(camera.location)))
+    camera["lunaviko_base_location"] = list(base_location)
+    base_lens = float(camera.data.get("lunaviko_base_lens", camera.data.lens))
+    camera.data["lunaviko_base_lens"] = base_lens
     preset = str(preset or "wide").lower()
     if preset in {"over_shoulder"}:
         offset = Vector((0.24 if phase % 2 == 0 else -0.24, 0.06, 0.025))
