@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parent
 SCENE = ROOT / "roblox_3d" / "blender_scene.py"
 sys.path.insert(0, str(ROOT))
 from roblox_3d.story_to_shot_plan import build_shot_plan
+from production_contract import (
+    adapt_existing_pipeline,
+    production_project_to_shot_plan,
+    write_production_project,
+)
 
 QUALITY_PRESETS = {"preview": (720, 1280), "premium": (1080, 1920)}
 
@@ -100,17 +105,34 @@ def main(argv: list[str] | None = None) -> int:
     if args.story_json:
         try:
             story = json.loads(args.story_json.read_text(encoding="utf-8"))
+            characters = json.loads(args.characters_json.read_text(encoding="utf-8"))
             timing = json.loads(args.narration_timing.read_text(encoding="utf-8")) if args.narration_timing else None
-            shot_plan = build_shot_plan(story, timing)
-        except (OSError, json.JSONDecodeError, ValueError) as exc:
-            parser.error(f"Could not convert --story-json into a shot plan: {exc}")
+            legacy_shot_plan = build_shot_plan(story, timing)
+            canonical_project = adapt_existing_pipeline(story, characters, legacy_shot_plan)
+            shot_plan = production_project_to_shot_plan(canonical_project)
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+            parser.error(f"Could not build the shared production project: {exc}")
         if not 5 <= shot_plan["total_duration_seconds"] <= 30:
             parser.error("Story shot-plan duration must be between 5 and 30 seconds for this prototype.")
         args.duration = math.ceil(shot_plan["total_duration_seconds"])
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        project_path = args.output.with_suffix(".production_project.json")
         shot_plan_path = args.output.with_suffix(".shot_plan.json")
-        shot_plan_path.parent.mkdir(parents=True, exist_ok=True)
-        shot_plan_path.write_text(json.dumps(shot_plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-        print(f"[LUNAVIKO 3D] Story converted into {shot_plan['shot_count']} timed shots.", flush=True)
+        try:
+            write_production_project(canonical_project, project_path)
+            temporary_plan = shot_plan_path.with_suffix(shot_plan_path.suffix + ".tmp")
+            temporary_plan.write_text(
+                json.dumps(shot_plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+            temporary_plan.replace(shot_plan_path)
+        except (OSError, ValueError, TypeError) as exc:
+            parser.error(f"Could not save validated production project and shot plan: {exc}")
+        print(
+            f"[LUNAVIKO 3D] Shared project validated: {len(canonical_project['characters'])} characters, "
+            f"{shot_plan['shot_count']} timed shots; project saved to {project_path}.",
+            flush=True,
+        )
     blender = shutil.which(args.blender)
     if not blender:
         parser.error("Blender was not found. Install Blender and put it on PATH.")
