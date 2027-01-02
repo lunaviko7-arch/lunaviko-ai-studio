@@ -45,6 +45,7 @@ class PersistentCharacterCanonTests(unittest.TestCase):
             path.write_text(json.dumps(reduced), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Unapproved character identity"):
                 seed_character_registry(state, path)
+            self.assertEqual(state["characters"]["Friend"]["registry_status"], "active")
             seed_character_registry(state, path, approve_identity_changes=True)
         self.assertEqual(state["characters"]["Friend"]["registry_status"], "retired")
 
