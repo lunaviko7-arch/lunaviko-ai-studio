@@ -171,6 +171,9 @@ class PipelineTests(unittest.TestCase):
             folder = Path(tmp)
             video = folder / "sample.mp4"
             video.write_bytes(b"mock-video")
+            (folder / "asset_rights_manifest.json").write_text(
+                json.dumps({"assets": []}), encoding="utf-8"
+            )
             details = (
                 "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
                 "Stream #0:0: Video: h264, yuv420p, 1080x1920\n"
