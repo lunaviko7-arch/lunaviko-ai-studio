@@ -6,7 +6,7 @@ Create a draft story video from one idea. The project supports portrait YouTube 
 
 ## Run in Google Colab (AI mode)
 
-1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/feature/full-media-decode-validation/studio/LUNAVIKO_Colab.ipynb).
+1. Open the [LUNAVIKO Colab notebook](https://colab.research.google.com/github/lunaviko7-arch/lunaviko-ai-studio/blob/fix/optional-pipeline-audit/studio/LUNAVIKO_Colab.ipynb).
 2. In Colab, choose **Runtime → Change runtime type → GPU**. A free GPU is not guaranteed.
 3. Run the notebook cells in order.
 4. Enter one original story idea when prompted.
@@ -42,6 +42,22 @@ To select real AI story and image generation:
 python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --ai
 ```
 
+Optional integrations (all opt-in; the offline eSpeak + FFmpeg path remains the default):
+
+```bash
+# Optional online Edge TTS (requires internet); eSpeak is attempted if Edge fails
+pip install -r studio/requirements-optional.txt
+python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --tts-provider edge --edge-voice en-US-AriaNeural --edge-rate +0% --edge-timeout 45
+
+# Optional local Whisper transcript check (first use may download the model)
+python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --whisper-check --whisper-model tiny --whisper-language en
+
+# Optional HyperFrames scene-card renderer (silent alternate output)
+python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --renderer hyperframes
+```
+
+Edge TTS is network-dependent and falls back to offline eSpeak if it fails. Whisper runs locally after its model is available; use `--whisper-language auto` for language detection. HyperFrames is pinned to CLI 0.10.85 by default (override deliberately with `LUNAVIKO_HYPERFRAMES_VERSION`). It requires Node.js 22.19+, FFmpeg, FFprobe, and a working Chrome/Chromium environment; its `doctor --json` preflight must report `renderReady=true`. The HyperFrames scene-card MP4 is currently silent; the standard FFmpeg render remains the audio-mixed deliverable. The optional dependencies are kept separate from the core and AI requirements; compatibility with every AI dependency combination has not yet been runtime-tested.
+
 Options:
 
 - `--no-animation` skips the optional AnimateDiff stage when using `--ai`.
@@ -75,7 +91,9 @@ The pipeline writes files under `studio/output/`:
 - `youtube_metadata_draft.json` — editable title/description/tags draft.
 - `lunaviko_review_package.zip` — review bundle containing the video, referenced scene artwork and generated animation clips, subtitles, thumbnail, metadata, available audio assets, and stage/animation/trend diagnostic reports.
 - `pipeline_status.json` — per-stage status report, including skipped optional steps and animation fallback information.
-- `media_validation.json` — FFmpeg metadata checks plus a full-file decode check, audio-stream presence, and optional asset checks; these are technical checks, not a visual or listening-quality assessment.
+- `media_validation.json` — FFmpeg metadata checks plus a full-file decode check, audio-stream presence, and optional asset checks including Whisper and HyperFrames outputs; these are technical checks, not a visual or listening-quality assessment.
+- `whisper_validation.json` — optional local transcription comparison report.
+- `lunaviko_hyperframes.mp4` and `hyperframes_project/` — optional silent HyperFrames scene-card render and its source project.
 
 Narration is generated offline with eSpeak NG when available. If it cannot be installed or run, the pipeline can continue without narration. Ambient music is synthesized locally; it is not an AI music-generation model. The renderer mixes available narration and music into the MP4.
 
