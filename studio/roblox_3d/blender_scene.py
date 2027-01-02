@@ -347,9 +347,9 @@ def main():
     friend_profile = profiles["friend"]
     scene = bpy.context.scene
     scene.frame_start = 1
-    scene.render.fps = 24
+    scene.render.fps = 24 if args.quality == "premium" else 12
     scene.frame_end = args.duration * scene.render.fps
-    scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if args.quality == "premium" else (720, 1280)
+    scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if args.quality == "premium" else (450, 800)
     scene.render.resolution_percentage = 100
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
     # Render PNG frames and encode with the system FFmpeg. Blender 5 removed
@@ -358,13 +358,14 @@ def main():
     scene.render.image_settings.color_mode = "RGB"
     # Premium render settings are guarded for Blender-version compatibility.
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples = 96 if args.quality == "premium" else 32
+        scene.eevee.taa_render_samples = 96 if args.quality == "premium" else 8
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "use_gtao"):
-        scene.eevee.use_gtao = True
-        scene.eevee.gtao_distance = 3
-        scene.eevee.gtao_factor = 1.25
+        scene.eevee.use_gtao = args.quality == "premium"
+        if args.quality == "premium":
+            scene.eevee.gtao_distance = 3
+            scene.eevee.gtao_factor = 1.25
     if hasattr(scene, "render") and hasattr(scene.render, "use_motion_blur"):
-        scene.render.use_motion_blur = True
+        scene.render.use_motion_blur = args.quality == "premium"
     scene.render.filepath = str(Path(args.output).resolve())
     scene.world.color = (0.08, 0.08, 0.08)
 
@@ -585,6 +586,12 @@ def main():
                 point.interpolation = "BEZIER"
                 point.handle_left_type = "AUTO_CLAMPED"
                 point.handle_right_type = "AUTO_CLAMPED"
+    # Depth of field is reserved for premium renders; disabling it keeps preview
+    # iteration practical on free/limited GPUs without changing final quality.
+    if args.quality == "preview":
+        for camera_obj in bpy.data.objects:
+            if camera_obj.type == "CAMERA":
+                camera_obj.data.dof.use_dof = False
     scene.frame_set(1)
     print("[LUNAVIKO 3D] Story premise:", args.idea)
     print(f"[LUNAVIKO 3D] Quality preset: {args.quality} ({scene.render.resolution_x}x{scene.render.resolution_y}); cinematic lighting, tracking camera, smooth keyframes and motion blur enabled.")
@@ -629,6 +636,8 @@ def main():
         print("[LUNAVIKO 3D] Render settings changed; cleared incompatible frame checkpoints.", flush=True)
     scene.render.filepath = str(frame_dir / "frame_")
     print(f"[LUNAVIKO 3D] Rendering/resuming {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
+    rendered_now = 0
+    reused = 0
     for frame in range(scene.frame_start, scene.frame_end + 1):
         frame_path = frame_dir / f"frame_{frame:04d}.png"
         valid_png = frame_path.is_file() and frame_path.stat().st_size > 1024
@@ -641,10 +650,15 @@ def main():
             except (OSError, ValueError):
                 valid_png = False
         if valid_png:
+            reused += 1
             continue
         frame_path.unlink(missing_ok=True)
         scene.frame_set(frame)
         bpy.ops.render.render(write_still=True)
+        rendered_now += 1
+        if rendered_now == 1 or rendered_now % 6 == 0 or frame == scene.frame_end:
+            print(f"[LUNAVIKO 3D] Progress: frame {frame}/{scene.frame_end} ({rendered_now} rendered, {reused} reused).", flush=True)
+    print(f"[LUNAVIKO 3D] Frame pass complete: {rendered_now} rendered, {reused} reused.", flush=True)
     frame_pattern = str(frame_dir / "frame_%04d.png")
     encode = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
