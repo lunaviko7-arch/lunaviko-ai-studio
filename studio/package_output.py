@@ -133,7 +133,8 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
 
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
                  "narration.wav", "background_music.wav", "whisper_validation.json",
-                 "creative_review.json", "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4",
+                 "creative_review.json", "project_memory.json", "run_config.json",
+                 "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4",
                  "lunaviko_3d_short.production_project.json", "lunaviko_3d_short.shot_plan.json"):
         path = output_dir / name
         report["assets"][name] = {"present": path.is_file(),
@@ -171,11 +172,13 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
             report["warnings"].append("Asset-rights manifest could not be read.")
     known_names = {entry.get("name") for entry in rights_entries
                    if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
-    # Generated audio and the reusable 3D character registry are project assets too.
+    # Generated audio, the reusable character registry, and the 3D render
+    # are project assets too and must have explicit rights evidence.
     for name in ("narration.wav", "background_music.wav", "lunaviko_3d_short.mp4"):
         if (output_dir / name).is_file():
             referenced_assets.append(name)
-    if (output_dir / "lunaviko_3d_short.mp4").is_file():
+    character_registry = ROOT / "roblox_3d" / "characters.json"
+    if character_registry.is_file():
         referenced_assets.append("roblox_3d/characters.json")
     for asset_name in referenced_assets:
         if asset_name not in known_names:
@@ -237,7 +240,10 @@ def main() -> None:
         output_dir / "narration_timing.json",
         output_dir / "background_music.wav",
         output_dir / "pipeline_status.json",
+        output_dir / "project_memory.json",
+        output_dir / "run_config.json",
         output_dir / "animation_status.json",
+        ROOT / "roblox_3d" / "characters.json",
         output_dir / "trend_brief.json",
         Path(args.story),
         ROOT / "REVIEW_CHECKLIST.md",
