@@ -47,7 +47,13 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "draft.mp4"
 
-            def fake_blender(command, check=False):
+            def fake_blender(command, check=False, **kwargs):
+                if command[0].endswith("ffprobe"):
+                    metadata = {
+                        "format": {"duration": "12.0"},
+                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+                    }
+                    return type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
                 output.write_bytes(b"mock-mp4")
                 return type("Result", (), {"returncode": 0})()
 
@@ -82,6 +88,29 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         with patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"):
             with self.assertRaises(SystemExit):
                 generate_3d_short.main(["--idea", "A test", "--duration", "31"])
+
+
+    def test_validate_video_rejects_wrong_dimensions(self):
+        metadata = {
+            "format": {"duration": "12.0"},
+            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720}],
+        }
+        result = type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
+        with patch.object(generate_3d_short.subprocess, "run", return_value=result):
+            valid, message = generate_3d_short.validate_video("/usr/bin/ffprobe", Path("draft.mp4"), 12)
+        self.assertFalse(valid)
+        self.assertIn("Expected 720x1280", message)
+
+    def test_validate_video_rejects_wrong_duration(self):
+        metadata = {
+            "format": {"duration": "7.0"},
+            "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+        }
+        result = type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
+        with patch.object(generate_3d_short.subprocess, "run", return_value=result):
+            valid, message = generate_3d_short.validate_video("/usr/bin/ffprobe", Path("draft.mp4"), 12)
+        self.assertFalse(valid)
+        self.assertIn("Expected about 12s", message)
 
 
 if __name__ == "__main__":
