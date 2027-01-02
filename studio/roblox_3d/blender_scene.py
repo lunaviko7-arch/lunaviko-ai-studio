@@ -1,12 +1,12 @@
 """Blender-only procedural scene builder for original block-style 3D Shorts."""
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import math
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -583,23 +583,57 @@ def main():
     if not ffmpeg:
         raise RuntimeError("FFmpeg is required to encode the rendered PNG frames into an MP4.")
     frame_count = scene.frame_end - scene.frame_start + 1
-    print(f"[LUNAVIKO 3D] Rendering {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
-    with tempfile.TemporaryDirectory(prefix="lunaviko_frames_") as temporary_dir:
-        frame_dir = Path(temporary_dir)
-        scene.render.filepath = str(frame_dir / "frame_")
-        bpy.ops.render.render(animation=True)
-        frame_pattern = str(frame_dir / "frame_%04d.png")
-        encode = [
-            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-            "-framerate", str(scene.render.fps), "-start_number", str(scene.frame_start),
-            "-i", frame_pattern, "-frames:v", str(frame_count),
-            "-an", "-c:v", "libx264",
-            "-preset", "veryfast" if args.quality == "preview" else "medium",
-            "-crf", "22" if args.quality == "preview" else "19",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-            str(output_path),
-        ]
-        subprocess.run(encode, check=True)
+    frame_dir = output_path.with_suffix(output_path.suffix + ".frames")
+    frame_dir.mkdir(parents=True, exist_ok=True)
+    signature_data = {
+        "idea": args.idea, "duration": args.duration, "quality": args.quality,
+        "characters_sha256": hashlib.sha256(Path(args.characters_json).read_bytes()).hexdigest(),
+        "shot_plan_sha256": hashlib.sha256(Path(args.shot_plan).read_bytes()).hexdigest()
+            if args.shot_plan else "default-template",
+        "resolution": [scene.render.resolution_x, scene.render.resolution_y],
+        "fps": scene.render.fps, "frame_start": scene.frame_start, "frame_end": scene.frame_end,
+    }
+    signature = hashlib.sha256(json.dumps(signature_data, sort_keys=True).encode("utf-8")).hexdigest()
+    manifest = frame_dir / "render_manifest.json"
+    previous_signature = ""
+    if manifest.is_file():
+        try:
+            previous_signature = json.loads(manifest.read_text(encoding="utf-8")).get("signature", "")
+        except (OSError, json.JSONDecodeError, AttributeError):
+            previous_signature = ""
+    if previous_signature != signature:
+        for stale in frame_dir.glob("frame_*.png"):
+            stale.unlink()
+        manifest.write_text(json.dumps({"signature": signature, "settings": signature_data}, indent=2) + "\\n",
+                            encoding="utf-8")
+        print("[LUNAVIKO 3D] Render settings changed; cleared incompatible frame checkpoints.", flush=True)
+    scene.render.filepath = str(frame_dir / "frame_")
+    print(f"[LUNAVIKO 3D] Rendering/resuming {frame_count} PNG frames at {scene.render.resolution_x}x{scene.render.resolution_y}.", flush=True)
+    for frame in range(scene.frame_start, scene.frame_end + 1):
+        frame_path = frame_dir / f"frame_{frame:04d}.png"
+        valid_png = frame_path.is_file() and frame_path.stat().st_size > 1024
+        if valid_png:
+            try:
+                valid_png = frame_path.read_bytes()[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+            except OSError:
+                valid_png = False
+        if valid_png:
+            continue
+        frame_path.unlink(missing_ok=True)
+        scene.frame_set(frame)
+        bpy.ops.render.render(write_still=True)
+    frame_pattern = str(frame_dir / "frame_%04d.png")
+    encode = [
+        ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+        "-framerate", str(scene.render.fps), "-start_number", str(scene.frame_start),
+        "-i", frame_pattern, "-frames:v", str(frame_count),
+        "-an", "-c:v", "libx264",
+        "-preset", "veryfast" if args.quality == "preview" else "medium",
+        "-crf", "22" if args.quality == "preview" else "19",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        str(output_path),
+    ]
+    subprocess.run(encode, check=True)
     if not output_path.is_file() or output_path.stat().st_size == 0:
         raise RuntimeError(f"FFmpeg did not create the expected MP4: {output_path}")
     print("[LUNAVIKO 3D] Encoded MP4:", output_path, flush=True)
