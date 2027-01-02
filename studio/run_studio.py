@@ -72,7 +72,7 @@ def main() -> None:
     trend_brief = OUTPUT / "trend_brief.json"
     performance_insights = OUTPUT / "performance_insights.json"
     if args.performance_data:
-        run("studio/performance_learning.py", "--input", args.performance_data, "--output", str(performance_insights), optional=True)
+        run("studio/performance_learning.py", "--input", str(Path(args.performance_data).expanduser().resolve()), "--output", str(performance_insights), optional=True)
     if args.trend_aware:
         run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
 
