@@ -11,11 +11,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SCENE = ROOT / "roblox_3d" / "blender_scene.py"
+sys.path.insert(0, str(ROOT))
+from roblox_3d.story_to_shot_plan import build_shot_plan
 
-def build_command(blender: str, idea: str, output: Path, duration: int, characters_json: Path) -> list[str]:
-    return [blender, "--background", "--python", str(SCENE), "--",
-            "--idea", idea, "--output", str(output.resolve()),
-            "--duration", str(duration), "--characters-json", str(characters_json.resolve())]
+
+def build_command(blender: str, idea: str, output: Path, duration: int,
+                  characters_json: Path, shot_plan: Path | None = None) -> list[str]:
+    command = [blender, "--background", "--python", str(SCENE), "--",
+               "--idea", idea, "--output", str(output.resolve()),
+               "--duration", str(duration), "--characters-json", str(characters_json.resolve())]
+    if shot_plan is not None:
+        command.extend(["--shot-plan", str(shot_plan.resolve())])
+    return command
+
 
 def validate_video(ffprobe: str, output: Path, expected_duration: int) -> tuple[bool, str]:
     """Check that the rendered file is a readable vertical H.264 video."""
@@ -56,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--blender", default="blender")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--characters-json", type=Path, default=SCENE.parent / "characters.json")
+    parser.add_argument("--story-json", type=Path, help="Optional generated story.json to drive shot timing and camera cuts.")
     args = parser.parse_args(argv)
     if not args.idea.strip():
         parser.error("--idea cannot be empty")
@@ -65,6 +74,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"Blender scene script missing: {SCENE}")
     if not args.characters_json.is_file():
         parser.error(f"Character profile file missing: {args.characters_json}")
+    shot_plan_path = None
+    if args.story_json:
+        try:
+            story = json.loads(args.story_json.read_text(encoding="utf-8"))
+            shot_plan = build_shot_plan(story)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            parser.error(f"Could not convert --story-json into a shot plan: {exc}")
+        if not 5 <= shot_plan["total_duration_seconds"] <= 30:
+            parser.error("Story shot-plan duration must be between 5 and 30 seconds for this prototype.")
+        args.duration = round(shot_plan["total_duration_seconds"])
+        shot_plan_path = args.output.with_suffix(".shot_plan.json")
+        shot_plan_path.parent.mkdir(parents=True, exist_ok=True)
+        shot_plan_path.write_text(json.dumps(shot_plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(f"[LUNAVIKO 3D] Story converted into {shot_plan['shot_count']} timed shots.", flush=True)
     blender = shutil.which(args.blender)
     if not blender:
         parser.error("Blender was not found. Install Blender and put it on PATH.")
@@ -73,7 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("ffprobe was not found. Install FFmpeg (including ffprobe) and put it on PATH.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     print("[LUNAVIKO 3D] Starting Blender render...", flush=True)
-    result = subprocess.run(build_command(blender, args.idea.strip(), args.output, args.duration, args.characters_json), check=False)
+    result = subprocess.run(build_command(blender, args.idea.strip(), args.output, args.duration,
+                                          args.characters_json, shot_plan_path), check=False)
     if result.returncode:
         print(f"Blender failed with exit code {result.returncode}.", file=sys.stderr)
         return result.returncode
