@@ -161,12 +161,19 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
             manifest_data = json.loads(rights_manifest_path.read_text(encoding="utf-8"))
             rights_entries = manifest_data.get("assets", []) if isinstance(manifest_data, dict) else []
             if not isinstance(rights_entries, list):
-                rights_entries = []
+                rights_entries = [{"name": "asset_rights_manifest.json (malformed)"}]
+                report["warnings"].append("Asset-rights manifest assets must be a list.")
         except (OSError, json.JSONDecodeError):
-            rights_entries = []
+            rights_entries = [{"name": "asset_rights_manifest.json (unreadable)"}]
             report["warnings"].append("Asset-rights manifest could not be read.")
     known_names = {entry.get("name") for entry in rights_entries
                    if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
+    # Generated audio and the reusable 3D character registry are project assets too.
+    for name in ("narration.wav", "background_music.wav", "lunaviko_3d_short.mp4"):
+        if (output_dir / name).is_file():
+            referenced_assets.append(name)
+    if (output_dir / "lunaviko_3d_short.mp4").is_file():
+        referenced_assets.append("roblox_3d/characters.json")
     for asset_name in referenced_assets:
         if asset_name not in known_names:
             rights_entries.append({"name": asset_name})
