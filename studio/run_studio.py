@@ -55,9 +55,9 @@ def run(*command: str, optional: bool = False, track_status: bool = True, stage_
         result = subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent,
                                 check=True, capture_output=True, text=True)
         if result.stdout:
-            print(result.stdout, end="" if result.stdout.endswith("\\n") else "\\n")
+            print(result.stdout, end="" if result.stdout.endswith("\n") else "\n")
         if result.stderr:
-            print(result.stderr, end="" if result.stderr.endswith("\\n") else "\\n", file=sys.stderr)
+            print(result.stderr, end="" if result.stderr.endswith("\n") else "\n", file=sys.stderr)
         if track_status:
             record_stage(step_name, "completed")
         print(f"[LUNAVIKO] Completed: {step_name}", flush=True)
@@ -72,7 +72,7 @@ def run(*command: str, optional: bool = False, track_status: bool = True, stage_
         if optional:
             print(f"[LUNAVIKO] Optional step skipped: {step_name} ({detail})", flush=True)
             return False
-        print(f"[LUNAVIKO] Failed: {step_name} ({type(exc).__name__})", flush=True)
+        print(f"[LUNAVIKO] Failed: {step_name} ({detail})", flush=True)
         raise
 
 
