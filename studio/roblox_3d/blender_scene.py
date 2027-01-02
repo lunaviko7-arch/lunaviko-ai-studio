@@ -353,6 +353,21 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             pivot.keyframe_insert(data_path="rotation_euler", frame=end_frame)
 
 
+def apply_motion_easing():
+    """Use clamped Bezier handles on keyed curves to reduce overshoot between poses."""
+    for datablock in list(bpy.data.objects) + list(bpy.data.cameras) + list(bpy.data.lights) + list(bpy.data.worlds):
+        animation_data = getattr(datablock, "animation_data", None)
+        action = getattr(animation_data, "action", None) if animation_data else None
+        curves = getattr(action, "fcurves", None) if action else None
+        if curves is None:
+            continue  # Blender versions using layered actions keep their native interpolation.
+        for curve in curves:
+            for point in curve.keyframe_points:
+                point.interpolation = "BEZIER"
+                point.handle_left_type = "AUTO_CLAMPED"
+                point.handle_right_type = "AUTO_CLAMPED"
+
+
 def animate_secondary_motion(tuft, end_frame, phase=0):
     """Loop a restrained accessory sway for the duration of the scene."""
     frame = 1 + phase
@@ -642,6 +657,7 @@ def main():
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
                 animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
         print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
+        apply_motion_easing()
     else:
         # Keep template wave/face cues out of story-driven shots so they cannot
         # overwrite dialogue mouth keyframes or intentional character actions.
