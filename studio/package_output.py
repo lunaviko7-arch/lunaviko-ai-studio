@@ -156,8 +156,8 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     }
     rights_manifest_path = output_dir / "asset_rights_manifest.json"
     rights_entries = []
-    if not rights_manifest_path.is_file():
-        rights_entries = [{"name": "asset_rights_manifest.json (missing)"}]
+    manifest_missing = not rights_manifest_path.is_file()
+    if manifest_missing:
         report["warnings"].append("Asset-rights manifest is missing; publication remains blocked.")
     else:
         try:
@@ -180,6 +180,10 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     for asset_name in referenced_assets:
         if asset_name not in known_names:
             rights_entries.append({"name": asset_name})
+    # Report concrete unlisted project assets before the missing-manifest
+    # sentinel so reviewers see the actionable asset first.
+    if manifest_missing:
+        rights_entries.append({"name": "asset_rights_manifest.json (missing)"})
     rights_report = audit_asset_rights(rights_entries)
     report["asset_rights"] = rights_report
     report["assets"]["asset_rights_manifest.json"] = {
