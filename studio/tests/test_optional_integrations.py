@@ -10,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import validate_narration_whisper as whisper
 import render_hyperframes
+import package_output
 
 class WhisperValidationTests(unittest.TestCase):
     def test_unicode_normalization_keeps_non_latin_letters(self):
@@ -45,12 +46,60 @@ class HyperFramesValidationTests(unittest.TestCase):
         self.assertTrue(render_hyperframes.node_version_supported("v22.19.0"))
         self.assertFalse(render_hyperframes.node_version_supported("v20.12.0"))
         self.assertFalse(render_hyperframes.node_version_supported("not-a-version"))
+        self.assertFalse(render_hyperframes.node_version_supported("v22.19.0-rc.1"))
 
     def test_timing_rejects_bool_nan_and_infinity(self):
         self.assertIsNone(render_hyperframes.validate_scene_durations([True], 1))
         self.assertIsNone(render_hyperframes.validate_scene_durations([float("nan")], 1))
         self.assertIsNone(render_hyperframes.validate_scene_durations([float("inf")], 1))
         self.assertEqual(render_hyperframes.validate_scene_durations([2.5], 1), [2.5])
+
+    def test_resolution_and_fps_validation(self):
+        self.assertEqual(render_hyperframes.validate_resolution([720, 1280]), (720, 1280))
+        for value in ([721, 1280], [720, 0], [720.0, 1280], [720]):
+            with self.assertRaises(SystemExit):
+                render_hyperframes.validate_resolution(value)
+        self.assertEqual(render_hyperframes.validate_fps(30), 30)
+        for value in (0, 121, True, 24.0):
+            with self.assertRaises(SystemExit):
+                render_hyperframes.validate_fps(value)
+
+class PackageOptionalArtifactsTests(unittest.TestCase):
+    def test_optional_hyperframes_and_whisper_artifacts_are_packaged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "output"
+            project = out / "hyperframes_project"
+            (project / "assets").mkdir(parents=True)
+            (out / "lunaviko_short.mp4").write_bytes(b"fake")
+            (out / "whisper_validation.json").write_text("{}", encoding="utf-8")
+            (out / "lunaviko_hyperframes.mp4").write_bytes(b"fake-hf")
+            (project / "index.html").write_text("<html/>", encoding="utf-8")
+            (project / "assets" / "scene.png").write_bytes(b"image")
+            story = Path(tmp) / "story.json"
+            story.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+            with patch.object(package_output, "build_media_report", return_value={"assets": {}}):
+                with patch("sys.argv", ["package_output.py", "--output-dir", str(out), "--story", str(story)]):
+                    package_output.main()
+            import zipfile
+            with zipfile.ZipFile(out / "lunaviko_review_package.zip") as archive:
+                names = set(archive.namelist())
+            self.assertIn("whisper_validation.json", names)
+            self.assertIn("lunaviko_hyperframes.mp4", names)
+            self.assertIn("hyperframes_project/index.html", names)
+            self.assertIn("hyperframes_project/assets/scene.png", names)
+
+    def test_media_report_lists_optional_artifact_presence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            for name in ("whisper_validation.json", "lunaviko_hyperframes.mp4"):
+                (out / name).write_bytes(b"x")
+            (out / "hyperframes_project").mkdir()
+            (out / "hyperframes_project" / "index.html").write_text("x")
+            with patch.object(package_output.subprocess, "run", side_effect=FileNotFoundError()):
+                report = package_output.build_media_report(out / "missing.mp4", out)
+            self.assertTrue(report["assets"]["whisper_validation.json"]["present"])
+            self.assertTrue(report["assets"]["lunaviko_hyperframes.mp4"]["present"])
+            self.assertTrue(report["assets"]["hyperframes_project"]["present"])
 
 if __name__ == "__main__":
     unittest.main()
