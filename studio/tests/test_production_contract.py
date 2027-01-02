@@ -78,6 +78,36 @@ class ProductionContractTests(unittest.TestCase):
         self.assertEqual(renderer_plan["shots"][0]["visual_prompt"], "Warm sunset close-up")
         self.assertTrue(renderer_plan["shots"][0]["action_beat"])
 
+    def test_adapts_multiple_timed_dialogue_lines_and_emotions(self):
+        story, characters, plan = inputs()
+        plan["shots"][0]["dialogue_lines"] = [
+            {"text": "Look at this map!", "speaker_id": "Luna", "emotion": "surprised"},
+            {"text": "What does it show?", "speaker_id": "Kai", "emotion": "curious"},
+        ]
+        project = adapt_existing_pipeline(story, characters, plan)
+        self.assertEqual(len(project["scenes"][0]["dialogue"]), 2)
+        self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(project["scenes"][0]["dialogue"][1]["speaker_id"], "StoryFriend")
+        renderer_plan = production_project_to_shot_plan(project)
+        lines = renderer_plan["shots"][0]["dialogue_lines"]
+        self.assertEqual([line["emotion"] for line in lines], ["surprised", "curious"])
+        self.assertEqual(lines[0]["start_seconds"], 0.0)
+        self.assertEqual(lines[0]["end_seconds"], 1.5)
+        self.assertEqual(lines[1]["start_seconds"], 1.5)
+        self.assertEqual(lines[1]["end_seconds"], 3.0)
+
+    def test_rejects_dialogue_outside_scene_timing(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["dialogue"][0]["start_offset_seconds"] = 3.0
+        with self.assertRaisesRegex(ValueError, "start_offset_seconds"):
+            validate_production_project(project)
+
+    def test_rejects_unsupported_dialogue_emotion(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["dialogue"][0]["emotion"] = "telepathy"
+        with self.assertRaisesRegex(ValueError, "emotion is unsupported"):
+            validate_production_project(project)
+
     def test_rejects_unknown_dialogue_speaker(self):
         project = adapt_existing_pipeline(*inputs())
         project["scenes"][0]["dialogue"][0]["speaker_id"] = "unknown"
