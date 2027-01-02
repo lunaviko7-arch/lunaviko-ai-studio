@@ -12,7 +12,7 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Story JSON conversion into timed camera shots, with optional per-scene duration alignment from `narration_timing.json`.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
 - Quality presets: premium 1080 × 1920 at 24 fps (default) and preview 720 × 1280.
-- H.264 MP4 output with ffprobe validation. No upload or publishing.
+- H.264 MP4 output with ffprobe validation. Optional narration/music mux uses FFmpeg; audio presence is checked when narration is supplied. No upload or publishing.
 
 These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
@@ -33,7 +33,7 @@ python studio/generate_3d_short.py --idea "Two friends discover a glowing map" -
 python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json
 
 # Align scene lengths to the generated narration WAV segments
-python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --narration-timing studio/output/narration_timing.json
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --narration-timing studio/output/narration_timing.json --narration-audio studio/output/narration.wav --music-audio studio/output/background_music.wav
 ```
 
 Duration must be between 5 and 30 seconds.
