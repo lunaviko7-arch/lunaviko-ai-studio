@@ -76,16 +76,18 @@ def rank_media_candidates(scene: dict[str, Any], candidates: Iterable[dict[str, 
     return sorted(ranked, key=lambda item: (-item["score"], item["id"]))
 
 
-def search_openverse(query: str, *, page_size: int = 10, timeout: int = 10) -> list[dict[str, Any]]:
+def search_openverse(query: str, *, media_type: str = "audio", page_size: int = 10, timeout: int = 10) -> list[dict[str, Any]]:
     """Search Openverse metadata only. Results remain unapproved candidates."""
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must not be empty")
+    if media_type not in {"audio", "images"}:
+        raise ValueError("media_type must be audio or images")
     if isinstance(page_size, bool) or not 1 <= page_size <= 20:
         raise ValueError("page_size must be between 1 and 20")
     params = urllib.parse.urlencode({"q": query.strip(), "page_size": page_size,
                                      "license_type": "all"})
     request = urllib.request.Request(
-        "https://api.openverse.org/v1/audio/?" + params,
+        f"https://api.openverse.org/v1/{media_type}/?" + params,
         headers={"User-Agent": "LUNAVIKO-AI-Studio/1.0"},
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -93,10 +95,10 @@ def search_openverse(query: str, *, page_size: int = 10, timeout: int = 10) -> l
     results = []
     for item in payload.get("results", []):
         results.append({
-            "id": str(item.get("id", "")), "title": str(item.get("title", "")),
+            "id": str(item.get("id", "")), "title": str(item.get("title", "")), "media_type": media_type,
             "creator": str(item.get("creator", "")), "source_url": str(item.get("foreign_landing_url", "")),
             "media_url": str(item.get("url", "")), "license": str(item.get("license", "")),
-            "license_version": str(item.get("license_version", "")),
+            "license_version": str(item.get("license_version", "")), "license_url": str(item.get("license_url", "")),
             "attribution": str(item.get("attribution", "")),
             "rights_verified": False, "approved_for_use": False,
         })
