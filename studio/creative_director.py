@@ -131,7 +131,7 @@ def build_audio_timeline(events: list[dict[str, Any]], fps: int) -> dict[str, An
             "duration_frames": duration_frames,
             "duration_seconds": frame_to_seconds(duration_frames, fps),
             "asset": event["asset"], "kind": str(event.get("kind") or "foley"),
-            "gain_db": float(event.get("gain_db", 0.0)),
+            "gain_db": float(gain_db),
             "source": str(event.get("source") or "creator"),
             "license": event.get("license"),
             "attribution": event.get("attribution"),
