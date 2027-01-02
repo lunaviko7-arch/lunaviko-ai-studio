@@ -32,14 +32,16 @@ class PipelineTests(unittest.TestCase):
     def test_review_package_includes_optional_blender_render(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            video = folder / "lunaviko_3d_short.mp4"
-            video.write_bytes(b"3d-draft")
-            candidates = [
-                folder / "lunaviko_short.mp4",
-                folder / "lunaviko_3d_short.mp4",
-            ]
-            self.assertIn(video, candidates)
-            self.assertTrue(candidates[1].is_file())
+            (folder / "lunaviko_short.mp4").write_bytes(b"standard-draft")
+            (folder / "lunaviko_3d_short.mp4").write_bytes(b"3d-draft")
+            story = folder / "story.json"
+            story.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+            with patch.object(sys, "argv", [
+                "package_output.py", "--output-dir", str(folder), "--story", str(story)
+            ]):
+                package_output.main()
+            with zipfile.ZipFile(folder / "lunaviko_review_package.zip") as archive:
+                self.assertIn("lunaviko_3d_short.mp4", archive.namelist())
 
     def test_offline_art_varies_between_repeated_story_beats(self):
         first = generate_art.make_scene(0, "LUNAVIKO", "A robot finds a river")
