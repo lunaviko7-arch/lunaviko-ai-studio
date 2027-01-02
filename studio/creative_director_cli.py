@@ -8,7 +8,8 @@ from pathlib import Path
 
 from creative_director import (
     build_audio_timeline, build_editable_timeline, creative_review,
-    generate_tone_sfx, search_openverse, build_environment_keyframes,\n    apply_canon_update,
+    generate_tone_sfx, search_openverse, build_environment_keyframes,
+    apply_canon_update,
 )
 
 
