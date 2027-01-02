@@ -13,14 +13,28 @@ from production_services import (
     apply_continuity_to_story, load_project_state, save_project_state,
     update_state_from_story,
 )
+from roblox_3d.character_identity import enforce_character_identity, validate_character_registry
 
 
-def seed_character_registry(state: dict, registry_path: Path | None = None) -> dict:
+def seed_character_registry(state: dict, registry_path: Path | None = None, *, approve_identity_changes: bool = False) -> dict:
     """Add stable reusable Blender character profiles without replacing existing canon."""
     character_registry = registry_path or ROOT / "roblox_3d" / "characters.json"
     if not character_registry.is_file():
         return state
     registry = json.loads(character_registry.read_text(encoding="utf-8"))
+    current_profiles = validate_character_registry(registry)
+    canonical = {}
+    canonical_roles = {}
+    for role in ("hero", "friend"):
+        profile = registry.get(role, {})
+        if isinstance(profile, dict) and profile.get("id"):
+            record = state.setdefault("characters", {}).get(str(profile["id"]), {})
+            saved = record.get("registry_profile") if isinstance(record, dict) else None
+            if isinstance(saved, dict):
+                canonical_roles[role] = saved
+    if canonical_roles:
+        canonical = {"version": 1, **canonical_roles}
+        enforce_character_identity(canonical, registry, approve_identity_changes=approve_identity_changes)
     for role in ("hero", "friend"):
         profile = registry.get(role, {})
         if not isinstance(profile, dict) or not profile.get("id"):
@@ -38,6 +52,8 @@ def seed_character_registry(state: dict, registry_path: Path | None = None) -> d
             existing.setdefault("outfit", "")
             existing.setdefault("voice_profile", "")
             existing.setdefault("notes", "Stable character registry ID")
+            existing["registry_profile"] = {field: profile[field] for field in
+                                            ("id", "display_name", "body_color", "accent_color", "skin_color")}
         else:
             state["characters"][character_id] = {
                 "name": str(profile.get("display_name") or character_id),
@@ -45,6 +61,8 @@ def seed_character_registry(state: dict, registry_path: Path | None = None) -> d
                 "outfit": "",
                 "voice_profile": "",
                 "notes": "Stable character registry ID; horizontal staging x=" + str(profile.get("x", 0)),
+                "registry_profile": {field: profile[field] for field in
+                                     ("id", "display_name", "body_color", "accent_color", "skin_color")},
             }
     return state
 
@@ -55,11 +73,15 @@ def main() -> int:
     parser.add_argument("--state", type=Path, default=ROOT / "output" / "project_memory.json")
     parser.add_argument("--episode-id", required=False)
     parser.add_argument("--episode-title", default=None)
+    parser.add_argument("--approve-character-changes", action="store_true", help="Approve detected permanent character identity changes.")
     parser.add_argument("--seed-only", action="store_true",
                         help="Seed stable character profiles before generating the next story.")
     args = parser.parse_args()
     state = load_project_state(args.state)
-    seed_character_registry(state)
+    try:
+        seed_character_registry(state, approve_identity_changes=args.approve_character_changes)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.seed_only:
         save_project_state(args.state, state)
         print(f"Seeded stable character canon in {args.state}")
