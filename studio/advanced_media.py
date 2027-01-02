@@ -60,14 +60,14 @@ def build_viseme_events(words: list[dict[str, Any]], *, fps: int, duration_secon
                 stop = end if p_index == len(phonemes) - 1 else cursor + (end - start) * weight / total
                 events.append({"frame": round(cursor * fps), "end_frame": max(round(cursor * fps) + 1, round(stop * fps)),
                                "start_seconds": round(cursor, 6), "end_seconds": round(stop, 6),
-                               "viseme": viseme_for_phoneme(str(phoneme)), "source_word": str(word.get("text", "")),
+                               "viseme": viseme_for_phoneme(str(phoneme)), "source_word": str(word.get("text", "")), "speaker_id": word.get("speaker_id"),
                                "alignment": "estimated_phoneme"})
                 cursor = stop
         else:
             events.append({"frame": round(float(start) * fps), "end_frame": max(round(float(start) * fps) + 1, round(float(end) * fps)),
                            "start_seconds": float(start), "end_seconds": float(end),
                            "viseme": "open" if len(str(word.get("text", ""))) > 2 else "mid",
-                           "source_word": str(word.get("text", "")), "alignment": "word_fallback"})
+                           "source_word": str(word.get("text", "")), "speaker_id": word.get("speaker_id"), "alignment": "word_fallback"})
     return sorted(events, key=lambda item: (item["frame"], item["end_frame"]))
 
 
