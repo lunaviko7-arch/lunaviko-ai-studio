@@ -24,7 +24,7 @@ Install Blender and ensure its executable is on PATH, then run from the reposito
 
     python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12
 
-See [the 3D Shorts notes](roblox_3d/README.md) for requirements and limitations. This is an early proof of workflow: primitive characters and simple gestures only. Multi-shot story adaptation, reusable rigged characters, dialogue, voice, lip-sync, subtitles, and Colab runtime verification are still pending. The existing image-based pipeline remains unchanged.
+See [the 3D Shorts notes](roblox_3d/README.md) for requirements and limitations. This is an early proof of workflow: primitive characters and simple gestures only. Multi-shot story adaptation, reusable rigged characters, dialogue, voice, lip-sync, subtitles, and Colab runtime verification are still pending. The existing image-based pipeline remains unchanged. Use `--blender-3d` with the one-prompt runner to also attempt the Blender render; this stage is optional and records a skip if Blender is unavailable. When narration/music files exist, the 3D launcher muxes them into the Blender MP4 and validates the audio stream.
 
 ## Run in Google Colab (AI mode)
 
@@ -76,6 +76,12 @@ python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --whisper-
 
 # Optional HyperFrames scene-card renderer (audio is muxed into the alternate output)
 python studio/run_studio.py --idea "A tiny robot helps a lost kitten" --renderer hyperframes
+
+# Also run the experimental Blender 3D Shorts renderer (preview quality)
+python studio/run_studio.py --idea "Two friends discover a glowing map" --blender-3d
+
+# Premium 1080x1920 Blender render (higher compute requirement)
+python studio/run_studio.py --idea "Two friends discover a glowing map" --blender-3d --3d-quality premium
 ```
 
 Edge TTS is network-dependent and falls back to offline eSpeak if it fails. Whisper runs locally after its model is available; use `--whisper-language auto` for language detection. HyperFrames is pinned to CLI 0.10.85 by default (override deliberately with `LUNAVIKO_HYPERFRAMES_VERSION`). It requires Node.js 22.19+, FFmpeg, FFprobe, and a working Chrome/Chromium environment; its `doctor --json` preflight must report `renderReady=true`. The HyperFrames scene-card render is produced first, then available narration and background music are mixed into its MP4 with FFmpeg. The final file is checked for expected dimensions, duration, audio presence, and full-file decode; the standard FFmpeg render remains the default deliverable. The optional dependencies are kept separate from the core and AI requirements; compatibility with every AI dependency combination has not yet been runtime-tested.
@@ -115,6 +121,7 @@ The pipeline writes files under `studio/output/`:
 - `pipeline_status.json` — per-stage status report, including skipped optional steps and animation fallback information.
 - `media_validation.json` — FFmpeg metadata checks plus a full-file decode check, audio-stream presence, and optional asset checks including Whisper and HyperFrames outputs; these are technical checks, not a visual or listening-quality assessment.
 - `whisper_validation.json` — optional local transcription comparison report.
+- `lunaviko_3d_short.mp4` — optional Blender 3D draft; narration and background music are muxed when available.
 - `lunaviko_hyperframes.mp4` and `hyperframes_project/` — optional HyperFrames scene-card render with available narration/music muxed into the MP4, plus its source project.
 
 Narration is generated offline with eSpeak NG when available. If it cannot be installed or run, the pipeline can continue without narration. Ambient music is synthesized locally; it is not an AI music-generation model. The renderer mixes available narration and music into the MP4.
