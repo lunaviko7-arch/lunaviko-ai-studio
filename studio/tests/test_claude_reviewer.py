@@ -105,14 +105,22 @@ class ClaudeReviewerSafetyTests(unittest.TestCase):
                 reviewer.safe_output_path(unsafe)
 
     def test_invalid_output_is_rejected_before_api_key_check(self):
+        from contextlib import ExitStack
         from unittest.mock import patch
         import sys
 
-        with patch.object(sys, "argv", [str(SCRIPT), "--files", "README.md",
-                                        "--output", "README.md"]), \\
-             patch.dict("os.environ", {"ANTHROPIC_API_KEY": "not-a-real-key"}), \\
-             patch.object(reviewer.urllib.request, "urlopen",
-                          side_effect=AssertionError("network must not be called")):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                sys, "argv",
+                [str(SCRIPT), "--files", "README.md", "--output", "README.md"],
+            ))
+            stack.enter_context(patch.dict(
+                "os.environ", {"ANTHROPIC_API_KEY": "not-a-real-key"}
+            ))
+            stack.enter_context(patch.object(
+                reviewer.urllib.request, "urlopen",
+                side_effect=AssertionError("network must not be called"),
+            ))
             self.assertEqual(reviewer.main(), 2)
 
 
