@@ -16,7 +16,7 @@ CAMERA_PRESETS = (
     {"id": "hero_close", "framing": "hero close-up", "angle": "slightly low", "movement": "slow push-in", "focus": "hero"},
     {"id": "friend_close", "framing": "friend close-up", "angle": "eye-level", "movement": "subtle drift", "focus": "friend"},
     {"id": "over_shoulder", "framing": "over-the-shoulder medium shot", "angle": "eye-level", "movement": "short lateral slide", "focus": "both"},
-    {"id": "detail", "framing": "expressive detail close-up", "angle": "slightly high", "movement": "gentle push-in", "focus": "hero"},
+    {"id": "detail", "framing": "expressive detail close-up", "angle": "slightly high", "movement": "gentle push-in", "focus": "hero"},\n    {"id": "tracking", "framing": "moving medium shot", "angle": "eye-level", "movement": "tracking follow", "focus": "action"},
 )
 
 def _positive_number(value: Any, label: str) -> float:
@@ -44,7 +44,7 @@ def build_shot_plan(story: dict[str, Any]) -> dict[str, Any]:
         preset = CAMERA_PRESETS[(index - 1) % len(CAMERA_PRESETS)]
         camera_direction = str(scene.get("camera_direction") or "").strip()
         camera_text = camera_direction.lower()
-        if "wide" in camera_text or "establish" in camera_text:
+        if "track" in camera_text or "follow" in camera_text:\n            preset = CAMERA_PRESETS[5]\n        elif "wide" in camera_text or "establish" in camera_text:
             preset = CAMERA_PRESETS[0]
         elif "over-the-shoulder" in camera_text or "over the shoulder" in camera_text:
             preset = CAMERA_PRESETS[3]
