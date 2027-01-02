@@ -9,12 +9,12 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Golden-hour sunlight, broad soft fill, warm rim light and AgX color grading.
 - Tracking camera with a target-follow constraint, shot-scoped lateral camera movement, camera cuts and depth-of-field lens blur.
 - Reusable character root, shoulder and hip pivots; walk/run gait cycles, pointing and reaction gestures can be driven by story motion fields, with optional `motion_target` values (`hero`, `friend`, or `both`) to direct an action to one character.\n- Facial expression cues (blinks and brows), speaker-targeted narration mouth cues, plus secondary hair/accessory sway.
-- Story JSON conversion into timed camera shots.
+- Story JSON conversion into timed camera shots, with optional per-scene duration alignment from `narration_timing.json`.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
 - Quality presets: premium 1080 × 1920 at 24 fps (default) and preview 720 × 1280.
 - H.264 MP4 output with ffprobe validation. No upload or publishing.
 
-These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
+These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
 ## Requirements
 
@@ -31,6 +31,9 @@ python studio/generate_3d_short.py --idea "Two friends discover a glowing map" -
 
 # Use a generated story to drive shot timing and camera cuts
 python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json
+
+# Align scene lengths to the generated narration WAV segments
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --narration-timing studio/output/narration_timing.json
 ```
 
 Duration must be between 5 and 30 seconds.
@@ -39,7 +42,7 @@ Duration must be between 5 and 30 seconds.
 
 1. Replace primitive-only characters with reusable rigged character assets.
 2. Convert story action beats into character-specific choreography and scene changes.
-3. Add dialogue timing, voice tracks, subtitles and phoneme-based lip-sync.
+3. Add audio-waveform/phoneme-based lip-sync and tighter audio-to-scene integration.
 4. Render and review on the target Colab runtime; adjust premium sample settings to its GPU/VRAM budget.
 
 Use only original or properly licensed models, textures, voices, music and other assets.
