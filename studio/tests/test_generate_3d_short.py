@@ -43,6 +43,57 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             "--characters-json", str(profiles.resolve()),
         ])
 
+    def test_build_command_passes_story_shot_plan_when_provided(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "draft.mp4"
+            profiles = Path(tmp) / "characters.json"
+            plan = Path(tmp) / "plan.json"
+            command = generate_3d_short.build_command("/usr/bin/blender", "Story", output, 10, profiles, plan)
+        self.assertEqual(command[-2:], ["--shot-plan", str(plan.resolve())])
+
+    def test_main_converts_story_json_and_passes_plan_to_blender(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "draft.mp4"
+            story_path = root / "story.json"
+            story_path.write_text(json.dumps({
+                "title": "A tiny adventure",
+                "idea": "Two friends find a key",
+                "scene_duration_seconds": 2,
+                "scenes": [
+                    {"caption": "A key glows."},
+                    {"caption": "Luna reaches for it.", "camera_direction": "hero close-up"},
+                    {"caption": "Kai points ahead.", "camera_direction": "friend close-up"},
+                ],
+            }), encoding="utf-8")
+            seen_command = []
+            def fake_run(command, check=False, **kwargs):
+                if "-show_entries" in command:
+                    metadata = {
+                        "format": {"duration": "6.0"},
+                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+                    }
+                    return type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
+                seen_command.extend(command)
+                output.write_bytes(b"mock-mp4")
+                return type("Result", (), {"returncode": 0})()
+            with (
+                patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"),
+                patch.object(generate_3d_short.subprocess, "run", side_effect=fake_run),
+            ):
+                result = generate_3d_short.main([
+                    "--idea", "Two friends find a key",
+                    "--story-json", str(story_path),
+                    "--output", str(output),
+                ])
+            self.assertEqual(result, 0)
+            self.assertIn("--shot-plan", seen_command)
+            plan_path = output.with_suffix(".shot_plan.json")
+            self.assertTrue(plan_path.is_file())
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            self.assertEqual(plan["shot_count"], 3)
+            self.assertEqual(plan["total_duration_seconds"], 6.0)
+
     def test_main_reports_success_only_after_nonempty_mp4_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "draft.mp4"
