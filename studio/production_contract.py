@@ -208,8 +208,8 @@ def adapt_existing_pipeline(
                 dialogue.append({
                     "text": _text(line.get("text"), f"shot_plan.shots[{index}].dialogue_lines[{line_index}].text"),
                     "speaker_id": mapped_speaker,
-                    "start_offset_seconds": line.get("start_offset_seconds", float(duration) * line_index / max(1, len(raw_lines))),
-                    "duration_seconds": line.get("duration_seconds", float(duration) / max(1, len(raw_lines))),
+                    "start_offset_seconds": line.get("start_offset_seconds", float(line.get("start_seconds", start)) - float(start) if line.get("start_seconds") is not None else float(duration) * line_index / max(1, len(raw_lines))),
+                    "duration_seconds": line.get("duration_seconds", float(line.get("end_seconds")) - float(line.get("start_seconds")) if line.get("end_seconds") is not None and line.get("start_seconds") is not None else float(duration) / max(1, len(raw_lines))),
                     "emotion": line.get("emotion", "neutral"),
                 })
         else:
