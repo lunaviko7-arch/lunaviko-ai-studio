@@ -103,7 +103,7 @@ def validate_production_project(project: dict) -> dict:
         if not isinstance(action, dict):
             raise ValueError(f"scenes[{index}].action must be an object.")
         preset = action.get("preset", "gentle_idle")
-        if preset not in ANIMATION_PRESETS:
+        if not isinstance(preset, str) or preset not in ANIMATION_PRESETS:
             raise ValueError(f"scenes[{index}].action.preset is unsupported: {preset}")
         dialogue = _items(scene.get("dialogue", []), f"scenes[{index}].dialogue")
         for d_index, line in enumerate(dialogue):
