@@ -117,6 +117,13 @@ class CreatorBusinessPlusTests(unittest.TestCase):
         self.assertIn(html.escape("<script>alert(1)</script>"), document)
         self.assertIn("No account connection", document)
 
+    def test_monetization_readiness_rejects_non_finite_metrics(self):
+        policy = {"thresholds": {"subscribers": 1, "public_uploads_90d": 1,
+                   "watch_hours_365d": 1, "shorts_views_90d": 1}}
+        with self.assertRaises(ValueError):
+            monetization_readiness(policy, subscribers=1, public_watch_hours_365d=float("nan"),
+                shorts_views_90d=1, public_uploads_90d=1, country="IN")
+
 
 if __name__ == "__main__":
     unittest.main()
