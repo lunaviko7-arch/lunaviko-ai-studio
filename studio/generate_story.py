@@ -66,6 +66,7 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
         "And so their journey ended, with another adventure waiting in the future.",
     ]
     captions = short_captions if story_length == "short" else long_captions
+    scene_duration_seconds = 4 if story_length == "short" else 11
     scenes = []
     scene_motion = ("scene_push_in", "scene_pan_left", "scene_orbit_soft",
                     "scene_pull_back", "scene_pan_right")
@@ -92,7 +93,7 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
         "story_length": story_length,
         "video_format": video_format,
         "fps": 24,
-        "scene_duration_seconds": 4 if story_length == "short" else 6,
+        "scene_duration_seconds": scene_duration_seconds,
         "resolution": resolution,
         "scenes": scenes
     }
