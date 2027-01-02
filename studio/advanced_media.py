@@ -140,7 +140,7 @@ def inspect_media(video: str | Path, *, ffmpeg: str = "ffmpeg", ffprobe: str = "
                            "-an", "-f", "null", "-"], capture_output=True, text=True, timeout=180, check=False)
     details = scan.stderr
     report["checks"]["visual_anomalies"] = {
-        "status": "warning" if ("black_start:" in details or "freeze_start:" in details) else "passed",
+        "status": "failed" if scan.returncode else ("warning" if ("black_start:" in details or "freeze_start:" in details) else "passed"),
         "black_events": len(re.findall(r"black_start:", details)),
         "freeze_events": len(re.findall(r"freeze_start:", details)),
     }
@@ -153,7 +153,7 @@ def inspect_media(video: str | Path, *, ffmpeg: str = "ffmpeg", ffprobe: str = "
         mean_db = float(mean.group(1)) if mean else None
         peak_db = float(peak.group(1)) if peak else None
         report["checks"]["audio_levels"] = {
-            "status": "warning" if peak_db is not None and peak_db >= -0.1 else "passed",
+            "status": "warning" if (mean_db is None or mean_db < -55 or (peak_db is not None and peak_db >= -0.1)) else "passed",
             "mean_volume_db": mean_db, "peak_volume_db": peak_db,
         }
     if subtitles is not None:
