@@ -21,26 +21,46 @@ DEFAULT_MOTION_ADAPTER = "guoyww/animatediff-motion-adapter-v1-5-2"
 
 
 def save_clip(frames, destination: Path, fps: int, size: tuple[int, int]) -> None:
+    """Write a complete animation clip before replacing any previous good clip."""
     if not frames:
         raise ValueError("Animation model returned no frames.")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    writer = imageio.get_writer(
-        str(destination), fps=fps, codec="libx264", quality=8,
-        macro_block_size=1, ffmpeg_log_level="error"
-    )
+    temporary = destination.with_name(destination.stem + "_generating" + destination.suffix)
+    temporary.unlink(missing_ok=True)
+    writer = None
     try:
+        writer = imageio.get_writer(
+            str(temporary), fps=fps, codec="libx264", quality=8,
+            macro_block_size=1, ffmpeg_log_level="error"
+        )
         for frame in frames:
             if isinstance(frame, Image.Image):
                 image = frame.convert("RGB")
             else:
                 image = Image.fromarray(frame).convert("RGB")
-            # Keep portrait 9:16 framing. The video renderer performs final sizing.
             image = image.resize(size, Image.Resampling.LANCZOS)
             writer.append_data(__import__("numpy").asarray(image, dtype="uint8"))
-    finally:
         writer.close()
-    if not destination.is_file() or destination.stat().st_size == 0:
-        raise RuntimeError("Animation clip could not be written or is empty.")
+        writer = None
+        if not temporary.is_file() or temporary.stat().st_size == 0:
+            raise RuntimeError("Animation clip could not be written or is empty.")
+        # Validate that the encoded file can be opened and contains at least one frame.
+        reader = imageio.get_reader(str(temporary))
+        try:
+            next(iter(reader))
+        except StopIteration:
+            raise RuntimeError("Animation encoder produced a clip with no readable frames.")
+        finally:
+            reader.close()
+        temporary.replace(destination)
+    except BaseException:
+        if writer is not None:
+            try:
+                writer.close()
+            except Exception:
+                pass
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def build_prompt(story: dict, scene: dict) -> str:
