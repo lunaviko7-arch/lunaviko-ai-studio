@@ -82,6 +82,32 @@ class StoryToShotPlanTests(unittest.TestCase):
         plan = build_shot_plan(story)
         self.assertEqual([shot["duration_seconds"] for shot in plan["shots"]], [2.0, 2.0])
 
+    def test_timed_multi_line_dialogue_is_preserved(self):
+        plan = build_shot_plan({"scene_duration_seconds": 4, "scenes": [{
+            "caption": "Luna and Kai talk",
+            "dialogue_lines": [
+                {"text": "Look!", "speaker_id": "Luna", "start_offset_seconds": 0.5,
+                 "duration_seconds": 1.0, "emotion": "surprised"},
+                {"text": "What is it?", "speaker_id": "Kai", "start_offset_seconds": 2.0,
+                 "duration_seconds": 1.5, "emotion": "curious"},
+            ],
+        }]})
+        lines = plan["shots"][0]["dialogue_lines"]
+        self.assertEqual(lines[0]["start_seconds"], 0.5)
+        self.assertEqual(lines[0]["end_seconds"], 1.5)
+        self.assertEqual(lines[1]["start_seconds"], 2.0)
+        self.assertEqual(lines[1]["end_seconds"], 3.5)
+        self.assertEqual([line["speaker_id"] for line in lines], ["Luna", "Kai"])
+
+    def test_multi_line_dialogue_defaults_are_evenly_distributed(self):
+        plan = build_shot_plan({"scene_duration_seconds": 4, "scenes": [{
+            "caption": "Two lines",
+            "dialogue_lines": [{"text": "First"}, {"text": "Second"}],
+        }]})
+        lines = plan["shots"][0]["dialogue_lines"]
+        self.assertEqual([(line["start_seconds"], line["end_seconds"]) for line in lines],
+                         [(0.0, 2.0), (2.0, 4.0)])
+
     def test_motion_presets_are_inferred_from_character_motion(self):
         for phrase, expected in (("walks toward the map", "walk"), ("runs away", "run"),
                                  ("points at the glowing door", "point"), ("reacts in surprise", "react")):
