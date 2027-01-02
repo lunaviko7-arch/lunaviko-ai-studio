@@ -41,6 +41,34 @@ class WhisperValidationTests(unittest.TestCase):
             self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["text"], "தமிழ்")
             self.assertEqual(list(out.iterdir()), [target])
 
+class HyperFramesAudioTests(unittest.TestCase):
+    def test_audio_mux_mixes_narration_and_music_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video, output = root / 'silent.mp4', root / 'final.mp4'
+            narration, music = root / 'narration.wav', root / 'background_music.wav'
+            for path in (video, narration, music): path.write_bytes(b'input')
+            calls = []
+            def fake_run(command, **kwargs):
+                calls.append(command)
+                Path(command[-1]).write_bytes(b'muxed')
+                return SimpleNamespace(returncode=0)
+            with patch.object(render_hyperframes.subprocess, 'run', side_effect=fake_run):
+                render_hyperframes.mux_audio(video, output, 'ffmpeg', narration, music)
+            self.assertEqual(output.read_bytes(), b'muxed')
+            self.assertIn('amix=inputs=2', calls[0])
+            self.assertIn('-shortest', calls[0])
+            self.assertFalse((root / 'final.audio.tmp.mp4').exists())
+
+    def test_audio_mux_rejects_missing_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / 'silent.mp4'
+            video.write_bytes(b'input')
+            with self.assertRaisesRegex(RuntimeError, 'No narration or music'):
+                render_hyperframes.mux_audio(video, root / 'final.mp4', 'ffmpeg',
+                    root / 'missing.wav', root / 'missing-music.wav')
+
 class HyperFramesValidationTests(unittest.TestCase):
     def test_node_prerelease_and_minimum_version_parser(self):
         self.assertTrue(render_hyperframes.node_version_supported("v22.19.0"))
