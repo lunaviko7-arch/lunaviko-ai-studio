@@ -202,6 +202,9 @@ def audit_asset_rights(assets: list[dict[str, Any]]) -> dict[str, Any]:
         if asset.get("commercial_use") is not True:
             issues.append({"index": index, "name": asset["name"],
                            "reason": "Commercial-use permission is not explicitly confirmed."})
+        elif any(token in asset["license"].casefold() for token in ("non-commercial", "noncommercial", "cc by-nc", "cc-by-nc")):
+            issues.append({"index": index, "name": asset["name"],
+                           "reason": "The stated licence appears non-commercial but commercial use is marked true."})
         attribution_required = asset.get("attribution_required")
         if not isinstance(attribution_required, bool):
             issues.append({"index": index, "name": asset["name"],
@@ -226,30 +229,6 @@ def apply_continuity_to_story(story: dict[str, Any], state: dict[str, Any],
         raise ValueError("story must contain a scenes list.")
     brief = continuity_brief(state, max_episodes=max_episodes)
     story["continuity_context"] = brief
-    characters = brief.get("characters", {})
-    character_notes = []
-    for character_id, profile in characters.items():
-        if isinstance(profile, dict):
-            detail = ", ".join(str(profile.get(key, "")).strip()
-                               for key in ("name", "appearance", "outfit", "voice_profile")
-                               if str(profile.get(key, "")).strip())
-            if detail:
-                character_notes.append(f"{character_id}: {detail}")
-    canon = []
-    if character_notes:
-        canon.append("Keep these established characters consistent: " + "; ".join(character_notes))
-    if brief.get("open_threads"):
-        canon.append("Respect these unresolved story threads: " + "; ".join(map(str, brief["open_threads"])))
-    if brief.get("events"):
-        canon.append("Previously established events: " + "; ".join(map(str, brief["events"])))
-    if brief.get("relationships"):
-        canon.append("Established relationships: " + "; ".join(map(str, brief["relationships"])))
-    if brief.get("locations"):
-        canon.append("Established locations: " + "; ".join(map(str, brief["locations"])))
-    if brief.get("recent_episodes"):
-        canon.append("Recent episode summaries: " + "; ".join(
-            str(item.get("summary", "")) for item in brief["recent_episodes"] if isinstance(item, dict)
-        ))
     # Keep continuity as structured metadata. Appending the full canon to every
     # image prompt crowds out scene composition in short-context image encoders.
     story["continuity_context"] = brief
