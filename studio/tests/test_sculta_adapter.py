@@ -81,6 +81,17 @@ class ScultaAdapterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sculta_adapter.run_sculta_asset(source, root / "out", unit="yards")
 
+    def test_npx_uses_official_wasm_package_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = sculta_adapter.build_eval_command(
+                "/usr/bin/npx", root / "asset.sculta",
+                root / "asset.glb", root / "asset.png")
+        self.assertEqual(command[:4], ["/usr/bin/npx", "-y", "sculta-3d", "eval"])
+        self.assertIn("--strict", command)
+        self.assertIn("--critique", command)
+        self.assertIn("--render", command)
+
     def test_mcp_config_is_scoped_to_project_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = sculta_adapter.build_mcp_config(tmp)
