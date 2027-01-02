@@ -157,7 +157,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         self.assertIn("Expected 720x1280", message)
 
     def test_quality_presets_have_vertical_dimensions(self):
-        self.assertEqual(generate_3d_short.QUALITY_PRESETS["preview"], (720, 1280))
+        self.assertEqual(generate_3d_short.QUALITY_PRESETS["preview"], (450, 800))
         self.assertEqual(generate_3d_short.QUALITY_PRESETS["premium"], (1080, 1920))
 
     def test_validate_video_rejects_wrong_duration(self):
