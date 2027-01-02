@@ -12,9 +12,9 @@ Sculta is not a replacement for Blender and is not the preferred tool for organi
 
 ## 1. Install Sculta separately
 
-Install the official Sculta CLI using the installation instructions in the official repository. Keep its executable on PATH, or set SCULTA_CLI to the full executable path.
+The easiest Colab-friendly option is Node.js 18+ with the official npm/WASM runner. The adapter automatically uses `npx -y sculta-3d` when the native `sculta` executable is not on PATH. Alternatively, install the native CLI using the instructions in the official repository, keep it on PATH, or set SCULTA_CLI to its executable path.
 
-The Python adapter does not install packages, download binaries, or change the machine. If Sculta is missing, the optional asset-generation command exits with a clear message; the existing Blender workflow is unchanged.
+The Python adapter does not install packages or silently download binaries. The first npx invocation may fetch the official npm package through npm. If neither the native CLI nor npx is available, the optional asset-generation command exits with a clear message; the existing Blender workflow is unchanged.
 
 ## 2. Generate a checked asset
 
