@@ -125,3 +125,20 @@ See the repository-root [ROADMAP.md](../ROADMAP.md) for the six-stage progress t
 - `studio/prepare_publish.py` — review-only thumbnail and metadata drafts.
 - `studio/package_output.py` — ZIP review package.
 - `studio/run_studio.py` — one-prompt pipeline orchestration.\n- `studio/discover_trends.py` — public trend signal collection for India.
+
+## Original story inspiration and visual styles
+
+Use a short, high-level premise as a creative seed without recreating the source work. The AI story writer is instructed to invent new characters, setting, world rules, relationships, conflicts, scene sequence, dialogue, visual motifs, and ending. Do not paste manhwa chapters, panels, dialogue, or character descriptions, and do not request a copy of a named creator's or franchise's distinctive style. Only use reference material you have the right to use.
+
+Example:
+
+```bash
+python studio/run_studio.py \
+  --idea "A quiet apprentice discovers a city that appears only during rain" \
+  --reference-premise "A lonely student discovers a hidden world" \
+  --visual-style anime_inspired --format shorts --length short --ai
+```
+
+Available broad visual treatments: `cinematic_3d`, `anime_inspired`, `manhwa_panel` (original webcomic-like composition, not copied artwork), `comic_ink`, `watercolor`, `stop_motion`, `claymation`, `pixel_art`, `paper_cutout`, `storybook_2d`, and `realistic_cinematic`.
+
+The `--format` option selects vertical Shorts or horizontal landscape output; `--length` selects a short or longer story. AI mode uses the local story model to generate the new story. The offline template mode records the premise/style and supplies styled scene prompts, but is a deterministic fallback rather than a full story-rewriting model. Visual style labels are broad visual categories; they do not guarantee every scene will render perfectly consistently.
