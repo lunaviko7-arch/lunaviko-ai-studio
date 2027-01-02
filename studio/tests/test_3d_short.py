@@ -24,6 +24,10 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("--quality", command)
         self.assertIn("premium", command)
 
+    def test_narration_timing_option_requires_story_json(self):
+        with self.assertRaises(SystemExit):
+            generate_3d_short.main(["--idea", "A short story", "--narration-timing", "timing.json"])
+
     def test_blender_scene_script_is_syntax_valid_without_bpy(self):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
         compile(source, "blender_scene.py", "exec")
