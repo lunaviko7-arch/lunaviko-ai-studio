@@ -225,6 +225,27 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["probe"]["status"], "failed")
             self.assertTrue(any("missing or empty" in warning for warning in report["warnings"]))
 
+    def test_media_report_blocks_when_asset_rights_manifest_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "sample.mp4"
+            video.write_bytes(b"mock-video")
+            details = (
+                "Duration: 00:00:02.50, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 720x1280\\n"
+                "Stream #0:1: Audio: aac, 44100 Hz, stereo"
+            )
+            probe_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            decode_result = type("DecodeResult", (), {"returncode": 0})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", side_effect=[probe_result, decode_result]),
+            ):
+                report = package_output.build_media_report(video, folder)
+            self.assertFalse(report["asset_rights"]["publish_allowed"])
+            self.assertEqual(report["review_status"], "needs_manual_review")
+            self.assertTrue(any("manifest is missing" in warning for warning in report["warnings"]))
+
     def test_media_report_flags_missing_audio_for_manual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
