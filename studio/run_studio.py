@@ -147,7 +147,8 @@ def main() -> None:
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
         "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
-        "pipeline_status.json", "whisper_validation.json", "lunaviko_hyperframes.mp4",
+        "pipeline_status.json", "whisper_validation.json", "creative_review.json",
+        "lunaviko_hyperframes.mp4",
     ):
         path = OUTPUT / name
         if path.is_file():
