@@ -23,13 +23,18 @@ class ScultaAssetResult:
     command: tuple[str, ...]
 
 def find_sculta(binary: str | None = None) -> str | None:
-    """Return an installed Sculta CLI path without downloading anything."""
-    return shutil.which(binary or os.environ.get("SCULTA_CLI", "sculta"))
+    """Prefer the native CLI; fall back to the official Node.js/WASM launcher."""
+    configured = binary or os.environ.get("SCULTA_CLI")
+    if configured:
+        return shutil.which(configured) or (configured if Path(configured).is_file() else None)
+    return shutil.which("sculta") or shutil.which("npx")
 
 def build_eval_command(executable: str, script_path: Path, model_path: Path,
                        preview_path: Path, unit: str = "mm") -> list[str]:
-    """Build a strict, inspectable Sculta evaluation command."""
-    return [executable, "eval", "--strict", "--critique", "--unit", unit,
+    """Build a strict Sculta eval command for native CLI or official npm/WASM."""
+    prefix = ([executable, "-y", "sculta-3d"] if Path(executable).name in {"npx", "npx.cmd"}
+              else [executable])
+    return [*prefix, "eval", "--strict", "--critique", "--unit", unit,
             "--json", "--out", str(model_path.resolve()),
             "--render", str(preview_path.resolve()), "--view", "iso",
             str(script_path.resolve())]
@@ -51,9 +56,9 @@ def run_sculta_asset(script_path: str | Path, output_dir: str | Path, *,
     executable = find_sculta(binary)
     if not executable:
         raise FileNotFoundError(
-            "Sculta CLI was not found. Install it from the official project "
-            f"({SCULTA_PROJECT_URL}) and ensure 'sculta' is on PATH, or set "
-            "SCULTA_CLI to its executable path. Existing Blender rendering is unaffected."
+            "Sculta CLI and npx were not found. Install Node.js 18+ for the "
+            "official zero-install npm/WASM runner, or install the native CLI "
+            f"from {SCULTA_PROJECT_URL}. Existing Blender rendering is unaffected."
         )
     destination.mkdir(parents=True, exist_ok=True)
     stem = script.stem
