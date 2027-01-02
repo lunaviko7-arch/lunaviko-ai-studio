@@ -198,6 +198,66 @@ class AIGenerationUnitTests(unittest.TestCase):
                         {"scene_durations": [invalid]}
                     )
 
+    def test_atomic_animation_clip_preserves_previous_output_on_writer_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "scene1.mp4"
+            destination.write_bytes(b"previous-good-clip")
+            temporary = destination.with_name("scene1_generating.mp4")
+
+            class BrokenWriter:
+                def append_data(self, frame):
+                    temporary.write_bytes(b"partial-clip")
+                    raise OSError("simulated animation writer failure")
+
+                def close(self):
+                    pass
+
+            with unittest.mock.patch.object(
+                generate_ai_animation.imageio, "get_writer", return_value=BrokenWriter()
+            ):
+                with self.assertRaisesRegex(OSError, "writer failure"):
+                    generate_ai_animation.save_clip(
+                        [generate_ai_art.Image.new("RGB", (8, 8), "red")],
+                        destination, 8, (8, 8)
+                    )
+            self.assertEqual(destination.read_bytes(), b"previous-good-clip")
+            self.assertFalse(temporary.exists())
+
+    def test_atomic_animation_clip_replaces_target_only_after_valid_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "scene1.mp4"
+            destination.write_bytes(b"previous-clip")
+            temporary = destination.with_name("scene1_generating.mp4")
+
+            class FakeWriter:
+                def append_data(self, frame):
+                    temporary.write_bytes(b"encoded-clip")
+
+                def close(self):
+                    pass
+
+            class FakeReader:
+                def __iter__(self):
+                    return iter([[[0, 0, 0]]])
+
+                def close(self):
+                    pass
+
+            with (
+                unittest.mock.patch.object(
+                    generate_ai_animation.imageio, "get_writer", return_value=FakeWriter()
+                ),
+                unittest.mock.patch.object(
+                    generate_ai_animation.imageio, "get_reader", return_value=FakeReader()
+                ),
+            ):
+                generate_ai_animation.save_clip(
+                    [generate_ai_art.Image.new("RGB", (8, 8), "blue")],
+                    destination, 8, (8, 8)
+                )
+            self.assertEqual(destination.read_bytes(), b"encoded-clip")
+            self.assertFalse(temporary.exists())
+
     def test_save_clip_rejects_empty_animation_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "empty.mp4"
