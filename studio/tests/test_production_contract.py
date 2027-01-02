@@ -1,0 +1,82 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from production_contract import (
+    adapt_existing_pipeline,
+    validate_production_project,
+    write_production_project,
+)
+
+
+def inputs():
+    story = {"title": "The Glowing Map", "video_format": "shorts"}
+    characters = {
+        "hero": {"id": "LunaHero", "display_name": "Luna", "body_color": [0.1, 0.2, 0.3]},
+        "friend": {"id": "StoryFriend", "display_name": "Kai", "body_color": [0.3, 0.2, 0.1]},
+    }
+    shot_plan = {
+        "title": "The Glowing Map",
+        "video_format": "shorts",
+        "fps": 24,
+        "shots": [
+            {
+                "shot_id": "shot_001", "start_seconds": 0, "duration_seconds": 3,
+                "caption": "Luna finds a map.", "dialogue_text": "Look at this map!",
+                "speaker_id": "LunaHero", "motion_target": "hero",
+                "camera": {"id": "wide"}, "motion_preset": "react",
+            },
+            {
+                "shot_id": "shot_002", "start_seconds": 3, "duration_seconds": 4,
+                "caption": "Kai joins Luna.", "dialogue_text": "Let's explore!",
+                "speaker_id": "StoryFriend", "motion_target": "both",
+                "camera": {"id": "tracking"}, "motion_preset": "walk",
+            },
+        ],
+    }
+    return story, characters, shot_plan
+
+
+class ProductionContractTests(unittest.TestCase):
+    def test_adapts_existing_pipeline_and_validates_references(self):
+        project = adapt_existing_pipeline(*inputs())
+        summary = validate_production_project(project)
+        self.assertEqual(summary["characters"], 2)
+        self.assertEqual(summary["scenes"], 2)
+        self.assertEqual(summary["duration_seconds"], 7)
+        self.assertEqual(project["scenes"][0]["character_ids"], ["LunaHero"])
+        self.assertEqual(project["scenes"][1]["character_ids"], ["LunaHero", "StoryFriend"])
+        self.assertEqual(project["scenes"][0]["dialogue"][0]["speaker_id"], "LunaHero")
+
+    def test_rejects_unknown_dialogue_speaker(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["dialogue"][0]["speaker_id"] = "unknown"
+        with self.assertRaisesRegex(ValueError, "unknown speaker"):
+            validate_production_project(project)
+
+    def test_rejects_unknown_environment(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["environment_id"] = "missing"
+        with self.assertRaisesRegex(ValueError, "unknown environment"):
+            validate_production_project(project)
+
+    def test_rejects_non_finite_duration(self):
+        project = adapt_existing_pipeline(*inputs())
+        project["scenes"][0]["duration_seconds"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "positive and finite"):
+            validate_production_project(project)
+
+    def test_writes_validated_project_atomically(self):
+        project = adapt_existing_pipeline(*inputs())
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "nested" / "project.json"
+            write_production_project(project, target)
+            self.assertTrue(target.is_file())
+            self.assertFalse(target.with_suffix(".json.tmp").exists())
+            self.assertEqual(validate_production_project(__import__("json").loads(target.read_text()))["shots"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
