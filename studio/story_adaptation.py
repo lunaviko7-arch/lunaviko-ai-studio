@@ -12,6 +12,7 @@ import re
 VISUAL_STYLES = {
     "cinematic_3d": "polished cinematic 3D animation, expressive forms, dimensional lighting",
     "anime_inspired": "original anime-inspired animation, expressive faces, dynamic framing",
+    "anime_action": "original high-intensity anime action animation, bold perspective, expressive character acting, sharp cel-shaded forms, dramatic rim lighting, kinetic speed-line accents, selective impact-frame timing and crisp cinematic composition",
     "manhwa_panel": "original webcomic-inspired cinematic panel composition, dramatic light and vertical storytelling",
     "comic_ink": "original inked comic-book illustration, confident linework and graphic shadows",
     "watercolor": "soft watercolor animation, textured washes and atmospheric colour",
