@@ -35,3 +35,48 @@ Build an AI-powered YouTube Shorts production workflow for LUNAVIKO.
 
 ## Goal
 Minimise manual work while maintaining original, high-quality storytelling.
+
+## Quick start
+
+The default workflow is local-first and does not require a paid API.
+
+```bash
+python -m pip install -r studio/requirements.txt
+python studio/run_studio.py --idea "A tiny robot helps a lost star find its way home"
+```
+
+Install the system eSpeak engine before running the default offline narration step. The GitHub Actions test environment installs `espeak-ng`; on your own computer, install the matching package for your operating system.
+
+For a Google Colab setup, open `studio/LUNAVIKO_Colab.ipynb` and follow the notebook from top to bottom. The optional AI generation path requires a CUDA-enabled runtime and the packages in `studio/requirements-ai.txt`.
+
+## Optional features
+
+- `--format shorts` (default) or `--format landscape`
+- `--length short` (default) or `--length long`
+- `--ai` enables local model-based story/art/animation generation; it requires a CUDA GPU and model downloads.
+- `--no-animation` skips the optional animation model stage and keeps camera-motion rendering.
+- `--tts-provider edge` uses online Edge TTS; the default eSpeak voice is offline.
+- `--whisper-check` enables optional local transcription review; its model may need to be downloaded.
+- `--renderer hyperframes` tries the optional HyperFrames renderer. It needs Node.js 22.19+, FFmpeg, FFprobe, and the HyperFrames runtime. FFmpeg remains the default renderer.
+
+Example:
+
+```bash
+python studio/run_studio.py --idea "A brave little cloud learns to make rainbows" --format shorts --length short
+```
+
+## Review outputs
+
+The pipeline writes draft assets under `studio/output/`, including the MP4, subtitles, narration and timing, thumbnail, metadata draft, media validation, creative review, and a ZIP review package. Read `studio/REVIEW_CHECKLIST.md` and watch/listen to the complete export before making any publishing decision.
+
+**Nothing is uploaded or published automatically.** Human review and explicit approval are required.
+
+## Development checks
+
+```bash
+python -m pip install -r studio/requirements.txt
+python -m unittest discover -s studio/tests -v
+python -m py_compile studio/run_studio.py studio/render_hyperframes.py studio/package_output.py
+```
+
+The automated workflow runs notebook validation, compilation, the pipeline test suite, and sample-story validation on pushes and pull requests.
