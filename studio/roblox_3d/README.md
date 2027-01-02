@@ -24,13 +24,15 @@ Install Blender and FFmpeg (including `ffprobe`) with their command-line executa
 
 From the repository root:
 
-    python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12 --output studio/output/lunaviko_3d_short.mp4
+```bash
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map in a forest" --duration 12 --output studio/output/lunaviko_3d_short.mp4
 
 # Drive shot timing and camera cuts from an existing generated story JSON
 python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --story-json studio/story.json --output studio/output/story_driven_short.mp4
 
 # Supply a different reusable character appearance profile JSON
 python studio/generate_3d_short.py --idea "A new adventure" --characters-json studio/roblox_3d/characters.json
+```
 
 Duration must be between 5 and 30 seconds. The output directory is created automatically.
 
