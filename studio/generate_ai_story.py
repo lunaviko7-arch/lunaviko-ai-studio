@@ -77,6 +77,9 @@ Return ONLY valid JSON, no markdown, with this exact shape:
 {{
   "title": "short catchy title",
   "character_bible": ["Detailed stable appearance description of each main character, suited to the selected visual style"],
+  "character_voice_profiles": [
+    {"speaker_id": "character_1", "name": "Character name", "age_group": "teen", "voice_gender": "neutral", "vocal_quality": "clear", "vocal_condition": "natural", "energy": "medium"}
+  ],
   "scenes": [
     {{
       "caption": "short on-screen subtitle, maximum 10 words",
@@ -84,6 +87,7 @@ Return ONLY valid JSON, no markdown, with this exact shape:
       "camera_direction": "specific shot size, camera angle, and camera movement",
       "character_motion": "specific visible character action plus secondary environment motion",
       "action_beat": false,
+      "speaker_id": "character_1",
       "visual_prompt": "Detailed scene, setting, composition, materials and lighting suited to the selected visual style"
     }}
   ]
@@ -98,6 +102,7 @@ Requirements:
 - camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
 - character_motion must describe visible movement, not just emotion or a static pose.
 - Use lighting, texture, depth, detailed environments and composition appropriate to the selected visual style. Keep foreground/background separation clear and readable.
+- Create one distinct voice profile per speaking character. Use a stable speaker_id such as character_1, character_2; set age_group (child, teen, adult, older_adult), voice_gender (female, male, neutral), vocal_quality (warm, bright, soft, deep, raspy, clear, airy, neutral), vocal_condition (natural, tired, hoarse, breathy, whispering, strained) and energy (low, medium, high). These are fictional performance directions only; do not diagnose health or infer voice from disability. Keep each character's voice consistent in every scene and set each scene's speaker_id. Use null for narrator-only scenes.
 - For anime_action only, plan 2-3 decisive action_beat scenes across the full story. Mark only those scenes action_beat: true; use expressive close-ups, strong foreshortening, clear silhouettes, anticipation and follow-through. Keep quieter scenes visually varied and readable.
 - No text, captions, letters, logos or watermarks inside generated images.
 - Keep the story coherent, original, age-appropriate and suitable for a general audience.
@@ -174,6 +179,25 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
     if not isinstance(bible, list):
         bible = []
     bible_text = "; ".join(str(item).strip() for item in bible if str(item).strip())
+    raw_voice_profiles = data.get("character_voice_profiles", [])
+    if not isinstance(raw_voice_profiles, list):
+        raw_voice_profiles = []
+    voice_profiles = []
+    for profile in raw_voice_profiles:
+        if not isinstance(profile, dict):
+            continue
+        speaker_id = str(profile.get("speaker_id") or "").strip()[:80]
+        if not speaker_id:
+            continue
+        voice_profiles.append({
+            "speaker_id": speaker_id,
+            "name": str(profile.get("name") or speaker_id).strip()[:100],
+            "age_group": profile.get("age_group", "adult"),
+            "voice_gender": profile.get("voice_gender", "neutral"),
+            "vocal_quality": profile.get("vocal_quality", "neutral"),
+            "vocal_condition": profile.get("vocal_condition", "natural"),
+            "energy": profile.get("energy", "medium"),
+        })
     scenes = []
     for index, item in enumerate(scenes_raw, 1):
         if not isinstance(item, dict):
@@ -197,6 +221,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
             "camera_direction": camera,
             "character_motion": character_motion,
             "action_beat": action_beat,
+            "speaker_id": str(item.get("speaker_id") or "").strip()[:80] or None,
             "visual_prompt": visual
         })
 
@@ -214,6 +239,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "trend_inspiration": trend_topics or [],
         "trend_sources": trend_sources or [],
         "character_bible": bible,
+        "character_voice_profiles": voice_profiles,
         "fps": 24,
         "scene_duration_seconds": 2.2 if length == "short" else 6,
         "resolution": [1080, 1920] if video_format == "shorts" else [1920, 1080],
