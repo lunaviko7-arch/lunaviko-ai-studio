@@ -63,6 +63,8 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
     ]
     captions = short_captions if story_length == "short" else long_captions
     scenes = []
+    scene_motion = ("scene_push_in", "scene_pan_left", "scene_orbit_soft",
+                    "scene_pull_back", "scene_pan_right")
     for index, caption in enumerate(captions, start=1):
         visual_prompt = (
             f"Illustrate scene {index} of this original family-friendly story idea: {subject}. "
@@ -72,6 +74,7 @@ def make_story(idea: str, video_format: str = "shorts", story_length: str = "sho
         scenes.append({
             "image": f"assets/scenes/scene{index}.png",
             "caption": caption,
+            "motion_preset": scene_motion[(index - 1) % len(scene_motion)],
             "visual_prompt": visual_prompt
         })
 
