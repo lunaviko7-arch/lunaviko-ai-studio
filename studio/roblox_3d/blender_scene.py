@@ -166,9 +166,14 @@ def animate_character_action(root, right_arm, left_arm, leg_pivots, start_frame,
             right_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             left_arm.rotation_euler[0] = -arm_angle
             left_arm.keyframe_insert(data_path="rotation_euler", frame=frame)
-            root.location.x = root.location.x + (0.012 if preset == "run" else 0.006)
+            # In-place gait with a subtle vertical bounce. Avoid cumulative
+            # root translation, which can push characters out of the vertical frame
+            # when several story shots are applied sequentially.
+            root.location.z = math.sin(cycle * 2) * (0.035 if preset == "walk" else 0.055)
             root.keyframe_insert(data_path="location", frame=frame)
             frame += 3
+        root.location.z = 0
+        root.keyframe_insert(data_path="location", frame=end_frame)
         for pivot in (right_arm, left_arm, *leg_pivots):
             pivot.rotation_euler = (0, 0, 0)
             pivot.keyframe_insert(data_path="rotation_euler", frame=end_frame)
@@ -318,17 +323,8 @@ def main():
     tracking_constraint.up_axis = "UP_Y"
     tracking_camera.location = (-0.85, -9.5, 3.6)
     aim(tracking_camera, tracking_target.location)
-    tracking_camera.keyframe_insert(data_path="location", frame=1)
-    tracking_target.location.x = -0.85
-    tracking_target.keyframe_insert(data_path="location", frame=1)
-    tracking_camera.location.x = 0.85
-    tracking_camera.keyframe_insert(data_path="location", frame=scene.frame_end)
-    tracking_target.location.x = 0.85
-    tracking_target.keyframe_insert(data_path="location", frame=scene.frame_end)
-    for frame in (1, scene.frame_end):
-        tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
-    tracking_camera.data.lens = 52
-    tracking_camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
+    # Tracking movement is keyed per tracking shot below, not across the whole
+    # film. This prevents the camera drifting during unrelated close-ups.
 
     # Use generated story timing and camera choices when a shot plan is supplied.
     # The fallback keeps the original three-shot template for prompt-only runs.
@@ -363,6 +359,21 @@ def main():
             target = str(shot.get("motion_target") or "both").strip().lower()
             hero_names = {hero_id.lower(), str(hero_profile.get("display_name", "")).lower(), "hero"}
             friend_names = {friend_id.lower(), str(friend_profile.get("display_name", "")).lower(), "friend"}
+            if camera_id == "tracking":
+                # Follow the selected performer during this shot only.
+                focus_x = -0.85 if target in hero_names else (1.05 if target in friend_names else 0.10)
+                tracking_camera.location.x = focus_x - 0.55
+                tracking_target.location.x = focus_x - 0.55
+                tracking_camera.keyframe_insert(data_path="location", frame=frame)
+                tracking_target.keyframe_insert(data_path="location", frame=frame)
+                tracking_camera.location.x = focus_x + 0.55
+                tracking_target.location.x = focus_x + 0.55
+                tracking_camera.keyframe_insert(data_path="location", frame=end_frame)
+                tracking_target.keyframe_insert(data_path="location", frame=end_frame)
+                tracking_camera.data.lens = 48
+                tracking_camera.data.keyframe_insert(data_path="lens", frame=frame)
+                tracking_camera.data.lens = 52
+                tracking_camera.data.keyframe_insert(data_path="lens", frame=end_frame)
             if target in hero_names:
                 animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
             elif target in friend_names:
