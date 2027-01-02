@@ -12,7 +12,7 @@ This is the dedicated Blender production path for original, block-style 3D story
 - Story JSON conversion into timed camera shots, with optional per-scene duration alignment from `narration_timing.json`.
 - Bezier-eased keyframes for smoother starts and stops; EEVEE motion blur and ambient occlusion where supported by the installed Blender version.
 - Quality presets: automatic hardware-aware selection (default), premium 1080 × 1920 at 24 fps, and preview 720 × 1280. Auto mode is conservative: it selects premium only when a capable NVIDIA GPU and sufficient reported RAM/VRAM are detected; otherwise it selects preview.
-- Blender renders temporary PNG frames, then FFmpeg encodes an H.264 MP4; this avoids Blender 5's removed legacy FFMPEG output setting. The launcher validates the MP4 with ffprobe. Optional narration/music mux uses FFmpeg; available SRT subtitles are muxed as a selectable text track, and audio presence is checked when narration is supplied. No upload or publishing.
+- Blender stores PNG frames in a persistent `<output>.frames/` folder, validates a render-settings signature, resumes valid completed frames after interruption, then FFmpeg encodes an H.264 MP4; this avoids Blender 5's removed legacy FFMPEG output setting. The launcher validates the MP4 with ffprobe. Optional narration/music mux uses FFmpeg; available SRT subtitles are muxed as a selectable text track, and audio presence is checked when narration is supplied. No upload or publishing.
 
 These are prototype cinematic techniques, not a guarantee of commercial studio quality. The characters still use primitive geometry, dialogue mouth timing is estimated from narration text and is not audio-waveform or phoneme-accurate lip-sync; optional scene-duration alignment follows the generated narration segment lengths but does not analyse speech phonemes, and story motion text selects a small set of reusable walk/run/point/react presets rather than full custom choreography. A real Blender render and full playback review are still required.
 
@@ -58,6 +58,32 @@ Use only original or properly licensed models, textures, voices, music and other
 
 ## Persistent project services (local JSON)
 
-`studio/production_services.py` provides reusable local services for project memory and continuity, render-stage checkpoints, conservative hardware profiling, asset-rights completeness checks, and explicit opt-in for hosted providers. Store the project state and checkpoint JSON alongside a project, back them up, and pass the continuity brief into story planning when starting the next episode. Checkpoints record completed stages so a caller can skip those stages on retry; the current renderer does not yet automatically resume individual Blender frames or scene renders.
+`studio/production_services.py` provides reusable local services for project memory and continuity, render-stage checkpoints, conservative hardware profiling, asset-rights completeness checks, and explicit opt-in for hosted providers. Store the project state and checkpoint JSON alongside a project, back them up, and pass the continuity brief into story planning when starting the next episode. The main pipeline supports `--resume` and reuses completed stages only when their expected outputs exist and the saved run signature matches the requested idea/settings. The Blender renderer also keeps frame-level PNG checkpoints and re-renders only missing or invalid frames; changing the idea, character profiles, shot plan, duration or quality invalidates the frame cache.
 
 Asset checks block records with missing source/licence/use details, missing required attribution, or no explicit commercial-use confirmation. This is a metadata completeness gate, not a legal determination: verify each original licence and permission before publishing. Local mode is the default; a hosted provider is rejected unless `allow_external_services=true` is explicitly set.
+
+
+### Project continuity and safe resume
+
+The main pipeline stores project canon in `studio/output/project_memory.json`. Each run gets an episode ID (or accepts `--episode-id`) and records episode summaries plus character appearance/voice details. For AI story mode, the previous canon is included in the local model prompt; for all modes, the continuity brief is added to scene visual prompts before art generation. Keep this JSON with the project and back it up. To resume an interrupted run with the same idea and settings, rerun the same command with `--resume`; changed settings are rejected rather than reusing stale outputs.
+
+### Asset rights manifest
+
+Before publication, create `studio/output/asset_rights_manifest.json` with one record for every externally sourced or generated scene asset referenced by `story.json`. The `name` must exactly match the scene's `image` or `animation` path. Example:
+
+```json
+{
+  "assets": [
+    {
+      "name": "assets/scenes/scene1.png",
+      "source": "Created by LUNAVIKO procedural art generator",
+      "license": "Original project-generated procedural artwork",
+      "permitted_use": "Use in this project and its promotional outputs",
+      "commercial_use": true,
+      "attribution_required": false
+    }
+  ]
+}
+```
+
+Unknown or unlisted assets, missing licence/use fields, unconfirmed commercial permission, or missing required credit text set `publish_allowed=false` in `asset_rights_review.json` and keep media review status at `needs_manual_review`. The ZIP remains a review package; this gate does not upload or publish anything. Verify actual model, source and licence terms yourself—the checker validates records, not legal rights.
