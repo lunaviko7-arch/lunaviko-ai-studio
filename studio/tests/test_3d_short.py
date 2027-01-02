@@ -85,6 +85,18 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=frame)", source)
         self.assertNotIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=scene.frame_end)", source)
 
+    def test_render_checkpoints_include_renderer_environment_and_write_atomically(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        for setting in (
+            '"blender_version": bpy.app.version_string',
+            '"render_engine": scene.render.engine',
+            '"resolution_percentage": scene.render.resolution_percentage',
+            '"image_format": scene.render.image_settings.file_format',
+            'temporary_manifest.replace(manifest)',
+        ):
+            with self.subTest(setting=setting):
+                self.assertIn(setting, source)
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])
