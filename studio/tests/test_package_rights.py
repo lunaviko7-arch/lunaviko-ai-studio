@@ -51,6 +51,7 @@ class AssetRightsPackageTests(unittest.TestCase):
                 "license": "Original project-generated procedural artwork",
                 "permitted_use": "Use in this project and its promotional outputs",
                 "commercial_use": True,
+                "attribution_required": False,
             }]}), encoding="utf-8")
             probe = SimpleNamespace(returncode=0, stderr=(
                 "Duration: 00:00:05.00, start: 0.0, bitrate: 1000 kb/s\n"
