@@ -167,44 +167,53 @@ def draw_character(draw, kind, x, y, scale=1.0):
 
 
 def make_scene(index, title, idea=''):
-    im = Image.new("RGBA", SIZE, SKY[index] + (255,))
+    palette = SKY[index % len(SKY)]
+    phase = index % 5
+    variation = index // 5
+    im = Image.new("RGBA", SIZE, palette + (255,))
     d = ImageDraw.Draw(im, "RGBA")
     # Gentle layered night hills and tiny stars.
     for n in range(45):
-        x = (n * 113 + 37) % SIZE[0]
-        y = (n * 197 + 61) % 760
+        x = (n * 113 + 37 + index * 31) % SIZE[0]
+        y = (n * 197 + 61 + index * 47) % 760
         rr = 2 + (n % 4)
         d.ellipse((x-rr,y-rr,x+rr,y+rr), fill=(255,244,190,180))
-    d.ellipse((440,130,560,250), fill=(246,235,201,220))
-    d.ellipse((475,105,585,225), fill=SKY[index] + (255,))
-    d.ellipse((-160,900,430,1390), fill=(39,66,103,255))
-    d.ellipse((260,950,900,1430), fill=(32,56,91,255))
-    draw_cloud(d, 130, 870, .9)
-    draw_cloud(d, 590, 980, .8, (171,194,230))
+    moon_x = 440 + (index * 53) % 180
+    d.ellipse((moon_x,130,moon_x+120,250), fill=(246,235,201,220))
+    d.ellipse((moon_x+35,105,moon_x+145,225), fill=palette + (255,))
+    d.ellipse((-160 + variation * 19,900,430 + variation * 23,1390), fill=(39,66,103,255))
+    d.ellipse((260 - variation * 17,950,900 - variation * 11,1430), fill=(32,56,91,255))
+    draw_cloud(d, 130 + (index * 37) % 180, 870 - (index % 3) * 35, .9)
+    draw_cloud(d, 590 - (index * 29) % 160, 980 - (index % 4) * 28, .8, (171,194,230))
 
     characters = detect_characters(idea)
     positions = [(260, 620), (465, 650)]
-    if index == 1:
+    if phase == 1:
         positions = [(215, 635), (510, 660)]
-    elif index == 3:
+    elif phase == 3:
         positions = [(250, 620), (475, 625)]
-    elif index == 4:
+    elif phase == 4:
         positions = [(265, 625), (455, 625)]
     draw_character(d, characters[0], positions[0][0], positions[0][1], 0.82)
     draw_character(d, characters[1], positions[1][0], positions[1][1], 0.78)
     # Add small scene-specific details while keeping the characters recognizable.
-    if index == 1:
+    if phase == 1:
         for k in range(3):
             d.arc((120+k*25,350+k*60,600,650+k*70), 190, 330,
                   fill=(155,207,245,180), width=5)
-    elif index == 3:
+    elif phase == 3:
         for k in range(5):
             x = 90 + k*130
             d.ellipse((x,360+(k%2)*70,x+13,373+(k%2)*70),
                       fill=(255,227,132,230))
-    elif index == 4:
+    elif phase == 4:
         for x, y, s in [(210,500,.7),(360,430,1.0),(500,520,.65),(290,650,.55)]:
-            draw_star(d, x, y, s)
+            draw_star(d, x + (variation * 13), y - (variation * 9), s)
+    elif phase == 2:
+        # A different atmospheric scene accent for the middle beat.
+        for k in range(4):
+            x = 110 + k * 150 + (variation * 17)
+            d.arc((x, 430, x + 120, 650), 205, 335, fill=(190, 215, 255, 150), width=4)
 
     return im.convert("RGB")
 
@@ -234,7 +243,7 @@ def main():
     for i, scene in enumerate(config.get("scenes", [])):
         target = ROOT / scene.get("image", f"assets/scenes/scene{i+1}.png")
         target.parent.mkdir(parents=True, exist_ok=True)
-        artwork = make_scene(i % 5, config.get("title", "LUNAVIKO"), config.get("idea", ""))
+        artwork = make_scene(i, config.get("title", "LUNAVIKO"), config.get("idea", ""))
         if is_landscape:
             artwork = landscape_canvas(artwork)
         artwork.save(target, quality=95)
