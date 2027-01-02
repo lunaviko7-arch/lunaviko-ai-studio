@@ -360,8 +360,16 @@ def main():
                 elif "walk" in description: motion = "walk"
                 elif "point" in description: motion = "point"
                 elif "react" in description or "surprise" in description: motion = "react"
-            animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
-            animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
+            target = str(shot.get("motion_target") or "both").strip().lower()
+            hero_names = {hero_id.lower(), str(hero_profile.get("display_name", "")).lower(), "hero"}
+            friend_names = {friend_id.lower(), str(friend_profile.get("display_name", "")).lower(), "friend"}
+            if target in hero_names:
+                animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
+            elif target in friend_names:
+                animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
+            else:
+                animate_character_action(hero_root, hero_pivot, hero_left_arm, hero_legs, frame, end_frame, motion, 0)
+                animate_character_action(friend_root, friend_pivot, friend_left_arm, friend_legs, frame, end_frame, motion, 6)
         print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
     else:
         total_frames = scene.frame_end
