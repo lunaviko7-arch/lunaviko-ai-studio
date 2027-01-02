@@ -167,21 +167,25 @@ def main() -> None:
         if not torch.cuda.is_available():
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
+    global RESUME_MODE
+    RESUME_MODE = args.resume
+    episode_id = args.episode_id or datetime.now(timezone.utc).strftime("episode-%Y%m%d-%H%M%S")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name in (
-        "narration.wav", "narration_timing.json", "background_music.wav",
-        "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
-        "thumbnail_draft.jpg", "youtube_metadata_draft.json",
-        "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
-        "pipeline_status.json", "whisper_validation.json", "creative_review.json",
-        "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
-    ):
-        path = OUTPUT / name
-        if path.is_file():
-            path.unlink()
-    stale_project = OUTPUT / "hyperframes_project"
-    if stale_project.is_dir():
-        shutil.rmtree(stale_project)
+    if not args.resume:
+        for name in (
+            "narration.wav", "narration_timing.json", "background_music.wav",
+            "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
+            "thumbnail_draft.jpg", "youtube_metadata_draft.json",
+            "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
+            "pipeline_status.json", "whisper_validation.json", "creative_review.json",
+            "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
+        ):
+            path = OUTPUT / name
+            if path.is_file():
+                path.unlink()
+        stale_project = OUTPUT / "hyperframes_project"
+        if stale_project.is_dir():
+            shutil.rmtree(stale_project)
     record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
 
     trend_brief = OUTPUT / "trend_brief.json"
@@ -220,7 +224,8 @@ def main() -> None:
             offline_story_command.extend(["--reference-premise", args.reference_premise])
         run(*offline_story_command)
         run("studio/generate_art.py")
-    memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",\n                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]\n    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])\n    run(*memory_command, stage_name="apply_project_memory")\n    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
+    memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",
+                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]\n    if args.episode_title:\n        memory_command.extend(["--episode-title", args.episode_title])\n    run(*memory_command, stage_name="apply_project_memory")\n    run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
     run("studio/check_story.py")
     if args.tts_provider == "edge":
