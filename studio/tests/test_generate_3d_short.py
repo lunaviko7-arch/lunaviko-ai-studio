@@ -80,6 +80,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
                 return type("Result", (), {"returncode": 0})()
             with (
                 patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"),
+                patch.object(generate_3d_short, "detect_hardware", return_value={"recommended_quality": "premium"}),
                 patch.object(generate_3d_short.subprocess, "run", side_effect=fake_run),
             ):
                 result = generate_3d_short.main([
@@ -111,6 +112,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
 
             with (
                 patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"),
+                patch.object(generate_3d_short, "detect_hardware", return_value={"recommended_quality": "premium"}),
                 patch.object(generate_3d_short.subprocess, "run", side_effect=fake_blender),
             ):
                 result = generate_3d_short.main([
