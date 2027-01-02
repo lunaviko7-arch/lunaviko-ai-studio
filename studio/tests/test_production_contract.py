@@ -78,6 +78,18 @@ class ProductionContractTests(unittest.TestCase):
         self.assertEqual(renderer_plan["shots"][0]["visual_prompt"], "Warm sunset close-up")
         self.assertTrue(renderer_plan["shots"][0]["action_beat"])
 
+    def test_ai_speaker_defaults_to_the_matching_character_action_target(self):
+        story, characters, plan = inputs()
+        plan["shots"][0]["speaker_id"] = "character_1"
+        plan["shots"][0]["motion_target"] = "character_1"
+        plan["shots"][1]["speaker_id"] = "character_2"
+        plan["shots"][1]["motion_target"] = "character_2"
+        project = adapt_existing_pipeline(story, characters, plan)
+        self.assertEqual(project["scenes"][0]["action"]["target"], "LunaHero")
+        self.assertEqual(project["scenes"][1]["action"]["target"], "StoryFriend")
+        self.assertEqual(project["scenes"][0]["character_ids"], ["LunaHero"])
+        self.assertEqual(project["scenes"][1]["character_ids"], ["StoryFriend"])
+
     def test_maps_ai_character_speakers_and_fallback_scene_narration(self):
         story, characters, plan = inputs()
         plan["shots"][0]["speaker_id"] = "character_1"
