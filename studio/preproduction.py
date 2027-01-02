@@ -125,7 +125,7 @@ def build_story_preproduction(story: dict[str, Any]) -> dict[str, Any]:
             "id": f"scene_{index:03d}_shot_01",
             "description": caption.strip(),
             "duration_seconds": float(duration),
-            "character_ids": list(scene.get("character_ids", [])),
+            "character_ids": [],
             "asset_ids": [],
             "camera": scene.get("camera") or scene.get("motion_preset", ""),
             "audio_cues": list(scene.get("audio_cues", [])),
