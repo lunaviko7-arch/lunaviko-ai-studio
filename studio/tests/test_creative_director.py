@@ -115,6 +115,8 @@ class CreativeDirectorFoundationTests(unittest.TestCase):
         merged = apply_canon_update(canon, update, approve_conflicts=True)
         self.assertEqual(merged["hero_outfit"], "red jacket")
         self.assertEqual(canon["hero_outfit"], "blue jacket")
+        self.assertEqual(merged["_change_log"][-1]["conflicts"], ["hero_outfit"])
+        self.assertTrue(merged["_change_log"][-1]["conflicts_approved"])
 
     def test_creative_review_is_advisory_and_never_approves_publish(self):
         report = creative_review({"shots": [
