@@ -12,9 +12,16 @@ from typing import Any
 
 def viseme_for_phoneme(token: str) -> str:
     """Map ARPABET/IPA-like phoneme labels to a compact stylized viseme set."""
+    raw = str(token).strip().lower().replace("ˈ", "").replace("ˌ", "").replace("ː", "")
+    ipa = {"p": "closed", "b": "closed", "m": "closed", "f": "teeth_lip", "v": "teeth_lip",
+           "θ": "tongue", "ð": "tongue", "ɑ": "open", "æ": "open", "ʌ": "open",
+           "ɒ": "open", "a": "open", "ɛ": "wide", "e": "wide", "ɪ": "wide", "i": "wide",
+           "u": "round", "ʊ": "round", "o": "round", "ɔ": "round", "w": "round"}
+    if raw in ipa:
+        return ipa[raw]
     p = re.sub(r"[^A-Z]", "", str(token).upper())
     if not p:
-        return "rest"
+        return "mid" if raw else "rest"
     if p in {"P", "B", "M"}:
         return "closed"
     if p in {"F", "V"}:
@@ -28,6 +35,27 @@ def viseme_for_phoneme(token: str) -> str:
     if p in {"UW", "UH", "OW", "OY", "W", "U", "O"}:
         return "round"
     return "mid"
+
+
+def phonemize_words_with_espeak(words: list[dict[str, Any]], *, executable: str = "espeak-ng") -> list[dict[str, Any]]:
+    """Attach IPA phone tokens to timed words using local eSpeak NG; no network required."""
+    binary = shutil.which(executable)
+    if not binary:
+        raise ValueError(f"{executable} was not found; install eSpeak NG or provide phoneme arrays.")
+    result = []
+    for index, word in enumerate(words):
+        if not isinstance(word, dict) or not isinstance(word.get("text"), str) or not word["text"].strip():
+            raise ValueError(f"words[{index}] requires non-empty text")
+        spoken = subprocess.run([binary, "-q", "--ipa=3", "--sep=_", word["text"]],
+                                capture_output=True, text=True, timeout=15, check=False)
+        if spoken.returncode:
+            raise ValueError(f"eSpeak NG could not phonemize word {index}: {spoken.stderr[-300:]}")
+        phones = [phone.strip() for phone in spoken.stdout.strip().split("_") if phone.strip()]
+        if not phones:
+            raise ValueError(f"eSpeak NG returned no phonemes for word {index}")
+        result.append({**word, "phonemes": phones, "phonemizer": "espeak-ng",
+                       "alignment": "estimated_within_word_interval"})
+    return result
 
 
 def build_viseme_events(words: list[dict[str, Any]], *, fps: int, duration_seconds: float) -> list[dict[str, Any]]:
