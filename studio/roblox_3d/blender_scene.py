@@ -171,19 +171,39 @@ def main():
     hero_camera = add_camera("Camera_Hero_CloseUp", (-1.05, -7.0, 3.25), (-0.85, 0, 2.15), 55)
     friend_camera = add_camera("Camera_Friend_CloseUp", (1.2, -7.0, 3.25), (1.05, 0, 2.15), 55)
 
-    # Timeline camera markers create hard cuts at story-beat boundaries.
-    # Keep each shot long enough to read on a phone-sized screen.
-    total_frames = scene.frame_end
-    shot_two = max(2, round(total_frames * 0.34))
-    shot_three = max(shot_two + 1, round(total_frames * 0.68))
+    # Use generated story timing and camera choices when a shot plan is supplied.
+    # The fallback keeps the original three-shot template for prompt-only runs.
     scene.camera = wide_camera
-    for name, frame, camera in (
-        ("01_WIDE_ESTABLISH", 1, wide_camera),
-        ("02_HERO_REACTION", shot_two, hero_camera),
-        ("03_FRIEND_REACTION", shot_three, friend_camera),
-    ):
-        marker = scene.timeline_markers.new(name, frame=frame)
-        marker.camera = camera
+    if args.shot_plan:
+        shot_plan = json.loads(Path(args.shot_plan).read_text(encoding="utf-8"))
+        shots = shot_plan.get("shots")
+        if not isinstance(shots, list) or not shots:
+            raise ValueError("Shot plan must contain a non-empty shots list.")
+        camera_by_id = {
+            "wide": wide_camera,
+            "hero_close": hero_camera,
+            "friend_close": friend_camera,
+            "over_shoulder": wide_camera,
+            "detail": hero_camera,
+        }
+        for shot_index, shot in enumerate(shots, start=1):
+            camera_id = shot.get("camera", {}).get("id", "wide")
+            camera = camera_by_id.get(camera_id, wide_camera)
+            frame = max(1, round(float(shot.get("start_seconds", 0)) * scene.render.fps) + 1)
+            marker = scene.timeline_markers.new(f"{shot_index:02d}_{shot.get('shot_id', 'SHOT')}", frame=frame)
+            marker.camera = camera
+        print(f"[LUNAVIKO 3D] Applied {len(shots)} story-driven camera shots.")
+    else:
+        total_frames = scene.frame_end
+        shot_two = max(2, round(total_frames * 0.34))
+        shot_three = max(shot_two + 1, round(total_frames * 0.68))
+        for name, frame, camera in (
+            ("01_WIDE_ESTABLISH", 1, wide_camera),
+            ("02_HERO_REACTION", shot_two, hero_camera),
+            ("03_FRIEND_REACTION", shot_three, friend_camera),
+        ):
+            marker = scene.timeline_markers.new(name, frame=frame)
+            marker.camera = camera
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
     scene.frame_set(1)
