@@ -4,7 +4,9 @@ Complete this checklist manually before deciding whether a draft is ready to pub
 
 ## Story and visuals
 - [ ] The story is original, coherent, age-appropriate, and ends clearly.
-- [ ] Character appearance and scene order are reasonably consistent.
+- [ ] Character appearance (face, outfit, proportions, colours) stays consistent from scene to scene.
+- [ ] Character movement looks continuous; check for frozen poses, flicker, warped limbs, or sudden jumps.
+- [ ] Camera moves and scene transitions feel intentional and do not distract from the action.
 - [ ] Every scene image matches the narration and caption.
 - [ ] No unwanted text, watermark, logo, visual defect, or placeholder remains.
 - [ ] The opening is engaging and the ending feels complete.
@@ -13,7 +15,8 @@ Complete this checklist manually before deciding whether a draft is ready to pub
 - [ ] Narration is understandable, correctly pronounced, and at a suitable volume.
 - [ ] Background music does not overpower narration.
 - [ ] Audio starts and ends cleanly without unexpected silence or clipping.
-- [ ] Subtitles are accurate, readable, correctly timed, and spelled correctly.
+- [ ] Subtitles are accurate, readable, correctly timed to the narration, and spelled correctly.
+- [ ] The final narration, music, subtitles, and scene changes stay synchronized from start to finish.
 
 ## Video and publishing draft
 - [ ] The MP4 plays from beginning to end.
