@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "brand": {
+    "name": "LUNAVIKO",
+    "tagline": "Stories Beyond Imagination",
+    "palette": {
+      "background": "#090D1C",
+      "text": "#FFFFFF",
+      "accent": "#FFD34A"
+    },
+    "fonts": {
+      "heading": "DejaVu Sans",
+      "body": "DejaVu Sans"
+    }
+  },
+  "preferences": {
+    "motion_intensity": "subtle",
+    "caption_position": "lower_safe_area",
+    "avoid": [
+      "cluttered layouts",
+      "excessive bounce",
+      "tiny captions",
+      "watermarks"
+    ],
+    "favourites": [
+      "clear hierarchy",
+      "cinematic pacing",
+      "consistent character design"
+    ]
+  }
+}
