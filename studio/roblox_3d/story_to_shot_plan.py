@@ -21,6 +21,36 @@ CAMERA_PRESETS = (
     {"id": "tracking", "framing": "moving medium shot", "angle": "eye-level", "movement": "tracking follow", "focus": "action"},
 )
 
+EMOTION_LABELS = {"neutral", "happy", "excited", "surprised", "worried", "sad", "curious", "angry"}
+
+
+def infer_scene_emotion(scene: dict[str, Any]) -> str:
+    """Use an explicit supported emotion first, otherwise infer a conservative story cue."""
+    explicit = str(scene.get("emotion") or "").strip().lower()
+    if explicit in EMOTION_LABELS:
+        return explicit
+    text = " ".join(str(scene.get(key) or "") for key in
+                    ("caption", "narration", "description", "character_motion", "action_beat")).lower()
+    cues = (
+        ("surprised", ("surprise", "shocked", "astonished", "suddenly")),
+        ("excited", ("excited", "thrilled", "can't wait", "cannot wait")),
+        ("worried", ("worried", "nervous", "anxious", "afraid", "scared")),
+        ("sad", ("sad", "lonely", "disappointed", "misses")),
+        ("angry", ("angry", "furious", "annoyed", "argues")),
+        ("curious", ("curious", "wonders", "mystery", "what is", "investigates")),
+        ("happy", ("happy", "joyful", "smiles", "laughs", "celebrates")),
+    )
+    for emotion, words in cues:
+        if any(word in text for word in words):
+            return emotion
+    return "neutral"
+
+
+def _normalise_emotion(value: Any, fallback: str = "neutral") -> str:
+    label = str(value or "").strip().lower()
+    return label if label in EMOTION_LABELS else fallback
+
+
 def _positive_number(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         raise ValueError(f"{label} must be a positive number.")
@@ -68,6 +98,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             preset = {**CAMERA_PRESETS[1], "angle": "low-angle"}
         elif "close" in camera_text:
             preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
+        scene_emotion = infer_scene_emotion(scene)
         start = round(cursor, 3)
         end = round(start + duration, 3)
         valid_motion = {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}
@@ -103,7 +134,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
                     "speaker_id": str(line.get("speaker_id") or "").strip() or None,
                     "start_seconds": round(start + line_start, 3),
                     "end_seconds": round(start + line_start + line_duration, 3),
-                    "emotion": str(line.get("emotion") or "neutral").strip().lower(),
+                    "emotion": _normalise_emotion(line.get("emotion"), scene_emotion),
                 })
         shots.append({
             "shot_id": f"shot_{index:03d}",
@@ -120,6 +151,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             "character_motion": str(scene.get("character_motion") or "characters react naturally to the story beat").strip(),
             "visual_prompt": str(scene.get("visual_prompt") or "").strip(),
             "action_beat": scene.get("action_beat") is True,
+            "emotion": scene_emotion,
             "motion_preset": motion_preset,
             "motion_target": str(
                 scene.get("motion_target") or scene.get("character_id")
