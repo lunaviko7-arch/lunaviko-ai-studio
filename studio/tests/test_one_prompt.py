@@ -104,10 +104,10 @@ class OnePromptTests(unittest.TestCase):
                     "studio/package_output.py",
                 ],
             )
-            self.assertIn("--format", calls[0])
-            self.assertIn("landscape", calls[0])
-            self.assertIn("--length", calls[0])
-            self.assertIn("long", calls[0])
+            self.assertIn("--format", calls[1])
+            self.assertIn("landscape", calls[1])
+            self.assertIn("--length", calls[1])
+            self.assertIn("long", calls[1])
             self.assertTrue((output / "lunaviko_short.mp4").is_file())
             self.assertTrue((output / "lunaviko_review_package.zip").is_file())
             self.assertFalse(any("upload" in " ".join(call).lower() for call in calls))
