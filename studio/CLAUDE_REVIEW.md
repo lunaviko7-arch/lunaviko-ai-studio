@@ -4,9 +4,9 @@ LUNAVIKO can request an independent, read-only code review from Claude. This is 
 
 ## Safe setup
 
-1. Have a parent or guardian help with any account, API access, and billing decisions. API use may incur charges.
-2. Configure `ANTHROPIC_API_KEY` as a private environment secret in the machine/session running the review. Never put it in a notebook cell, source file, GitHub commit, prompt, or screenshot.
-3. Optionally set `CLAUDE_MODEL` to a model available to your API account. The default can be overridden without editing source code.
+1. **Free-first default:** keep Claude API disabled. Anthropic states that the Claude API has no free tier or self-serve trial; new accounts do not include free credits. Do not purchase credits for this project.
+2. The API path has a second safety switch, `LUNAVIKO_ALLOW_PAID_CLAUDE_API=1`, in addition to `ANTHROPIC_API_KEY`. It will not send a request unless both are deliberately configured. Leave the switch unset for free use.
+3. If an adult independently chooses to review the paid service later, they should handle all account and billing decisions. Never put an API key in a notebook cell, source file, GitHub commit, prompt, or screenshot.
 
 ## Run a review
 
@@ -16,7 +16,7 @@ From the repository root:
 python studio/claude_reviewer.py --files studio/run_studio.py studio/create_video.py studio/generate_ai_animation.py
 ```
 
-The reviewer writes `studio/output/claude_review.md`. To run it as part of the full video workflow, add `--claude-review` to `studio/run_studio.py`; the report is then included in the review ZIP. The normal pipeline does not call Claude. You can also provide a focused task:
+The reviewer writes `studio/output/claude_review.md`. To request it as part of the full video workflow, add `--claude-review` to `studio/run_studio.py`; it is still blocked unless the separate paid-API switch and key are set. The normal pipeline does not call Claude. You can also provide a focused task:
 
 ```bash
 python studio/claude_reviewer.py --task "Look for memory leaks and Colab GPU compatibility risks" --files studio/generate_ai_animation.py studio/create_video.py
@@ -28,4 +28,4 @@ python studio/claude_reviewer.py --task "Look for memory leaks and Colab GPU com
 - Environment files and key/certificate files are refused.
 - Claude is asked for findings and suggestions only. The script does not execute Claude-provided commands or apply patches.
 - A human/developer must verify each suggestion and run tests before integrating it.
-- The default model is `claude-sonnet-5-6`; override it with `CLAUDE_MODEL` only if your API account supports another model. API availability, model names, and charges depend on the Anthropic account and current service terms. See the [official API key documentation](https://platform.claude.com/docs/en/manage-claude/api-keys) and [Python SDK documentation](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python).
+- Model availability and charges depend on the Anthropic account and current service terms. The hosted API is not part of the free LUNAVIKO workflow. See the [official API key documentation](https://platform.claude.com/docs/en/manage-claude/api-keys) and [Python SDK documentation](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python).
