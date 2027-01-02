@@ -22,7 +22,7 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
     if not character_registry.is_file():
         return state
     registry = json.loads(character_registry.read_text(encoding="utf-8"))
-    current_profiles = validate_character_registry(registry)
+    validate_character_registry(registry)
     canonical_roles = {}
     for character_id, record in state.setdefault("characters", {}).items():
         if not isinstance(record, dict):
@@ -31,10 +31,6 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
         slot = record.get("registry_slot")
         if isinstance(saved, dict) and isinstance(slot, str):
             canonical_roles[slot] = saved
-    active_slots = {role for role in ("hero", "friend") if isinstance(registry.get(role), dict)}
-    for record in state["characters"].values():
-        if isinstance(record, dict) and record.get("registry_slot") and record["registry_slot"] not in active_slots:
-            record["registry_status"] = "retired"
     for role in ("hero", "friend"):
         profile = registry.get(role, {})
         if isinstance(profile, dict) and profile.get("id") and role not in canonical_roles:
@@ -44,8 +40,11 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
                 canonical_roles[role] = saved
     canonical = {"version": 1, **canonical_roles}
     if canonical_roles:
-        canonical = {"version": 1, **canonical_roles}
         enforce_character_identity(canonical, registry, approve_identity_changes=approve_identity_changes)
+    active_slots = {role for role in ("hero", "friend") if isinstance(registry.get(role), dict)}
+    for record in state["characters"].values():
+        if isinstance(record, dict) and record.get("registry_slot") and record["registry_slot"] not in active_slots:
+            record["registry_status"] = "retired"
     for role in ("hero", "friend"):
         profile = registry.get(role, {})
         if not isinstance(profile, dict) or not profile.get("id"):
