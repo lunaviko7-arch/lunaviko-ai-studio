@@ -194,7 +194,11 @@ def audit_asset_rights(assets: list[dict[str, Any]]) -> dict[str, Any]:
         if asset.get("commercial_use") is not True:
             issues.append({"index": index, "name": asset["name"],
                            "reason": "Commercial-use permission is not explicitly confirmed."})
-        if asset.get("attribution_required") is True:
+        attribution_required = asset.get("attribution_required")
+        if not isinstance(attribution_required, bool):
+            issues.append({"index": index, "name": asset["name"],
+                           "reason": "Attribution requirement must be explicitly true or false."})
+        elif attribution_required:
             credit = asset.get("attribution_text")
             if not isinstance(credit, str) or not credit.strip():
                 issues.append({"index": index, "name": asset["name"],
