@@ -20,7 +20,7 @@ from production_contract import (
     write_production_project,
 )
 
-QUALITY_PRESETS = {"preview": (720, 1280), "premium": (1080, 1920)}
+QUALITY_PRESETS = {"preview": (450, 800), "premium": (1080, 1920)}
 
 
 def build_command(blender: str, idea: str, output: Path, duration: int,
@@ -179,11 +179,19 @@ def main(argv: list[str] | None = None) -> int:
             if music_index is not None:
                 command.extend([
                     "-filter_complex",
-                    f"[{narration_index}:a]volume=1.0[narr];[{music_index}:a]volume=0.18[music];[narr][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]",
+                    (
+                        f"[{narration_index}:a:0]volume=1.0,apad=pad_dur={args.duration}[narr];"
+                        f"[{music_index}:a:0]volume=0.18[music];"
+                        "[narr][music]amix=inputs=2:duration=longest:"
+                        "dropout_transition=2:normalize=0[aout]"
+                    ),
                     "-map", "[aout]",
                 ])
             else:
-                command.extend(["-map", f"{narration_index}:a:0"])
+                command.extend([
+                    "-map", f"{narration_index}:a:0",
+                    "-af", f"apad=pad_dur={args.duration}",
+                ])
         if subtitles_index is not None:
             command.extend(["-map", f"{subtitles_index}:0"])
         command.extend(["-c:v", "copy"])
@@ -191,7 +199,9 @@ def main(argv: list[str] | None = None) -> int:
             command.extend(["-c:a", "aac", "-b:a", "192k"])
         if subtitles_index is not None:
             command.extend(["-c:s", "mov_text"])
-        command.extend(["-shortest", "-movflags", "+faststart", str(muxed)])
+        # Keep the full video duration even when narration or subtitle cues end early.
+        # Audio is padded to the target duration; -shortest would truncate the video.
+        command.extend(["-t", str(args.duration), "-movflags", "+faststart", str(muxed)])
         try:
             mux_result = subprocess.run(command, capture_output=True, text=True, check=False)
         except OSError as exc:

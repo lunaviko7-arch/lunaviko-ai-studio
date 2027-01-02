@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -155,7 +156,7 @@ def detect_hardware() -> dict[str, Any]:
         # the optional psutil package is not installed.
         try:
             meminfo = Path("/proc/meminfo").read_text(encoding="utf-8")
-            match = re.search(r"^MemTotal:\\s+(\\d+)\\s+kB$", meminfo, re.MULTILINE)
+            match = re.search(r"^MemTotal:\s+(\d+)\s+kB$", meminfo, re.MULTILINE)
             if match:
                 profile["ram_gb"] = round(int(match.group(1)) / (1024 ** 2), 1)
         except (OSError, ValueError):

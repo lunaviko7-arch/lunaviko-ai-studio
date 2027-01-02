@@ -51,12 +51,94 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Blender and FFmpeg
+      - name: Install Blender, FFmpeg, speech engine and Python dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg libegl1 libgl1
-      - name: Render and validate a real vertical Blender preview
+          sudo apt-get install -y blender ffmpeg espeak-ng libegl1 libgl1
+          python -m pip install -r studio/requirements.txt
+      - name: Prepare a deterministic story for the complete 3D smoke test
         run: |
           mkdir -p studio/output
-          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --output studio/output/ci_blender_smoke.mp4
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json studio/output/ci_blender_smoke.mp4
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          story = {
+              "title": "CI 3D Production Smoke Test",
+              "idea": "Two friends discover a glowing map",
+              "video_format": "shorts",
+              "resolution": [720, 1280],
+              "scene_duration_seconds": 2.5,
+              "scenes": [
+                  {
+                      "caption": "Luna discovers a glowing map.",
+                      "narration": "I found the map!",
+                      "duration_seconds": 2.5,
+                      "visual_prompt": "Two original block-style friends in a warm forest; Luna discovers a softly glowing map.",
+                      "motion_action": "walk",
+                      "motion_target": "LunaHero",
+                      "speaker_id": "LunaHero",
+                      "dialogue_lines": [
+                          {"text": "I found the map!", "speaker_id": "LunaHero",
+                           "start_offset_seconds": 0.2, "duration_seconds": 1.5, "emotion": "excited"}
+                      ]
+                  },
+                  {
+                      "caption": "Kai points toward the next clue.",
+                      "narration": "The next clue is over there.",
+                      "duration_seconds": 2.5,
+                      "visual_prompt": "Kai points toward a sunlit path through the same forest.",
+                      "motion_action": "point",
+                      "camera_direction": "tracking follow",
+                      "motion_target": "StoryFriend",
+                      "speaker_id": "StoryFriend",
+                      "dialogue_lines": [
+                          {"text": "The next clue is over there.", "speaker_id": "StoryFriend",
+                           "start_offset_seconds": 0.2, "duration_seconds": 1.8, "emotion": "curious"}
+                      ]
+                  }
+              ]
+          }
+          Path("studio/output/ci_story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
+          PY
+          espeak-ng -w studio/output/ci_narration.wav "I found the map. The next clue is over there."
+          python studio/generate_music.py --story studio/output/ci_story.json --out-dir studio/output
+          python studio/generate_subtitles.py --story studio/output/ci_story.json --out-dir studio/output
+      - name: Render story-driven 3D Short with narration, music and captions
+        run: |
+          python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 5 --quality preview --story-json studio/output/ci_story.json --narration-audio studio/output/ci_narration.wav --music-audio studio/output/background_music.wav --subtitles studio/output/subtitles.srt --output studio/output/ci_blender_smoke.mp4
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          video = Path("studio/output/ci_blender_smoke.mp4")
+          assert video.is_file() and video.stat().st_size > 0, "3D smoke render is missing or empty"
+          assert Path("studio/output/subtitles.srt").is_file(), "Subtitle file is missing"
+          probe = subprocess.run(
+              ["ffprobe", "-v", "error", "-show_entries",
+               "stream=codec_type,codec_name,width,height", "-show_entries",
+               "format=duration", "-of", "json", str(video)],
+              check=True, capture_output=True, text=True,
+          )
+          metadata = json.loads(probe.stdout)
+          streams = metadata.get("streams", [])
+          video_stream = next(item for item in streams if item.get("codec_type") == "video")
+          assert (video_stream.get("width"), video_stream.get("height")) == (720, 1280), video_stream
+          assert any(item.get("codec_type") == "audio" for item in streams), "Narration/music audio stream is missing"
+          duration = float(metadata["format"]["duration"])
+          assert 4.0 <= duration <= 6.0, f"Unexpected output duration: {duration}"
+          print(f"Validated story-driven 720x1280 H.264 short with audio: {duration:.2f}s")
+          PY
+      - name: Package the 3D Short and enforce the asset-rights gate
+        run: |
+          python studio/package_output.py --output-dir studio/output --story studio/output/ci_story.json --video studio/output/ci_blender_smoke.mp4 --skip-resolution-check
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          output = Path("studio/output")
+          package = output / "lunaviko_review_package.zip"
+          report = json.loads((output / "media_validation.json").read_text(encoding="utf-8"))
+          assert zipfile.is_zipfile(package), "Review ZIP was not created"
+          assert "ci_blender_smoke.mp4" in zipfile.ZipFile(package).namelist(), "Primary 3D video is missing from review ZIP"
+          assert report["asset_rights"]["publish_allowed"] is False, "Missing rights manifest must block publication"
+          assert report["review_status"] == "needs_manual_review", "Unverified rights must require manual review"
+          print("Review package created; missing asset-rights evidence correctly blocks publication.")
+          PY

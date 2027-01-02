@@ -79,11 +79,24 @@ class ThreeDShortTests(unittest.TestCase):
 
     def test_story_motion_is_scoped_and_does_not_accumulate_root_drift(self):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
-        self.assertIn("root.location.z = math.sin(cycle * 2)", source)
+        self.assertIn("root.location.z = base_z + math.sin(cycle * 2)", source)
+        self.assertIn("root.location.z = base_z", source)
         self.assertNotIn("root.location.x = root.location.x +", source)
         self.assertIn('if camera_id == "tracking":', source)
         self.assertIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=frame)", source)
         self.assertNotIn("tracking_camera.keyframe_insert(data_path=\"location\", frame=scene.frame_end)", source)
+
+    def test_render_checkpoints_include_renderer_environment_and_write_atomically(self):
+        source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
+        for setting in (
+            '"blender_version": bpy.app.version_string',
+            '"render_engine": scene.render.engine',
+            '"resolution_percentage": scene.render.resolution_percentage',
+            '"image_format": scene.render.image_settings.file_format',
+            'temporary_manifest.replace(manifest)',
+        ):
+            with self.subTest(setting=setting):
+                self.assertIn(setting, source)
 
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
