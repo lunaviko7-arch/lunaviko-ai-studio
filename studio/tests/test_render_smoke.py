@@ -21,7 +21,7 @@ class RenderSmokeTests(unittest.TestCase):
             audio.setnchannels(1)
             audio.setsampwidth(2)
             audio.setframerate(sample_rate)
-            audio.writeframes(b"\\x00\\x00" * frames)
+            audio.writeframes(b"\x00\x00" * frames)
 
     def test_real_render_audio_mux_and_full_decode_portrait_and_landscape(self):
         cases = {
