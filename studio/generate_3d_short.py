@@ -19,19 +19,22 @@ from production_contract import (
     production_project_to_shot_plan,
     write_production_project,
 )
+from sculta_adapter import run_sculta_asset
 
 QUALITY_PRESETS = {"preview": (720, 1280), "premium": (1080, 1920)}
 
 
 def build_command(blender: str, idea: str, output: Path, duration: int,
                   characters_json: Path, shot_plan: Path | None = None,
-                  quality: str = "premium") -> list[str]:
+                  quality: str = "premium", sculta_asset: Path | None = None) -> list[str]:
     command = [blender, "--background", "--python", str(SCENE), "--",
                "--idea", idea, "--output", str(output.resolve()),
                "--duration", str(duration), "--characters-json", str(characters_json.resolve()),
                "--quality", quality]
     if shot_plan is not None:
         command.extend(["--shot-plan", str(shot_plan.resolve())])
+    if sculta_asset is not None:
+        command.extend(["--sculta-asset", str(sculta_asset.resolve())])
     return command
 
 
@@ -86,6 +89,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--narration-timing", type=Path, help="Optional narration_timing.json to align shot durations with generated voice segments; requires --story-json.")
     parser.add_argument("--quality", choices=("auto", *QUALITY_PRESETS), default="auto",
                         help="Automatically choose conservative quality, or force preview/premium.")
+    parser.add_argument("--sculta-script", type=Path, help="Optional Sculta .sculta/.pipe prop or environment asset to validate and import into the Blender scene.")
+    parser.add_argument("--sculta-cli", default=None, help="Optional Sculta CLI executable path/name.")
+    parser.add_argument("--sculta-unit", choices=("m", "cm", "mm", "um", "in", "ft"), default="mm")
     args = parser.parse_args(argv)
     hardware = detect_hardware()
     args.quality = hardware_quality(hardware, args.quality)
@@ -144,9 +150,21 @@ def main(argv: list[str] | None = None) -> int:
     if not ffprobe:
         parser.error("ffprobe was not found. Install FFmpeg (including ffprobe) and put it on PATH.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    sculta_asset_path = None
+    if args.sculta_script is not None:
+        try:
+            sculta_result = run_sculta_asset(
+                args.sculta_script, args.output.parent / "sculta_assets",
+                binary=args.sculta_cli, unit=args.sculta_unit,
+            )
+        except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
+            parser.error(f"Optional Sculta asset generation failed: {exc}")
+        sculta_asset_path = sculta_result.model_path
+        print(f"[LUNAVIKO 3D] Sculta asset validated: {sculta_asset_path}", flush=True)
     print(f"[LUNAVIKO 3D] Starting {args.quality} render...", flush=True)
     result = subprocess.run(build_command(blender, args.idea.strip(), args.output, args.duration,
-                                          args.characters_json, shot_plan_path, args.quality), check=False)
+                                          args.characters_json, shot_plan_path, args.quality,
+                                          sculta_asset_path), check=False)
     if result.returncode:
         print(f"Blender failed with exit code {result.returncode}.", file=sys.stderr)
         return result.returncode
