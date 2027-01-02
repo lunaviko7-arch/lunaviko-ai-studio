@@ -11,6 +11,8 @@ import zipfile
 import imageio_ffmpeg
 from pathlib import Path
 from production_services import audit_asset_rights
+from creative_director import build_editable_timeline
+from advanced_media import inspect_media
 
 ROOT = Path(__file__).resolve().parent
 
@@ -228,6 +230,41 @@ def main() -> None:
     rights_report_path = output_dir / "asset_rights_review.json"
     rights_report_path.write_text(json.dumps(media_report.get("asset_rights", {}), indent=2) + "\n", encoding="utf-8")
 
+    try:
+        quality_report = inspect_media(
+            video, subtitles=(output_dir / "subtitles.srt") if (output_dir / "subtitles.srt").is_file() else None
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError) as exc:
+        quality_report = {"status": "needs_review", "automated_publish_approval": False,
+                          "warnings": [f"Objective media inspection could not complete: {type(exc).__name__}."]}
+    quality_report_path = output_dir / "creative_quality_report.json"
+    quality_report_path.write_text(json.dumps(quality_report, indent=2) + "\n", encoding="utf-8")
+
+    # Build a portable editable timeline with separate referenced media tracks.
+    probe_meta = media_report.get("probe", {})
+    project_duration = float(probe_meta.get("duration_seconds") or 12.0)
+    editable_project = {
+        "name": "LUNAVIKO Editable Short",
+        "fps": 24,
+        "duration_seconds": project_duration,
+        "picture": [{"path": video.name, "name": video.name,
+                     "start_seconds": 0, "duration_seconds": project_duration}],
+        "dialogue": ([{"path": "narration.wav", "start_seconds": 0,
+                       "duration_seconds": project_duration}] if (output_dir / "narration.wav").is_file() else []),
+        "music": ([{"path": "background_music.wav", "start_seconds": 0,
+                    "duration_seconds": project_duration}] if (output_dir / "background_music.wav").is_file() else []),
+        "captions": ([{"path": "subtitles.srt", "start_seconds": 0,
+                       "duration_seconds": project_duration}] if (output_dir / "subtitles.srt").is_file() else []),
+        "metadata": {"rights_manifest": "asset_rights_manifest.json",
+                     "shot_plan": "lunaviko_3d_short.shot_plan.json",
+                     "native_scene": "lunaviko_3d_short.blend" if (output_dir / "lunaviko_3d_short.blend").is_file() else None,
+                     "note": "Video is a flattened picture track; separate audio/caption tracks are editable references; optional native Blender scene is included when present."},
+    }
+    editable_project_path = output_dir / "editable_project.json"
+    editable_project_path.write_text(json.dumps(editable_project, indent=2) + "\n", encoding="utf-8")
+    editable_timeline_path = output_dir / "lunaviko_editable_project.otio"
+    build_editable_timeline(editable_project, editable_timeline_path)
+
     candidates = [
         video,
         media_report_path,
@@ -253,6 +290,11 @@ def main() -> None:
         output_dir / "lunaviko_3d_short.mp4",
         output_dir / "lunaviko_3d_short.production_project.json",
         output_dir / "lunaviko_3d_short.shot_plan.json",
+        output_dir / "lunaviko_3d_short.blend",
+        editable_project_path,
+        editable_timeline_path,
+        output_dir / "creative_review.json",
+        output_dir / "creative_quality_report.json",
     ]
 
     # Include the exact scene images referenced by the final story, not every

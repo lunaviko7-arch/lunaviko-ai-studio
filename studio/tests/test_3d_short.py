@@ -118,6 +118,27 @@ class ThreeDShortTests(unittest.TestCase):
         self.assertIn('"speaker_1"', source)
         self.assertIn('"speaker_2"', source)
 
+    def test_renderer_rejects_invalid_character_identity_registry(self):
+        import json
+        import tempfile
+
+        invalid_registry = {
+            "hero": {
+                "id": "LunaHero", "display_name": "Luna", "x": 0,
+                "body_color": [0.1, 0.2, 0.3],
+                "accent_color": [0.4, 0.5, 0.6],
+                "skin_color": [0.7, 1.5, 0.9],
+            }
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            registry_path = Path(directory) / "characters.json"
+            registry_path.write_text(json.dumps(invalid_registry), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                generate_3d_short.main([
+                    "--idea", "A short story",
+                    "--characters-json", str(registry_path),
+                ])
+
     def test_empty_idea_is_rejected(self):
         with self.assertRaises(SystemExit):
             generate_3d_short.main(["--idea", "   "])

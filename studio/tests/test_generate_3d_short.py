@@ -52,6 +52,27 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             command = generate_3d_short.build_command("/usr/bin/blender", "Story", output, 10, profiles, plan)
         self.assertEqual(command[-2:], ["--shot-plan", str(plan.resolve())])
 
+    def test_build_command_passes_optional_viseme_and_environment_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = generate_3d_short.build_command(
+                "/usr/bin/blender", "Story", root / "draft.mp4", 10,
+                root / "characters.json", quality="preview",
+                viseme_json=root / "visemes.json", environment_json=root / "environment.json",
+            )
+        self.assertIn("--viseme-json", command)
+        self.assertIn("--environment-json", command)
+        self.assertEqual(command[command.index("--quality") + 1], "preview")
+
+    def test_build_command_passes_native_blender_project_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            command = generate_3d_short.build_command(
+                "/usr/bin/blender", "Story", root / "draft.mp4", 10,
+                root / "characters.json", project_file=root / "draft.blend",
+            )
+        self.assertEqual(command[-2:], ["--project-file", str((root / "draft.blend").resolve())])
+
     def test_main_converts_story_json_and_passes_plan_to_blender(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -123,6 +144,29 @@ class ThreeDShortLauncherTests(unittest.TestCase):
 
             self.assertEqual(result, 0)
             self.assertGreater(output.stat().st_size, 0)
+
+    def test_main_requires_blend_file_when_save_blend_requested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "draft.mp4"
+            def fake_blender(command, check=False, **kwargs):
+                if "-show_entries" in command:
+                    metadata = {
+                        "format": {"duration": "5.0"},
+                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+                    }
+                    return type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
+                output.write_bytes(b"mock-mp4")
+                return type("Result", (), {"returncode": 0})()
+            with (
+                patch.object(generate_3d_short.shutil, "which", return_value="/usr/bin/blender"),
+                patch.object(generate_3d_short, "detect_hardware", return_value={"recommended_quality": "preview"}),
+                patch.object(generate_3d_short.subprocess, "run", side_effect=fake_blender),
+            ):
+                result = generate_3d_short.main([
+                    "--idea", "A short test story", "--duration", "5",
+                    "--output", str(output), "--save-blend",
+                ])
+            self.assertEqual(result, 6)
 
     def test_main_returns_failure_when_blender_does_not_create_output(self):
         with tempfile.TemporaryDirectory() as tmp:

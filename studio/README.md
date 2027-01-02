@@ -173,6 +173,99 @@ Available broad visual treatments: `cinematic_3d`, `anime_inspired`, `manhwa_pan
 
 The `--format` option selects vertical Shorts or horizontal landscape output; `--length` selects a short or longer story. AI mode uses the local story model to generate the new story. The offline template mode records the premise/style and supplies styled scene prompts, but is a deterministic fallback rather than a full story-rewriting model. Visual style labels are broad visual categories; they do not guarantee every scene will render perfectly consistently.
 
+## Creative Director upgrades
+
+The staged plan for character identity locking, emotion-aware acting, smart cinematography, advanced lip-sync, timed sound design, automated quality inspection, dynamic environments, and story-universe continuity is documented in [`CREATIVE_DIRECTOR_UPGRADES.md`](CREATIVE_DIRECTOR_UPGRADES.md). This is a staged implementation plan; features remain subject to their stated tests and render-review gates.
+
 ## Integrated production architecture
 
 The ten connected production systems and their implementation gates are documented in [`INTEGRATED_PRODUCTION_SYSTEMS.md`](INTEGRATED_PRODUCTION_SYSTEMS.md). The shared versioned project contract and adapters live in `production_contract.py`; tests are in `tests/test_production_contract.py`. These are foundational architecture and validation components, not a claim that every production feature is complete.
+
+
+## Creative Director tools (experimental foundations)
+
+The separate `creative_director.py` module provides deterministic, offline-first helpers for professional motion metadata, scene-aware media ranking, frame-indexed audio cues, original procedural WAV effects, advisory creative review, and multi-track OpenTimelineIO-shaped JSON export. It does not silently download media, approve third-party licences, or publish projects.
+
+Examples from the repository root:
+
+```bash
+# Generate an original short UI-style sound
+python studio/creative_director_cli.py sfx --kind magic_chime --duration 0.4 --output studio/output/magic_chime.wav
+
+# Convert animation frame cues to exact timeline timestamps
+python studio/creative_director_cli.py audio-timeline --events studio/output/audio_events.json --fps 24 --output studio/output/audio_timeline.json
+
+# Create an advisory review from a generated shot plan
+python studio/creative_director_cli.py review --shot-plan studio/output/lunaviko_3d_short.shot_plan.json --output studio/output/creative_review.json
+
+# Search Openverse metadata only; inspect each licence and attribution before use
+python studio/creative_director_cli.py openverse --query "forest ambience" --output studio/output/openverse_candidates.json
+
+# Export separate editable media tracks from a project descriptor
+python studio/creative_director_cli.py export-otio --project studio/output/editable_project.json --output studio/output/lunaviko_project.otio
+```
+
+The media picker ranks candidate metadata supplied by a creator; Openverse results remain unapproved until rights are checked. Procedural sound effects are simple original tones, not substitutes for reviewed professional recordings. The OTIO export references separate media tracks and requires a target-editor reopen check; it does not convert a flattened MP4 into independently editable source layers. These helpers are experimental and must pass CI plus real project review before being treated as production-ready.
+
+
+### Advanced Creative Director workflows
+
+Generate word/phoneme-timed viseme cues from an aligned word JSON file (each word needs `text`, `start`, and `end`; local eSpeak NG can estimate phoneme sequences inside each word interval):
+
+```bash
+python studio/creative_director_cli.py visemes --words studio/output/whisper_words.json --duration 12 --fps 24 --phonemize --output studio/output/visemes.json
+```
+
+Create bounded environment keyframes (for example, begin in a clear day and transition to mist):
+
+```bash
+printf '[{"at_seconds":0,"profile":{"preset":"clear_day"}},{"at_seconds":5,"profile":{"preset":"night_mist","fog_density":0.4}}]' > studio/output/environment_changes.json
+python studio/creative_director_cli.py environment --changes studio/output/environment_changes.json --fps 24 --duration 12 --output studio/output/environment_keyframes.json
+```
+
+Pass the generated cues and optional environment keyframes into the Blender launcher:
+
+```bash
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --viseme-json studio/output/visemes.json --environment-json studio/output/environment_keyframes.json --output studio/output/lunaviko_3d_short.mp4
+```
+
+Save an editable native Blender scene alongside the rendered MP4:
+
+```bash
+python studio/generate_3d_short.py --idea "Two friends discover a glowing map" --duration 12 --save-blend --output studio/output/lunaviko_3d_short.mp4
+```
+
+This preserves the procedural 3D scene, character objects, lights, cameras, and animation curves in a `.blend` file. The exported MP4 is still a flattened video; external audio and captions remain separate timeline references in the OTIO project.
+
+Inspect a completed render for full decode, black/frozen intervals, audio levels, stream presence, portrait dimensions and subtitle cue bounds:
+
+```bash
+python studio/creative_director_cli.py inspect-media --video studio/output/lunaviko_3d_short.mp4 --subtitles studio/output/subtitles.srt --output studio/output/creative_quality_report.json
+```
+
+Mix separate narration, ducked background music and timed SFX into a new MP4 (the source render is preserved):
+
+```bash
+python studio/creative_director_cli.py mix-audio --video studio/output/lunaviko_3d_short.mp4 --narration studio/output/narration.wav --music studio/output/background_music.wav --effects studio/output/audio_effects.json --output studio/output/lunaviko_mixed.mp4
+```
+
+Search image candidates for props/background references (metadata only; no downloads):
+
+```bash
+python studio/creative_director_cli.py openverse --media-type images --query "stylized forest clearing" --output studio/output/image_candidates.json
+```
+
+Character canon is stored with the series project memory. A changed appearance, ID, name, or removed canonical character is blocked unless the creator explicitly approves it:
+
+```bash
+python studio/apply_project_memory.py --seed-only
+python studio/apply_project_memory.py --seed-only --approve-character-changes
+```
+
+Review an Openverse candidate's known licence restrictions before creator approval:
+
+```bash
+python studio/creative_director_cli.py rights-review --candidate studio/output/openverse_candidate.json --creator-approved --output studio/output/rights_review.json
+```
+
+Packaging now includes an OTIO-shaped separate-track timeline and an objective media-quality report when the standard package command runs. Word-level viseme intervals remain estimates unless the supplied timing came from a real forced aligner; eSpeak NG estimates phoneme order within each word, not exact phoneme boundaries. A flattened video remains a flattened picture track.
