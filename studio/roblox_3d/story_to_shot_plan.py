@@ -77,7 +77,7 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             elif "walk" in motion_text: motion_preset = "walk"
             elif "point" in motion_text: motion_preset = "point"
             elif "react" in motion_text or "surprise" in motion_text: motion_preset = "react"
-        if motion_preset not in {"walk", "run", "point", "react", "gentle_idle", "idle"}:
+        if motion_preset not in {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}:
             motion_preset = "gentle_idle"
         shots.append({
             "shot_id": f"shot_{index:03d}",
