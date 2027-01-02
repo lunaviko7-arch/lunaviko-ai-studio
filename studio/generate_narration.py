@@ -66,8 +66,6 @@ def write_narration_outputs(
             audio.writeframes(samples.tobytes())
 
         generated_timing = dict(timing_data)
-        generated_timing.setdefault("sample_rate", sample_rate)
-        generated_timing.setdefault("total_duration_seconds", len(samples) / sample_rate)
         timing_temp.write_text(
             json.dumps(generated_timing, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
