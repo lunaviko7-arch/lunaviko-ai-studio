@@ -183,7 +183,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         visual = str(item.get("visual_prompt", "")).strip()
         camera = str(item.get("camera_direction") or "cinematic medium tracking shot with a gentle push-in").strip()
         character_motion = str(item.get("character_motion") or "the main character takes a clear action, gestures naturally and reacts with an expressive face").strip()
-        action_beat = bool(item.get("action_beat", False))
+        action_beat = item.get("action_beat") is True
         if not caption or not visual:
             raise ValueError(f"AI scene {index} is missing caption or visual_prompt.")
         # Preserve character identity and provide explicit motion/shot guidance downstream.
