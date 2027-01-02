@@ -46,23 +46,31 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
     return report
 
 
-def run(*command: str, optional: bool = False, track_status: bool = True) -> bool:
-    step_name = Path(command[0]).stem if command else "pipeline_step"
+def run(*command: str, optional: bool = False, track_status: bool = True, stage_name: str | None = None) -> bool:
+    step_name = stage_name or (Path(command[0]).stem if command else "pipeline_step")
     print(f"\n[LUNAVIKO] Starting: {step_name}", flush=True)
     if track_status:
         record_stage(step_name, "running")
     try:
-        subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent, check=True)
+        result = subprocess.run([sys.executable, "-u", *command], cwd=ROOT.parent,
+                                check=True, capture_output=True, text=True)
+        if result.stdout:
+            print(result.stdout, end="" if result.stdout.endswith("\\n") else "\\n")
+        if result.stderr:
+            print(result.stderr, end="" if result.stderr.endswith("\\n") else "\\n", file=sys.stderr)
         if track_status:
             record_stage(step_name, "completed")
         print(f"[LUNAVIKO] Completed: {step_name}", flush=True)
         return True
     except (OSError, subprocess.CalledProcessError) as exc:
-        detail = f"{type(exc).__name__}; return code {exc.returncode}" if isinstance(exc, subprocess.CalledProcessError) else type(exc).__name__
+        if isinstance(exc, subprocess.CalledProcessError):
+            detail = f"{type(exc).__name__}; return code {exc.returncode}; stderr={(exc.stderr or exc.stdout or '').strip()[:350]}"
+        else:
+            detail = f"{type(exc).__name__}: {exc}"[:500]
         if track_status:
             record_stage(step_name, "skipped" if optional else "failed", detail)
         if optional:
-            print(f"[LUNAVIKO] Optional step skipped: {step_name} ({type(exc).__name__})", flush=True)
+            print(f"[LUNAVIKO] Optional step skipped: {step_name} ({detail})", flush=True)
             return False
         print(f"[LUNAVIKO] Failed: {step_name} ({type(exc).__name__})", flush=True)
         raise
@@ -113,6 +121,10 @@ def main() -> None:
     parser.add_argument("--tts-provider", choices=("espeak", "edge"), default="espeak", help="Optional online Edge TTS; eSpeak remains the offline default.")
     parser.add_argument("--whisper-check", action="store_true", help="Opt in to local Whisper transcription validation (downloads the selected model on first use).")
     parser.add_argument("--whisper-model", choices=("tiny", "base", "small", "medium"), default="tiny")
+    parser.add_argument("--whisper-language", default="en", help="Whisper language code, e.g. en, hi.")
+    parser.add_argument("--edge-voice", default="en-US-AriaNeural", help="Edge TTS voice name.")
+    parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5% or -10%.")
+    parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
@@ -135,11 +147,14 @@ def main() -> None:
         "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
         "thumbnail_draft.jpg", "youtube_metadata_draft.json",
         "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
-        "pipeline_status.json",
+        "pipeline_status.json", "whisper_validation.json", "lunaviko_hyperframes.mp4",
     ):
         path = OUTPUT / name
         if path.is_file():
             path.unlink()
+    stale_project = OUTPUT / "hyperframes_project"
+    if stale_project.is_dir():
+        shutil.rmtree(stale_project)
     record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}")
 
     trend_brief = OUTPUT / "trend_brief.json"
@@ -175,25 +190,40 @@ def main() -> None:
         run("studio/generate_art.py")
     run("studio/check_story.py")
     if args.tts_provider == "edge":
-        tts_ok = run("studio/generate_narration_edge.py", optional=True)
-        if not tts_ok:
-            record_stage("narration_provider", "fallback", "Edge TTS unavailable; retrying with offline eSpeak.")
-            run("studio/generate_narration.py", "--voice", args.voice, optional=True)
+        tts_ok = run("studio/generate_narration_edge.py", "--voice", args.edge_voice,
+                     "--rate", args.edge_rate, "--timeout", str(args.edge_timeout),
+                     "--out-dir", str(OUTPUT), optional=True, stage_name="narration_edge")
+        if tts_ok:
+            record_stage("narration_provider", "completed", f"Edge TTS voice={args.edge_voice}; rate={args.edge_rate}.")
+        else:
+            record_stage("narration_provider", "fallback", "Edge TTS failed; attempting offline eSpeak.")
+            espeak_ok = run("studio/generate_narration.py", "--voice", args.voice,
+                            optional=True, stage_name="narration_espeak_fallback")
+            if espeak_ok:
+                record_stage("narration_provider", "fallback", "Edge TTS failed; offline eSpeak narration completed.")
+            else:
+                record_stage("narration_provider", "failed", "Edge TTS and offline eSpeak both failed.")
     else:
-        run("studio/generate_narration.py", "--voice", args.voice, optional=True)
-    if not (OUTPUT / "narration.wav").is_file():
+        espeak_ok = run("studio/generate_narration.py", "--voice", args.voice,
+                        optional=True, stage_name="narration_espeak")
+        record_stage("narration_provider", "completed" if espeak_ok else "failed",
+                     "Offline eSpeak selected." if espeak_ok else "Offline eSpeak failed.")
+    narration_file = OUTPUT / "narration.wav"
+    if not narration_file.is_file() or narration_file.stat().st_size == 0:
         record_stage("narration", "skipped", "No narration WAV was produced; review the pipeline log.")
     else:
         record_stage("narration", "completed", "Narration WAV created.")
     run("studio/generate_music.py")
     run("studio/generate_subtitles.py")
     if args.whisper_check:
-        run("studio/validate_narration_whisper.py", "--model", args.whisper_model, optional=True)
+        run("studio/validate_narration_whisper.py", "--model", args.whisper_model,
+            "--language", args.whisper_language, "--out-dir", str(OUTPUT),
+            optional=True, stage_name="whisper_validation")
     else:
         record_stage("whisper_validation", "skipped", "Opt in with --whisper-check; no model downloaded.")
     run("studio/create_video.py")
     if args.renderer == "hyperframes":
-        run("studio/render_hyperframes.py", optional=True)
+        run("studio/render_hyperframes.py", optional=True, stage_name="hyperframes_renderer")
     else:
         record_stage("hyperframes_renderer", "skipped", "FFmpeg renderer selected; use --renderer hyperframes to try the optional alternate.")
     run("studio/prepare_publish.py")
