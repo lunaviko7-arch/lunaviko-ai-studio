@@ -83,7 +83,8 @@ Return ONLY valid JSON, no markdown, with this exact shape:
       "narration": "Natural spoken narration for this scene, 1-2 sentences",
       "camera_direction": "specific shot size, camera angle, and camera movement",
       "character_motion": "specific visible character action plus secondary environment motion",
-      "visual_prompt": "Detailed 3D scene, setting, composition, materials and lighting"
+      "action_beat": false,
+      "visual_prompt": "Detailed scene, setting, composition, materials and lighting suited to the selected visual style"
     }}
   ]
 }}
@@ -97,6 +98,7 @@ Requirements:
 - camera_direction must name the framing, angle and movement (for example: low-angle medium shot with a slow push-in, side tracking shot, or overhead descending shot).
 - character_motion must describe visible movement, not just emotion or a static pose.
 - Use lighting, texture, depth, detailed environments and composition appropriate to the selected visual style. Keep foreground/background separation clear and readable.
+- For anime_action only, plan 2-3 decisive action_beat scenes across the full story. Mark only those scenes action_beat: true; use expressive close-ups, strong foreshortening, clear silhouettes, anticipation and follow-through. Keep quieter scenes visually varied and readable.
 - No text, captions, letters, logos or watermarks inside generated images.
 - Keep the story coherent, original, age-appropriate and suitable for a general audience.
 - The output video layout is {video_format}; compose every scene for {composition}.
@@ -181,6 +183,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         visual = str(item.get("visual_prompt", "")).strip()
         camera = str(item.get("camera_direction") or "cinematic medium tracking shot with a gentle push-in").strip()
         character_motion = str(item.get("character_motion") or "the main character takes a clear action, gestures naturally and reacts with an expressive face").strip()
+        action_beat = bool(item.get("action_beat", False))
         if not caption or not visual:
             raise ValueError(f"AI scene {index} is missing caption or visual_prompt.")
         # Preserve character identity and provide explicit motion/shot guidance downstream.
@@ -193,6 +196,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
             "narration": narration,
             "camera_direction": camera,
             "character_motion": character_motion,
+            "action_beat": action_beat,
             "visual_prompt": visual
         })
 
