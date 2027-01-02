@@ -7,6 +7,7 @@ Hugging Face story and image models. This tool never publishes or uploads.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "output"
 PIPELINE_STATUS = OUTPUT / "pipeline_status.json"
 RESUME_MODE = False
+RUN_SIGNATURE = ""
 
 
 def stage_artifacts(stage: str) -> list[Path]:
@@ -61,6 +63,8 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
         entry["detail"] = detail[:500]
     report.setdefault("stages", {})[stage] = entry
     report["updated_at"] = _timestamp()
+    if RUN_SIGNATURE:
+        report["run_signature"] = RUN_SIGNATURE
     PIPELINE_STATUS.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -170,9 +174,26 @@ def main() -> None:
         if not torch.cuda.is_available():
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
-    global RESUME_MODE
-    RESUME_MODE = args.resume
-    episode_id = args.episode_id or datetime.now(timezone.utc).strftime("episode-%Y%m%d-%H%M%S")
+    global RESUME_MODE, RUN_SIGNATURE
+    config = {
+        "idea": args.idea, "format": args.format, "length": args.length,
+        "ai": args.ai, "visual_style": args.visual_style,
+        "story_model": args.story_model, "image_model": args.image_model,
+        "tts_provider": args.tts_provider, "voice": args.voice,
+        "renderer": args.renderer, "blender_3d": args.blender_3d,
+        "3d_quality": args.__dict__["3d_quality"],
+    }
+    RUN_SIGNATURE = hashlib.sha256(json.dumps(config, sort_keys=True).encode("utf-8")).hexdigest()
+    run_config_path = OUTPUT / "run_config.json"
+    prior_config = {}
+    if args.resume:
+        try:
+            prior_config = json.loads(run_config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raise SystemExit("Cannot resume: run_config.json is missing or invalid. Start a fresh run.")
+        if prior_config.get("run_signature") != RUN_SIGNATURE:
+            raise SystemExit("Cannot resume with changed story or settings. Start a fresh run instead.")
+    episode_id = args.episode_id or prior_config.get("episode_id") or datetime.now(timezone.utc).strftime("episode-%Y%m%d-%H%M%S")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     if not args.resume:
         for name in (
@@ -180,7 +201,7 @@ def main() -> None:
             "subtitles.srt", "lunaviko_short.mp4", "lunaviko_short_audio.mp4",
             "thumbnail_draft.jpg", "youtube_metadata_draft.json",
             "lunaviko_review_package.zip", "trend_brief.json", "animation_status.json",
-            "pipeline_status.json", "whisper_validation.json", "creative_review.json",
+            "pipeline_status.json", "run_config.json", "whisper_validation.json", "creative_review.json",
             "asset_rights_review.json",
             "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
         ):
@@ -190,7 +211,8 @@ def main() -> None:
         stale_project = OUTPUT / "hyperframes_project"
         if stale_project.is_dir():
             shutil.rmtree(stale_project)
-    record_stage("pipeline", "running", f"format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
+    run_config_path.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\\n", encoding="utf-8")
+    record_stage("pipeline", "running", f"episode={episode_id}; format={args.format}; length={args.length}; ai={args.ai}; visual_style={args.visual_style}; inspired={bool(args.reference_premise)}")
 
     trend_brief = OUTPUT / "trend_brief.json"
     if args.trend_aware:
