@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from pathlib import Path
 
 from creative_director import (
@@ -147,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export-otio":
             path = build_editable_timeline(_read_json(args.project), args.output)
             print(f"Editable OTIO timeline saved: {path}")
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     return 0
 
