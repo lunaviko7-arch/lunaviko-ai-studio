@@ -222,6 +222,8 @@ def main() -> None:
     else:
         record_stage("whisper_validation", "skipped", "Opt in with --whisper-check; no model downloaded.")
     run("studio/create_video.py")
+    run("studio/creative_tools.py", "--video", str(OUTPUT / "lunaviko_short.mp4"),
+        "--out", str(OUTPUT / "creative_review.json"), optional=True)
     if args.renderer == "hyperframes":
         run("studio/render_hyperframes.py", optional=True, stage_name="hyperframes_renderer")
     else:
