@@ -8,7 +8,7 @@ from creator_business import empty_business_data, add_transaction
 from creator_business_plus import (
     add_client_project, add_digital_asset, disclosure_check, growth_insights,
     import_analytics_csv, monetization_readiness, monthly_report,
-    render_dashboard, sponsorship_draft, verify_opportunity_checklist,
+    render_dashboard, save_sponsorship_draft, sponsorship_draft, verify_opportunity_checklist,
 )
 
 
@@ -63,6 +63,15 @@ class CreatorBusinessPlusTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sponsorship_draft(channel_name="", content_focus="x", audience_summary="x",
                 proposed_deliverable="x", disclosure_plan="x")
+\n
+    def test_sponsorship_draft_can_be_saved_locally_without_sending(self):
+        data = empty_business_data()
+        draft = save_sponsorship_draft(data, channel_name="LUNAVIKO",
+            content_focus="Original animation", audience_summary="Verified stats pending",
+            proposed_deliverable="One sponsored short",
+            disclosure_plan="Platform toggle and clear audience disclosure")
+        self.assertEqual(len(data["sponsorship_drafts"]), 1)
+        self.assertEqual(draft["status"], "draft_only")
 
     def test_disclosure_checker_requires_both_disclosure_methods(self):
         result = disclosure_check(sponsored=True, affiliate=False, free_product=False,
