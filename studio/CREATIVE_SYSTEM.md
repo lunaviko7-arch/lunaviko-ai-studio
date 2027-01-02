@@ -6,7 +6,7 @@ This module adds free, local-first creative quality tools without a Claude or pa
 
 - `creative_tools.py`: local MP4 diagnostics using the project's bundled FFmpeg, Pillow, and Python standard library.
 - `project_memory.json`: editable LUNAVIKO brand palette, font choices, caption placement, and liked/disliked design patterns.
-- `MOTION_PRESETS`: 56 reusable original motion recipes for titles, subtitles, charts, explainers, scenes, characters, transitions, callouts, backgrounds, and end cards.
+- `MOTION_PRESETS`: 56 reusable original motion recipes for titles, subtitles, charts, explainers, scenes, characters, transitions, callouts, backgrounds, and end cards. Five scene camera recipes are now connected to the Python renderer for generated template stories.
 
 ## Run a local video check
 
@@ -22,7 +22,7 @@ The report is written to `studio/output/creative_review.json`. Change the sampli
 
 The reviewer samples frames, checks for nearly black or low-detail samples, flags large visual changes for human inspection, checks for an audio stream, and reports long audio-silence regions. These are objective heuristics, not AI visual understanding. It does not reliably detect semantic story errors, character identity drift, incorrect lip sync, bad acting, subtitle spelling, or whether music sounds good. A person must watch and listen to the full MP4.
 
-The motion recipes are a small internal catalogue, not an imported GSAP skills package. They describe animation intent and easing suggestions; they do not automatically add GSAP to the Python renderer. The existing renderer remains dependency-free and uses its own smooth camera easing.
+The motion recipes are original internal recipes, not an imported GSAP skills package. The template story generator assigns push-in, pan-left, orbit-soft, pull-back, and pan-right scene recipes; the renderer reads those scene fields and applies smooth camera movement to both generated artwork and still-art fallbacks. AI stories continue to use their natural-language camera directions. Title, chart, character-layer, and transition recipes remain a catalogue for future renderer integration; they are not yet animated as independent layers.
 
 ## Project memory
 
