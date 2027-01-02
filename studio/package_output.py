@@ -32,6 +32,13 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     if story_path is not None and story_path.is_file():
         try:
             story_data = json.loads(story_path.read_text(encoding="utf-8"))
+            if isinstance(story_data, dict) and isinstance(story_data.get("scenes"), list):
+                for scene in story_data["scenes"]:
+                    if isinstance(scene, dict):
+                        for key in ("image", "animation"):
+                            value = scene.get(key)
+                            if isinstance(value, str) and value.strip():
+                                referenced_assets.append(value.strip())
             resolution = story_data.get("resolution") if isinstance(story_data, dict) else None
             if (isinstance(resolution, list) and len(resolution) == 2
                     and all(isinstance(value, int) and not isinstance(value, bool) and value > 0
