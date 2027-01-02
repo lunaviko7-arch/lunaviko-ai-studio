@@ -262,6 +262,30 @@ def render_dashboard(data: dict[str, Any], output_path: str | Path) -> Path:
         f"<tr><th>{html.escape(currency)}</th><td>{v['estimated_income']:.2f}</td><td>{v['received_income']:.2f}</td><td>{v['planned_expenses']:.2f}</td><td>{v['paid_expenses']:.2f}</td></tr>"
         for currency, v in sorted(finance.items())
     ) or '<tr><td colspan="5">No financial records yet.</td></tr>'
+    opportunity_rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in (
+            x.get("name", ""), x.get("category", ""), x.get("status", "unverified"), x.get("checked_on", ""),
+        )) + "</tr>" for x in data.get("opportunities", [])
+    ) or '<tr><td colspan="4">No opportunity leads recorded.</td></tr>'
+    asset_rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in (
+            x.get("title", ""), x.get("asset_type", ""), x.get("version", ""),
+            x.get("distribution_status", "catalogued_not_published"),
+        )) + "</tr>" for x in data.get("digital_assets", [])
+    ) or '<tr><td colspan="4">No digital assets catalogued.</td></tr>'
+    project_rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in (
+            x.get("project_name", ""), x.get("status", "planning_only"),
+            len(x.get("milestones", [])),
+            "Adult review required" if x.get("adult_review_required", True) else "Review not flagged",
+        )) + "</tr>" for x in data.get("client_projects", [])
+    ) or '<tr><td colspan="4">No projects recorded.</td></tr>'
+    sponsorship_rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in (
+            x.get("channel_name", ""), x.get("content_focus", ""),
+            x.get("status", "draft_only"), x.get("adult_review", ""),
+        )) + "</tr>" for x in data.get("sponsorship_drafts", [])
+    ) or '<tr><td colspan="4">No sponsorship drafts recorded.</td></tr>'
     document = f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LUNAVIKO Creator Dashboard</title><style>
 body{{font:16px system-ui,sans-serif;background:#0b1020;color:#f5f6fa;margin:0;padding:2rem}}
@@ -276,7 +300,7 @@ small{{color:#b8c3d9}}a{{color:#ffd34a}}</style><main><h1>LUNAVIKO Creator Dashb
 <article><small>Subscribers gained*</small><br><big>{totals['subs']:,}</big></article></div>
 <section><h2>Content performance</h2><table><tr><th>Date</th><th>Platform</th><th>Content ID</th><th>Views</th><th>Watch min</th><th>Subs gained</th></tr>{rows}</table></section>
 <section><h2>Financial records</h2><table><tr><th>Currency</th><th>Estimated income</th><th>Received income</th><th>Planned expenses</th><th>Paid expenses</th></tr>{finance_rows}</table></section>
-<p><small>*Snapshot totals may double-count views if multiple exports overlap. Estimates are not received payments. This dashboard is not financial or legal advice.</small></p></main></html>"""
+<section><h2>Opportunity leads</h2><table><tr><th>Name</th><th>Category</th><th>Status</th><th>Checked</th></tr>{opportunity_rows}</table></section>\n<section><h2>Digital asset catalogue</h2><table><tr><th>Asset</th><th>Type</th><th>Version</th><th>Status</th></tr>{asset_rows}</table></section>\n<section><h2>Project planning</h2><table><tr><th>Project</th><th>Status</th><th>Milestones</th><th>Review</th></tr>{project_rows}</table></section>\n<section><h2>Sponsorship drafts</h2><table><tr><th>Channel</th><th>Focus</th><th>Status</th><th>Review note</th></tr>{sponsorship_rows}</table></section>\n<p><small>*Snapshot totals may double-count views if multiple exports overlap. Estimates are not received payments. This dashboard is not financial or legal advice.</small></p></main></html>"""
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(document, encoding="utf-8")
