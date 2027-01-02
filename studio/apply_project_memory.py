@@ -23,6 +23,24 @@ def main() -> int:
     args = parser.parse_args()
     story = json.loads(args.story.read_text(encoding="utf-8"))
     state = load_project_state(args.state)
+    character_registry = ROOT / "roblox_3d" / "characters.json"
+    if character_registry.is_file():
+        registry = json.loads(character_registry.read_text(encoding="utf-8"))
+        for role in ("hero", "friend"):
+            profile = registry.get(role, {})
+            if not isinstance(profile, dict) or not profile.get("id"):
+                continue
+            colors = {
+                key: profile.get(key) for key in ("body_color", "accent_color", "skin_color")
+            }
+            appearance = "Original reusable block-style character; color profile " + json.dumps(colors)
+            state.setdefault("characters", {}).setdefault(profile["id"], {
+                "name": str(profile.get("display_name") or profile["id"]),
+                "appearance": appearance,
+                "outfit": "",
+                "voice_profile": "",
+                "notes": "Stable character registry ID; horizontal staging x=" + str(profile.get("x", 0)),
+            })
     apply_continuity_to_story(story, state)
     temporary = args.story.with_suffix(args.story.suffix + ".tmp")
     temporary.write_text(json.dumps(story, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
