@@ -229,6 +229,37 @@ def add_tree(x, y, trunk_mat, leaf_mat, size=1.0):
 def aim(obj, point):
     obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
+
+def animate_camera_move(camera, target, start_frame, end_frame, preset="wide", phase=0):
+    """Add a restrained, eased camera move to a non-tracking story shot."""
+    if end_frame <= start_frame:
+        return
+    base_location = camera.location.copy()
+    base_lens = float(camera.data.lens)
+    preset = str(preset or "wide").lower()
+    if preset in {"over_shoulder"}:
+        offset = Vector((0.24 if phase % 2 == 0 else -0.24, 0.06, 0.025))
+        lens_delta = 0.8
+    elif preset in {"hero_close", "friend_close", "detail"}:
+        offset = Vector((0.0, 0.18, 0.015))
+        lens_delta = 1.2
+    else:
+        offset = Vector((0.0, 0.28, 0.025))
+        lens_delta = 1.0
+    camera.location = base_location
+    aim(camera, target)
+    camera.keyframe_insert(data_path="location", frame=start_frame)
+    camera.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+    camera.data.lens = base_lens
+    camera.data.keyframe_insert(data_path="lens", frame=start_frame)
+    camera.location = base_location + offset
+    aim(camera, target)
+    camera.keyframe_insert(data_path="location", frame=end_frame)
+    camera.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+    camera.data.lens = base_lens + lens_delta
+    camera.data.keyframe_insert(data_path="lens", frame=end_frame)
+
+
 def main():
     args = arguments()
     profile_path = Path(args.characters_json)
@@ -383,6 +414,15 @@ def main():
             target = str(shot.get("motion_target") or "both").strip().lower()
             hero_names = {hero_id.lower(), str(hero_profile.get("display_name", "")).lower(), "hero"}
             friend_names = {friend_id.lower(), str(friend_profile.get("display_name", "")).lower(), "friend"}
+            if camera_id != "tracking":
+                camera_target = {
+                    "wide": (0, 0, 1.55),
+                    "hero_close": (-0.85, 0, 2.15),
+                    "friend_close": (1.05, 0, 2.15),
+                    "over_shoulder": (0, 0, 1.65),
+                    "detail": (-0.85, 0, 2.25),
+                }.get(camera_id, (0, 0, 1.65))
+                animate_camera_move(camera, camera_target, frame, end_frame, camera_id, shot_index)
             if camera_id == "tracking":
                 # Follow the selected performer during this shot only.
                 focus_x = -0.85 if target in hero_names else (1.05 if target in friend_names else 0.10)
