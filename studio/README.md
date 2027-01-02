@@ -180,3 +180,29 @@ The staged plan for character identity locking, emotion-aware acting, smart cine
 ## Integrated production architecture
 
 The ten connected production systems and their implementation gates are documented in [`INTEGRATED_PRODUCTION_SYSTEMS.md`](INTEGRATED_PRODUCTION_SYSTEMS.md). The shared versioned project contract and adapters live in `production_contract.py`; tests are in `tests/test_production_contract.py`. These are foundational architecture and validation components, not a claim that every production feature is complete.
+
+
+## Creative Director tools (experimental foundations)
+
+The separate `creative_director.py` module provides deterministic, offline-first helpers for professional motion metadata, scene-aware media ranking, frame-indexed audio cues, original procedural WAV effects, advisory creative review, and multi-track OpenTimelineIO-shaped JSON export. It does not silently download media, approve third-party licences, or publish projects.
+
+Examples from the repository root:
+
+```bash
+# Generate an original short UI-style sound
+python studio/creative_director_cli.py sfx --kind magic_chime --duration 0.4 --output studio/output/magic_chime.wav
+
+# Convert animation frame cues to exact timeline timestamps
+python studio/creative_director_cli.py audio-timeline --events studio/output/audio_events.json --fps 24 --output studio/output/audio_timeline.json
+
+# Create an advisory review from a generated shot plan
+python studio/creative_director_cli.py review --shot-plan studio/output/lunaviko_3d_short.shot_plan.json --output studio/output/creative_review.json
+
+# Search Openverse metadata only; inspect each licence and attribution before use
+python studio/creative_director_cli.py openverse --query "forest ambience" --output studio/output/openverse_candidates.json
+
+# Export separate editable media tracks from a project descriptor
+python studio/creative_director_cli.py export-otio --project studio/output/editable_project.json --output studio/output/lunaviko_project.otio
+```
+
+The media picker ranks candidate metadata supplied by a creator; Openverse results remain unapproved until rights are checked. Procedural sound effects are simple original tones, not substitutes for reviewed professional recordings. The OTIO export references separate media tracks and requires a target-editor reopen check; it does not convert a flattened MP4 into independently editable source layers. These helpers are experimental and must pass CI plus real project review before being treated as production-ready.
