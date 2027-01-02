@@ -196,7 +196,7 @@ def main() -> None:
             offline_story_command.extend(["--reference-premise", args.reference_premise])
         run(*offline_story_command)
         run("studio/generate_art.py")
-    run("studio/check_story.py")
+    run("studio/export_story_preproduction.py", "--story", "studio/story.json",\n        "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")\n    run("studio/check_story.py")
     if args.tts_provider == "edge":
         tts_ok = run("studio/generate_narration_edge.py", "--voice", args.edge_voice,
                      "--rate", args.edge_rate, "--timeout", str(args.edge_timeout),
