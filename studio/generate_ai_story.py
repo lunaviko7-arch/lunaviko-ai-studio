@@ -92,6 +92,12 @@ Return ONLY valid JSON, no markdown, with this exact shape:
   "character_voice_profiles": [
     {{"speaker_id": "character_1", "name": "Character name", "age_group": "teen", "voice_gender": "neutral", "vocal_quality": "clear", "vocal_condition": "natural", "energy": "medium"}}
   ],
+  "continuity_updates": {{
+    "events": ["Important completed events from this episode"],
+    "relationships": ["Meaningful relationship changes"],
+    "open_threads": ["Unresolved story questions"],
+    "locations": ["New or changed recurring locations"]
+  }},
   "scenes": [
     {{
       "caption": "short on-screen subtitle, maximum 10 words",
@@ -210,6 +216,25 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
             "vocal_condition": profile.get("vocal_condition", "natural"),
             "energy": profile.get("energy", "medium"),
         })
+    raw_updates = data.get("continuity_updates", {})
+    continuity_updates = {}
+    if isinstance(raw_updates, dict):
+        for key in ("events", "relationships", "open_threads", "locations"):
+            values = raw_updates.get(key, [])
+            if not isinstance(values, list):
+                continue
+            cleaned = []
+            for value in values[:30]:
+                if isinstance(value, str) and value.strip():
+                    cleaned.append(value.strip()[:500])
+                elif isinstance(value, dict):
+                    try:
+                        if len(json.dumps(value, ensure_ascii=False)) <= 1000:
+                            cleaned.append(value)
+                    except (TypeError, ValueError):
+                        continue
+            continuity_updates[key] = cleaned
+
     scenes = []
     for index, item in enumerate(scenes_raw, 1):
         if not isinstance(item, dict):
@@ -252,6 +277,7 @@ def generate(idea: str, video_format: str = "shorts", length: str = "short",
         "trend_sources": trend_sources or [],
         "character_bible": bible,
         "character_voice_profiles": voice_profiles,
+        "continuity_updates": continuity_updates,
         "fps": 24,
         "scene_duration_seconds": scene_duration_for_length(length),
         "resolution": [1080, 1920] if video_format == "shorts" else [1920, 1080],
