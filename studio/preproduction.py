@@ -99,6 +99,58 @@ def build_preproduction(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def build_story_preproduction(story: dict[str, Any]) -> dict[str, Any]:
+    """Adapt the existing one-prompt story format into shot/storyboard manifests."""
+    if not isinstance(story, dict):
+        raise ValueError("Story root must be an object.")
+    scenes = story.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("Story must contain a non-empty scenes list.")
+    default_duration = story.get("scene_duration_seconds", 4)
+    if isinstance(default_duration, bool) or not isinstance(default_duration, (int, float)) or default_duration <= 0:
+        raise ValueError("scene_duration_seconds must be a positive number.")
+    episode_id = "episode_01"
+    converted_scenes = []
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"scenes[{index - 1}] must be an object.")
+        duration = scene.get("duration_seconds", default_duration)
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration <= 0:
+            raise ValueError(f"scenes[{index - 1}].duration_seconds must be positive.")
+        caption = scene.get("narration") or scene.get("caption") or scene.get("description")
+        if not isinstance(caption, str) or not caption.strip():
+            raise ValueError(f"scenes[{index - 1}] needs narration, caption, or description.")
+        shot = {
+            "id": f"scene_{index:03d}_shot_01",
+            "description": caption.strip(),
+            "duration_seconds": float(duration),
+            "character_ids": list(scene.get("character_ids", [])),
+            "asset_ids": [],
+            "camera": scene.get("camera") or scene.get("motion_preset", ""),
+            "audio_cues": list(scene.get("audio_cues", [])),
+            "transition_out": scene.get("transition_out", "cut"),
+        }
+        converted_scenes.append({
+            "id": f"scene_{index:03d}",
+            "summary": caption.strip(),
+            "shots": [shot],
+        })
+    project = {
+        "schema_version": 1,
+        "series": {
+            "title": str(story.get("title") or story.get("idea") or "Untitled LUNAVIKO Story"),
+            "logline": str(story.get("idea") or story.get("title") or "Original story draft"),
+        },
+        "characters": [],
+        "assets": [],
+        "episodes": [{"id": episode_id, "title": str(story.get("title") or "Episode 1"), "scenes": converted_scenes}],
+    }
+    # Reuse the same ordering and timing exporter without requiring a hand-built
+    # series bible for a quick first-draft run.
+    return build_preproduction(project)
+
+
 def export_preproduction(data: dict[str, Any], output_dir: str | Path) -> list[Path]:
     """Write JSON manifests and a spreadsheet-friendly shot-list CSV."""
     destination = Path(output_dir)
