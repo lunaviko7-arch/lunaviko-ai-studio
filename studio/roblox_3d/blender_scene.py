@@ -20,6 +20,7 @@ def arguments():
     parser.add_argument("--characters-json", required=True)
     parser.add_argument("--shot-plan", default=None)
     parser.add_argument("--quality", choices=("preview", "premium"), default="premium")
+    parser.add_argument("--sculta-asset", default=None, help="Optional strict-validated Sculta GLB asset to import into the scene.")
     return parser.parse_args(values)
 
 def material(name, color, roughness=0.78):
@@ -336,6 +337,24 @@ def animate_camera_move(camera, target, start_frame, end_frame, preset="wide", p
     camera.data.keyframe_insert(data_path="lens", frame=end_frame)
 
 
+def import_sculta_asset(asset_path):
+    """Import one reviewed Sculta GLB without altering its authored transforms."""
+    if not asset_path:
+        return []
+    path = Path(asset_path).resolve()
+    if not path.is_file() or path.suffix.lower() != ".glb":
+        raise FileNotFoundError(f"Sculta GLB asset is missing or invalid: {path}")
+    before = {obj.as_pointer() for obj in bpy.context.scene.objects}
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    imported = [obj for obj in bpy.context.scene.objects if obj.as_pointer() not in before]
+    if not imported:
+        raise RuntimeError(f"Blender imported no objects from Sculta asset: {path}")
+    for obj in imported:
+        obj["lunaviko_asset_engine"] = "Sculta"
+        obj["lunaviko_asset_source"] = str(path)
+    print(f"[LUNAVIKO 3D] Imported {len(imported)} Sculta objects from {path}", flush=True)
+    return imported
+
 def main():
     args = arguments()
     profile_path = Path(args.characters_json)
@@ -386,6 +405,7 @@ def main():
     cube("Ground", (0, 0, -0.15), (18, 18, 0.3), ground, 0.0)
     for x, y, size in ((-4, 2, 1.1), (3.8, 2.8, 1.25), (-3.5, -1.5, 0.8), (4.1, -1.2, 0.9)):
         add_tree(x, y, bark, green, size)
+    import_sculta_asset(args.sculta_asset)
 
     hero_id = str(hero_profile.get("id", "LunaHero"))
     friend_id = str(friend_profile.get("id", "StoryFriend"))
@@ -591,6 +611,8 @@ def main():
         "characters_sha256": hashlib.sha256(Path(args.characters_json).read_bytes()).hexdigest(),
         "shot_plan_sha256": hashlib.sha256(Path(args.shot_plan).read_bytes()).hexdigest()
             if args.shot_plan else "default-template",
+        "sculta_asset_sha256": hashlib.sha256(Path(args.sculta_asset).read_bytes()).hexdigest()
+            if args.sculta_asset else None,
         "resolution": [scene.render.resolution_x, scene.render.resolution_y],
         "fps": scene.render.fps, "frame_start": scene.frame_start, "frame_end": scene.frame_end,
     }
