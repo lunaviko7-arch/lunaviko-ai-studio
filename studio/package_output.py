@@ -29,6 +29,8 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
     expected_resolution = None
     expected_duration = None
     referenced_assets: list[str] = []
+    if story_path is not None and not story_path.is_file():
+        referenced_assets.append("story.json (missing or unreadable)")
     if story_path is not None and story_path.is_file():
         try:
             story_data = json.loads(story_path.read_text(encoding="utf-8"))
@@ -162,7 +164,8 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
         except (OSError, json.JSONDecodeError):
             rights_entries = []
             report["warnings"].append("Asset-rights manifest could not be read.")
-    known_names = {entry.get("name") for entry in rights_entries if isinstance(entry, dict)}
+    known_names = {entry.get("name") for entry in rights_entries
+                   if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
     for asset_name in referenced_assets:
         if asset_name not in known_names:
             rights_entries.append({"name": asset_name})
