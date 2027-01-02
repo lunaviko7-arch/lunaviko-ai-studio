@@ -176,8 +176,13 @@ def main() -> None:
 
     global RESUME_MODE, RUN_SIGNATURE
     config = {
-        "idea": args.idea, "format": args.format, "length": args.length,
+        "idea": args.idea, "reference_premise": args.reference_premise,
+        "format": args.format, "length": args.length,
         "ai": args.ai, "visual_style": args.visual_style,
+        "trend_aware": args.trend_aware, "no_animation": args.no_animation,
+        "whisper_check": args.whisper_check, "whisper_model": args.whisper_model,
+        "whisper_language": args.whisper_language, "edge_voice": args.edge_voice,
+        "edge_rate": args.edge_rate, "edge_timeout": args.edge_timeout,
         "story_model": args.story_model, "image_model": args.image_model,
         "tts_provider": args.tts_provider, "voice": args.voice,
         "renderer": args.renderer, "blender_3d": args.blender_3d,
@@ -193,6 +198,8 @@ def main() -> None:
             raise SystemExit("Cannot resume: run_config.json is missing or invalid. Start a fresh run.")
         if prior_config.get("run_signature") != RUN_SIGNATURE:
             raise SystemExit("Cannot resume with changed story or settings. Start a fresh run instead.")
+        if args.episode_id and args.episode_id != prior_config.get("episode_id"):
+            raise SystemExit("Cannot resume using a different episode ID. Reuse the original ID or start a fresh run.")
     episode_id = args.episode_id or prior_config.get("episode_id") or datetime.now(timezone.utc).strftime("episode-%Y%m%d-%H%M%S")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     if not args.resume:
