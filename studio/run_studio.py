@@ -125,7 +125,7 @@ def main() -> None:
     parser.add_argument("--whisper-model", choices=("tiny", "base", "small", "medium"), default="tiny")
     parser.add_argument("--whisper-language", default="en", help="Whisper language code, e.g. en, hi.")
     parser.add_argument("--edge-voice", default="en-US-AriaNeural", help="Edge TTS voice name.")
-    parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5% or -10%.")
+    parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5%% or -10%%.")
     parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
     parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
