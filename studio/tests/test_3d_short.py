@@ -69,7 +69,7 @@ class ThreeDShortTests(unittest.TestCase):
     def test_scene_contains_requested_cinematic_feature_hooks(self):
         source = (STUDIO / "roblox_3d" / "blender_scene.py").read_text(encoding="utf-8")
         for feature in (
-            "animate_dialogue_mouth(", "shot.get(\"narration\"", "audio waveform/phoneme alignment is not implemented yet",
+            "animate_dialogue_mouth(", "shot.get(\"narration\"", "not phoneme-aligned lip-sync",
             "Golden_Hour_Sun", "Foreground_Depth_Frame", "Follow_Action_Target",
             "dof.use_dof", "animate_face(", "animate_secondary_motion(",
             "AgX - Medium High Contrast", "animate_character_action(", "animate_camera_move(", "animate_camera_move(camera, camera_target, frame, end_frame, camera_id, shot_index)", "scene.render.image_settings.file_format = \"PNG\"", "frame_%04d.png", "libx264", "Subtle breathing/weight shift", "Repeat quick blinks", "Loop a restrained accessory sway", "right_arm_pivot", "_leg_pivot",

@@ -151,7 +151,15 @@ def detect_hardware() -> dict[str, Any]:
         import psutil
         profile["ram_gb"] = round(psutil.virtual_memory().total / (1024 ** 3), 1)
     except ImportError:
-        pass
+        # Linux/Colab fallback keeps auto quality from degrading solely because
+        # the optional psutil package is not installed.
+        try:
+            meminfo = Path("/proc/meminfo").read_text(encoding="utf-8")
+            match = re.search(r"^MemTotal:\\s+(\\d+)\\s+kB$", meminfo, re.MULTILINE)
+            if match:
+                profile["ram_gb"] = round(int(match.group(1)) / (1024 ** 2), 1)
+        except (OSError, ValueError):
+            pass
     nvidia = shutil.which("nvidia-smi")
     if nvidia:
         try:
@@ -194,6 +202,9 @@ def audit_asset_rights(assets: list[dict[str, Any]]) -> dict[str, Any]:
         if asset.get("commercial_use") is not True:
             issues.append({"index": index, "name": asset["name"],
                            "reason": "Commercial-use permission is not explicitly confirmed."})
+        elif any(token in asset["license"].casefold() for token in ("non-commercial", "noncommercial", "cc by-nc", "cc-by-nc")):
+            issues.append({"index": index, "name": asset["name"],
+                           "reason": "The stated licence appears non-commercial but commercial use is marked true."})
         attribution_required = asset.get("attribution_required")
         if not isinstance(attribution_required, bool):
             issues.append({"index": index, "name": asset["name"],
@@ -218,38 +229,9 @@ def apply_continuity_to_story(story: dict[str, Any], state: dict[str, Any],
         raise ValueError("story must contain a scenes list.")
     brief = continuity_brief(state, max_episodes=max_episodes)
     story["continuity_context"] = brief
-    characters = brief.get("characters", {})
-    character_notes = []
-    for character_id, profile in characters.items():
-        if isinstance(profile, dict):
-            detail = ", ".join(str(profile.get(key, "")).strip()
-                               for key in ("name", "appearance", "outfit", "voice_profile")
-                               if str(profile.get(key, "")).strip())
-            if detail:
-                character_notes.append(f"{character_id}: {detail}")
-    canon = []
-    if character_notes:
-        canon.append("Keep these established characters consistent: " + "; ".join(character_notes))
-    if brief.get("open_threads"):
-        canon.append("Respect these unresolved story threads: " + "; ".join(map(str, brief["open_threads"])))
-    if brief.get("events"):
-        canon.append("Previously established events: " + "; ".join(map(str, brief["events"])))
-    if brief.get("relationships"):
-        canon.append("Established relationships: " + "; ".join(map(str, brief["relationships"])))
-    if brief.get("locations"):
-        canon.append("Established locations: " + "; ".join(map(str, brief["locations"])))
-    if brief.get("recent_episodes"):
-        canon.append("Recent episode summaries: " + "; ".join(
-            str(item.get("summary", "")) for item in brief["recent_episodes"] if isinstance(item, dict)
-        ))
-    if canon:
-        suffix = " SERIES CONTINUITY: " + " ".join(canon)
-        for scene in story["scenes"]:
-            if isinstance(scene, dict):
-                prompt = str(scene.get("visual_prompt", "")).strip()
-                if " SERIES CONTINUITY:" in prompt:
-                    prompt = prompt.split(" SERIES CONTINUITY:", 1)[0].rstrip()
-                scene["visual_prompt"] = (prompt + suffix).strip()
+    # Keep continuity as structured metadata. Appending the full canon to every
+    # image prompt crowds out scene composition in short-context image encoders.
+    story["continuity_context"] = brief
     return story
 
 
@@ -272,11 +254,22 @@ def update_state_from_story(state: dict[str, Any], story: dict[str, Any], *,
         voice = next((item for item in voices if isinstance(item, dict)
                       and item.get("speaker_id") in {f"character_{index}", f"character{index}"}), {})
         character_id = str(voice.get("speaker_id") or f"character_{index}")
-        remember_character(
-            state, character_id, name=str(voice.get("name") or character_id),
-            appearance=appearance, outfit="", voice_profile=json.dumps(voice, ensure_ascii=False)
-            if voice else "",
-        )
+        existing = state.setdefault("characters", {}).get(character_id)
+        if isinstance(existing, dict):
+            # Generated episode metadata must not erase established series canon.
+            if not str(existing.get("appearance") or "").strip():
+                existing["appearance"] = appearance.strip()
+            if not str(existing.get("name") or "").strip():
+                existing["name"] = str(voice.get("name") or character_id).strip()
+            if voice and not str(existing.get("voice_profile") or "").strip():
+                existing["voice_profile"] = json.dumps(voice, ensure_ascii=False)
+        else:
+            remember_character(
+                state, character_id, name=str(voice.get("name") or character_id),
+                appearance=appearance, outfit="",
+                voice_profile=json.dumps(voice, ensure_ascii=False) if voice else "",
+            )
+
     title = str(episode_title or story.get("title") or "Untitled episode").strip()
     summary = str(story.get("idea") or story.get("title") or "Story draft").strip()
     if not any(item.get("episode_id") == episode_id for item in state.get("episodes", [])):

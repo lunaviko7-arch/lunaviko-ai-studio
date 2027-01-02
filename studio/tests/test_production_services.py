@@ -1,9 +1,12 @@
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from apply_project_memory import seed_character_registry
 from production_services import (
     apply_continuity_to_story, audit_asset_rights, continuity_brief, detect_hardware, hardware_quality,
     load_project_state, local_first_config, record_episode, remember_character,
@@ -12,6 +15,28 @@ from production_services import (
 
 
 class ProductionServicesTests(unittest.TestCase):
+
+    def test_registry_seeding_preserves_existing_character_canon(self):
+        with tempfile.TemporaryDirectory() as temp:
+            registry = Path(temp) / "characters.json"
+            registry.write_text(json.dumps({
+                "hero": {"id": "LunaHero", "display_name": "Luna", "x": -0.8,
+                         "body_color": "#3366AA", "accent_color": "#FFCC44", "skin_color": "#DDAA88"},
+                "friend": {"id": "StoryFriend", "display_name": "Kai", "x": 0.9,
+                           "body_color": "#44AA66", "accent_color": "#FFFFFF", "skin_color": "#DDAA88"},
+            }), encoding="utf-8")
+            state = load_project_state(Path(temp) / "state.json")
+            state["characters"]["LunaHero"] = {
+                "name": "Luna", "appearance": "Established blue-haired hero",
+                "outfit": "Gold explorer jacket", "voice_profile": "bright",
+                "notes": "Never remove the star badge",
+            }
+            seed_character_registry(state, registry)
+            self.assertEqual(state["characters"]["LunaHero"]["appearance"], "Established blue-haired hero")
+            self.assertEqual(state["characters"]["LunaHero"]["outfit"], "Gold explorer jacket")
+            self.assertEqual(state["characters"]["LunaHero"]["notes"], "Never remove the star badge")
+            self.assertIn("StoryFriend", state["characters"])
+
     def test_character_and_episode_memory_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "state.json"
@@ -38,8 +63,9 @@ class ProductionServicesTests(unittest.TestCase):
                  "scenes": [{"visual_prompt": "A forest path"}]}
         apply_continuity_to_story(story, state)
         prompt = story["scenes"][0]["visual_prompt"]
-        self.assertIn("Blue hair", prompt)
-        self.assertIn("Find the map maker", prompt)
+        self.assertEqual(prompt, "A forest path")
+        self.assertIn("Blue hair", story["continuity_context"]["characters"]["hero"]["appearance"])
+        self.assertIn("Find the map maker", story["continuity_context"]["open_threads"])
         apply_continuity_to_story(story, state)
         self.assertEqual(prompt, story["scenes"][0]["visual_prompt"])
         update_state_from_story(state, {
@@ -48,6 +74,8 @@ class ProductionServicesTests(unittest.TestCase):
             "character_voice_profiles": [{"speaker_id": "character_1", "name": "Luna"}],
         }, episode_id="ep02")
         self.assertEqual(state["episodes"][-1]["episode_id"], "ep02")
+        self.assertEqual(state["characters"]["hero"]["outfit"], "Gold jacket")
+        self.assertEqual(state["characters"]["hero"]["appearance"], "Blue hair")
         self.assertIn("character_1", state["characters"])
 
     def test_duplicate_episode_rejected(self):
@@ -69,6 +97,30 @@ class ProductionServicesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update_job_checkpoint(Path(temp) / "jobs.json", "job", "render", "done")
 
+
+    def test_hardware_detection_reads_linux_ram_without_psutil(self):
+        import builtins
+        from types import SimpleNamespace
+        original_import = builtins.__import__
+
+        def import_without_psutil(name, *args, **kwargs):
+            if name == "psutil":
+                raise ImportError("psutil intentionally unavailable")
+            return original_import(name, *args, **kwargs)
+
+        with (
+            patch("builtins.__import__", side_effect=import_without_psutil),
+            patch("production_services.Path.read_text", return_value="MemTotal: 16777216 kB\\n"),
+            patch("production_services.shutil.which", return_value="/usr/bin/nvidia-smi"),
+            patch("production_services.subprocess.run", return_value=SimpleNamespace(
+                returncode=0, stdout="NVIDIA Test GPU, 8192\\n"
+            )),
+        ):
+            profile = detect_hardware()
+        self.assertEqual(profile["ram_gb"], 16.0)
+        self.assertEqual(profile["vram_gb"], 8.0)
+        self.assertEqual(profile["recommended_quality"], "premium")
+
     def test_hardware_auto_is_conservative(self):
         self.assertEqual(hardware_quality({"recommended_quality": "preview"}), "preview")
         self.assertEqual(hardware_quality({"recommended_quality": "premium"}), "premium")
@@ -81,9 +133,20 @@ class ProductionServicesTests(unittest.TestCase):
         allowed = audit_asset_rights([{
             "name": "original theme", "source": "created in-house",
             "license": "original", "permitted_use": "all project uses",
-            "commercial_use": True,
+            "commercial_use": True, "attribution_required": False,
         }])
         self.assertTrue(allowed["publish_allowed"])
+
+
+    def test_noncommercial_licence_cannot_claim_commercial_permission(self):
+        report = audit_asset_rights([{
+            "name": "restricted texture", "source": "artist page",
+            "license": "CC BY-NC 4.0", "permitted_use": "Non-commercial use only",
+            "commercial_use": True, "attribution_required": True,
+            "attribution_text": "Artist credit",
+        }])
+        self.assertFalse(report["publish_allowed"])
+        self.assertTrue(any("non-commercial" in issue["reason"] for issue in report["issues"]))
 
     def test_asset_attribution_is_collected_and_required(self):
         report = audit_asset_rights([{

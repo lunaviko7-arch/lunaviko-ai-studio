@@ -70,15 +70,18 @@ def build_shot_plan(story: dict[str, Any], narration_timing: dict[str, Any] | No
             preset = CAMERA_PRESETS[4 if scene.get("action_beat") else 1]
         start = round(cursor, 3)
         end = round(start + duration, 3)
-        motion_preset = str(scene.get("motion_preset") or "gentle_idle").strip().lower()
-        if motion_preset in {"", "gentle_idle", "idle"}:
+        valid_motion = {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}
+        motion_preset = str(scene.get("motion_action") or scene.get("motion_preset") or "").strip().lower()
+        if motion_preset not in valid_motion:
+            motion_preset = ""
+        if not motion_preset:
             motion_text = str(scene.get("character_motion") or "").lower()
             if "run" in motion_text: motion_preset = "run"
             elif "walk" in motion_text: motion_preset = "walk"
             elif "point" in motion_text: motion_preset = "point"
+            elif "celebrat" in motion_text: motion_preset = "celebrate"
             elif "react" in motion_text or "surprise" in motion_text: motion_preset = "react"
-        if motion_preset not in {"walk", "run", "point", "react", "wave", "celebrate", "gentle_idle", "idle"}:
-            motion_preset = "gentle_idle"
+            else: motion_preset = "gentle_idle"
         dialogue_lines = []
         raw_dialogue = scene.get("dialogue_lines")
         if raw_dialogue is not None:

@@ -15,7 +15,8 @@ from production_services import audit_asset_rights
 ROOT = Path(__file__).resolve().parent
 
 
-def build_media_report(video: Path, output_dir: Path, story_path: Path | None = None) -> dict:
+def build_media_report(video: Path, output_dir: Path, story_path: Path | None = None,
+                       check_story_resolution: bool = True) -> dict:
     """Record objective media checks, including expected format and timeline."""
     report = {
         "video": {"path": video.name, "exists": video.is_file(),
@@ -42,7 +43,7 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
                             if isinstance(value, str) and value.strip():
                                 referenced_assets.append(value.strip())
             resolution = story_data.get("resolution") if isinstance(story_data, dict) else None
-            if (isinstance(resolution, list) and len(resolution) == 2
+            if (check_story_resolution and isinstance(resolution, list) and len(resolution) == 2
                     and all(isinstance(value, int) and not isinstance(value, bool) and value > 0
                             for value in resolution)):
                 expected_resolution = resolution
@@ -160,12 +161,19 @@ def build_media_report(video: Path, output_dir: Path, story_path: Path | None = 
             manifest_data = json.loads(rights_manifest_path.read_text(encoding="utf-8"))
             rights_entries = manifest_data.get("assets", []) if isinstance(manifest_data, dict) else []
             if not isinstance(rights_entries, list):
-                rights_entries = []
+                rights_entries = [{"name": "asset_rights_manifest.json (malformed)"}]
+                report["warnings"].append("Asset-rights manifest assets must be a list.")
         except (OSError, json.JSONDecodeError):
-            rights_entries = []
+            rights_entries = [{"name": "asset_rights_manifest.json (unreadable)"}]
             report["warnings"].append("Asset-rights manifest could not be read.")
     known_names = {entry.get("name") for entry in rights_entries
                    if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
+    # Generated audio and the reusable 3D character registry are project assets too.
+    for name in ("narration.wav", "background_music.wav", "lunaviko_3d_short.mp4"):
+        if (output_dir / name).is_file():
+            referenced_assets.append(name)
+    if (output_dir / "lunaviko_3d_short.mp4").is_file():
+        referenced_assets.append("roblox_3d/characters.json")
     for asset_name in referenced_assets:
         if asset_name not in known_names:
             rights_entries.append({"name": asset_name})
@@ -198,15 +206,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Package the LUNAVIKO video for review.")
     parser.add_argument("--output-dir", default=str(ROOT / "output"))
     parser.add_argument("--story", default=str(ROOT / "story.json"))
+    parser.add_argument("--video", default=None, help="Primary video to validate and package; defaults to lunaviko_short.mp4.")
+    parser.add_argument("--skip-resolution-check", action="store_true", help="Skip story resolution comparison when validating the independent Blender quality preset.")
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir)
-    video = output_dir / "lunaviko_short.mp4"
+    video = Path(args.video) if args.video else output_dir / "lunaviko_short.mp4"
     if not video.is_file() or video.stat().st_size == 0:
         raise SystemExit("Finished MP4 not found. Run studio/create_video.py first.")
 
     media_report_path = output_dir / "media_validation.json"
-    media_report = build_media_report(video, output_dir, Path(args.story))
+    media_report = build_media_report(video, output_dir, Path(args.story),
+                                      check_story_resolution=not args.skip_resolution_check)
     media_report_path.write_text(json.dumps(media_report, indent=2) + "\n", encoding="utf-8")
     rights_report_path = output_dir / "asset_rights_review.json"
     rights_report_path.write_text(json.dumps(media_report.get("asset_rights", {}), indent=2) + "\n", encoding="utf-8")
@@ -255,7 +266,6 @@ def main() -> None:
                 asset_name = scene.get(asset_key)
                 if not isinstance(asset_name, str) or not asset_name.strip():
                     continue
-                referenced_assets.append(asset_name.strip())
                 asset_path = (ROOT / asset_name).resolve()
                 # Resolve symlinks before checking containment to prevent ZIP
                 # entries from escaping the studio assets directory.

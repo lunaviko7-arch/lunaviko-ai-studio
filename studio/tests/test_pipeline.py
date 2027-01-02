@@ -1081,5 +1081,45 @@ class PipelineTests(unittest.TestCase):
 
 
 
+
+    def test_3d_media_validation_skips_2d_story_resolution_expectation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            video = folder / "lunaviko_3d_short.mp4"
+            video.write_bytes(b"mock-video")
+            story = folder / "story.json"
+            story.write_text(json.dumps({
+                "resolution": [1080, 1920],
+                "scenes": [],
+            }), encoding="utf-8")
+            details = (
+                "Duration: 00:00:05.00, start: 0.000000, bitrate: 1200 kb/s\\n"
+                "Stream #0:0: Video: h264, yuv420p, 720x1280\\n"
+                "Stream #0:1: Audio: aac, 44100 Hz, stereo"
+            )
+            fake_result = type("ProbeResult", (), {"stderr": details, "stdout": ""})()
+            with (
+                patch.object(package_output.imageio_ffmpeg, "get_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(package_output.subprocess, "run", side_effect=[fake_result, type("DecodeResult", (), {"returncode": 0})()]),
+            ):
+                report = package_output.build_media_report(
+                    video, folder, story, check_story_resolution=False
+                )
+            self.assertEqual(report["probe"]["width"], 720)
+            self.assertEqual(report["probe"]["height"], 1280)
+            self.assertEqual(report["expectations"]["status"], "not_checked")
+
+
+
+    def test_offline_story_includes_action_and_speaker_cues_for_3d(self):
+        story = generate_story.make_story("Two friends discover a glowing map", "shorts", "short")
+        self.assertEqual(story["scenes"][0]["motion_action"], "walk")
+        self.assertEqual(story["scenes"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(story["scenes"][1]["motion_action"], "point")
+        plan = __import__("roblox_3d.story_to_shot_plan", fromlist=["build_shot_plan"]).build_shot_plan(story)
+        self.assertEqual(plan["shots"][0]["motion_preset"], "walk")
+        self.assertEqual(plan["shots"][0]["speaker_id"], "LunaHero")
+        self.assertEqual(plan["shots"][1]["motion_preset"], "point")
+
 if __name__ == "__main__":
     unittest.main()

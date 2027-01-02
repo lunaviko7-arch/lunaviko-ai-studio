@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Apply local series canon to a generated story and persist its episode record."""
+"""Seed character canon, apply continuity to a story, and persist episode memory."""
 from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -14,33 +15,58 @@ from production_services import (
 )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--story", type=Path, default=ROOT / "story.json")
-    parser.add_argument("--state", type=Path, default=ROOT / "output" / "project_memory.json")
-    parser.add_argument("--episode-id", required=True)
-    parser.add_argument("--episode-title", default=None)
-    args = parser.parse_args()
-    story = json.loads(args.story.read_text(encoding="utf-8"))
-    state = load_project_state(args.state)
-    character_registry = ROOT / "roblox_3d" / "characters.json"
-    if character_registry.is_file():
-        registry = json.loads(character_registry.read_text(encoding="utf-8"))
-        for role in ("hero", "friend"):
-            profile = registry.get(role, {})
-            if not isinstance(profile, dict) or not profile.get("id"):
-                continue
-            colors = {
-                key: profile.get(key) for key in ("body_color", "accent_color", "skin_color")
-            }
-            appearance = "Original reusable block-style character; color profile " + json.dumps(colors)
-            state.setdefault("characters", {}).setdefault(profile["id"], {
-                "name": str(profile.get("display_name") or profile["id"]),
+def seed_character_registry(state: dict, registry_path: Path | None = None) -> dict:
+    """Add stable reusable Blender character profiles without replacing existing canon."""
+    character_registry = registry_path or ROOT / "roblox_3d" / "characters.json"
+    if not character_registry.is_file():
+        return state
+    registry = json.loads(character_registry.read_text(encoding="utf-8"))
+    for role in ("hero", "friend"):
+        profile = registry.get(role, {})
+        if not isinstance(profile, dict) or not profile.get("id"):
+            continue
+        colors = {
+            key: profile.get(key) for key in ("body_color", "accent_color", "skin_color")
+        }
+        appearance = "Original reusable block-style character; color profile " + json.dumps(colors)
+        character_id = str(profile["id"])
+        existing = state.setdefault("characters", {}).get(character_id)
+        if isinstance(existing, dict):
+            existing.setdefault("name", str(profile.get("display_name") or character_id))
+            if not str(existing.get("appearance") or "").strip():
+                existing["appearance"] = appearance
+            existing.setdefault("outfit", "")
+            existing.setdefault("voice_profile", "")
+            existing.setdefault("notes", "Stable character registry ID")
+        else:
+            state["characters"][character_id] = {
+                "name": str(profile.get("display_name") or character_id),
                 "appearance": appearance,
                 "outfit": "",
                 "voice_profile": "",
                 "notes": "Stable character registry ID; horizontal staging x=" + str(profile.get("x", 0)),
-            })
+            }
+    return state
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--story", type=Path, default=ROOT / "story.json")
+    parser.add_argument("--state", type=Path, default=ROOT / "output" / "project_memory.json")
+    parser.add_argument("--episode-id", required=False)
+    parser.add_argument("--episode-title", default=None)
+    parser.add_argument("--seed-only", action="store_true",
+                        help="Seed stable character profiles before generating the next story.")
+    args = parser.parse_args()
+    state = load_project_state(args.state)
+    seed_character_registry(state)
+    if args.seed_only:
+        save_project_state(args.state, state)
+        print(f"Seeded stable character canon in {args.state}")
+        return 0
+    if not args.episode_id:
+        parser.error("--episode-id is required unless --seed-only is used")
+    story = json.loads(args.story.read_text(encoding="utf-8"))
     apply_continuity_to_story(story, state)
     temporary = args.story.with_suffix(args.story.suffix + ".tmp")
     temporary.write_text(json.dumps(story, ensure_ascii=False, indent=2, allow_nan=False) + "\n",

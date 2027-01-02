@@ -22,6 +22,12 @@ RESUME_MODE = False
 RUN_SIGNATURE = ""
 
 
+def configure_resume_mode(enabled: bool) -> None:
+    """Activate stage reuse only when the CLI explicitly requests resume."""
+    global RESUME_MODE
+    RESUME_MODE = bool(enabled)
+
+
 def stage_artifacts(stage: str) -> list[Path]:
     mapping = {
         "generate_story": [ROOT / "story.json"], "generate_ai_story": [ROOT / "story.json"],
@@ -38,6 +44,17 @@ def stage_artifacts(stage: str) -> list[Path]:
         "generate_3d_short": [OUTPUT / "lunaviko_3d_short.mp4"],
         "blender_3d_renderer": [OUTPUT / "lunaviko_3d_short.mp4"],
         "apply_project_memory": [ROOT / "story.json", OUTPUT / "project_memory.json"],
+        "seed_project_memory": [OUTPUT / "project_memory.json"],
+        "preproduction_exports": [
+            OUTPUT / "preproduction" / "shot_list.json",
+            OUTPUT / "preproduction" / "storyboard_panels.json",
+            OUTPUT / "preproduction" / "animatic_timeline.json",
+        ],
+        "check_story": [ROOT / "story.json"],
+        "narration_edge": [OUTPUT / "narration.wav"],
+        "narration_espeak": [OUTPUT / "narration.wav"],
+        "whisper_validation": [OUTPUT / "whisper_validation.json"],
+        "hyperframes_renderer": [OUTPUT / "lunaviko_hyperframes.mp4"],
     }
     if stage in {"generate_art", "generate_ai_art"}:
         try:
@@ -85,7 +102,7 @@ def record_stage(stage: str, status: str, detail: str = "") -> dict:
 
 def run(*command: str, optional: bool = False, track_status: bool = True, stage_name: str | None = None) -> bool:
     step_name = stage_name or (Path(command[0]).stem if command else "pipeline_step")
-    if RESUME_MODE:
+    if RESUME_MODE and track_status:
         try:
             saved = json.loads(PIPELINE_STATUS.read_text(encoding="utf-8"))
             previous = saved.get("stages", {}).get(step_name, {})
@@ -179,7 +196,7 @@ def main() -> None:
     parser.add_argument("--edge-rate", default="+0%", help="Edge TTS speech rate, e.g. +5%% or -10%%.")
     parser.add_argument("--edge-timeout", type=float, default=45.0, help="Maximum Edge TTS seconds per scene.")
     parser.add_argument("--renderer", choices=("ffmpeg", "hyperframes"), default="ffmpeg", help="Keep FFmpeg as default; HyperFrames is an optional alternate renderer.")
-    parser.add_argument("--blender-3d", action="store_true", help="Also attempt the experimental Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
+    parser.add_argument("--blender-3d", action="store_true", help="Render the primary deliverable with the Blender 3D Shorts renderer; Blender and FFmpeg/ffprobe must be installed.")
     parser.add_argument("--3d-quality", choices=("auto", "preview", "premium"), default="auto", help="Automatically choose conservative Blender quality, or force preview/premium.")
     parser.add_argument("--ai", action="store_true", help="Use real local AI models for story and scene images (requires CUDA GPU).")
     parser.add_argument("--trend-aware", action="store_true", help="Fetch public India trend signals and use them only as optional story inspiration (AI mode).")
@@ -187,6 +204,9 @@ def main() -> None:
     parser.add_argument("--story-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--image-model", default="stable-diffusion-v1-5/stable-diffusion-v1-5")
     args = parser.parse_args()
+
+    if args.blender_3d and (args.format != "shorts" or args.length != "short"):
+        parser.error("--blender-3d currently supports vertical Shorts with short duration only; remove --blender-3d for landscape/long videos.")
 
     if args.ai:
         try:
@@ -196,7 +216,8 @@ def main() -> None:
         if not torch.cuda.is_available():
             raise SystemExit("AI mode needs a CUDA GPU. In Colab select Runtime > Change runtime type > GPU, then rerun.")
 
-    global RESUME_MODE, RUN_SIGNATURE
+    global RUN_SIGNATURE
+    configure_resume_mode(args.resume)
     config = {
         "idea": args.idea, "reference_premise": args.reference_premise,
         "episode_title": args.episode_title,
@@ -234,6 +255,7 @@ def main() -> None:
             "pipeline_status.json", "run_config.json", "whisper_validation.json", "creative_review.json",
             "asset_rights_review.json",
             "lunaviko_hyperframes.mp4", "lunaviko_3d_short.mp4", "lunaviko_3d_short_audio_mux.mp4",
+            "lunaviko_3d_short.production_project.json", "lunaviko_3d_short.shot_plan.json",
         ):
             path = OUTPUT / name
             if path.is_file():
@@ -241,6 +263,9 @@ def main() -> None:
         stale_project = OUTPUT / "hyperframes_project"
         if stale_project.is_dir():
             shutil.rmtree(stale_project)
+        stale_3d_frames = OUTPUT / "lunaviko_3d_short.mp4.frames"
+        if stale_3d_frames.is_dir():
+            shutil.rmtree(stale_3d_frames)
     temporary_config = run_config_path.with_suffix(".json.tmp")
     temporary_config.write_text(json.dumps({"run_signature": RUN_SIGNATURE, "episode_id": episode_id, **config}, indent=2) + "\n", encoding="utf-8")
     temporary_config.replace(run_config_path)
@@ -251,6 +276,18 @@ def main() -> None:
         trend_ok = run("studio/discover_trends.py", "--region", "IN", "--output", str(trend_brief), optional=True)
         if not trend_ok:
             record_stage("trend_inspiration", "skipped", "Trend sources unavailable; original idea remains the source.")
+    seed_command = [
+        "studio/apply_project_memory.py", "--state", str(OUTPUT / "project_memory.json"),
+        "--seed-only",
+    ]
+    run(*seed_command, stage_name="seed_project_memory")
+    memory_command = [
+        "studio/apply_project_memory.py", "--story", "studio/story.json",
+        "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id,
+    ]
+    if args.episode_title:
+        memory_command.extend(["--episode-title", args.episode_title])
+
     if args.ai:
         story_command = ["studio/generate_ai_story.py", "--idea", args.idea,
             "--format", args.format, "--length", args.length,
@@ -261,6 +298,7 @@ def main() -> None:
         if args.trend_aware and trend_brief.is_file():
             story_command.extend(["--trend-brief", str(trend_brief)])
         run(*story_command)
+        run(*memory_command, stage_name="apply_project_memory")
         run("studio/generate_ai_art.py", "--model", args.image_model)
         if not args.no_animation:
             animation_ok = run(
@@ -282,12 +320,8 @@ def main() -> None:
         if args.reference_premise:
             offline_story_command.extend(["--reference-premise", args.reference_premise])
         run(*offline_story_command)
+        run(*memory_command, stage_name="apply_project_memory")
         run("studio/generate_art.py")
-    memory_command = ["studio/apply_project_memory.py", "--story", "studio/story.json",
-                      "--state", str(OUTPUT / "project_memory.json"), "--episode-id", episode_id]
-    if args.episode_title:
-        memory_command.extend(["--episode-title", args.episode_title])
-    run(*memory_command, stage_name="apply_project_memory")
     run("studio/export_story_preproduction.py", "--story", "studio/story.json",
         "--output-dir", "studio/output/preproduction", stage_name="preproduction_exports")
     run("studio/check_story.py")
@@ -342,17 +376,21 @@ def main() -> None:
         subtitle_file = OUTPUT / "subtitles.srt"
         if subtitle_file.is_file() and subtitle_file.stat().st_size:
             blender_command.extend(["--subtitles", str(subtitle_file)])
-        run(*blender_command, optional=True, stage_name="blender_3d_renderer")
+        run(*blender_command, stage_name="blender_3d_renderer")
     else:
         record_stage("blender_3d_renderer", "skipped", "Enable with --blender-3d; standard 2D renderer remains default.")
-    run("studio/creative_tools.py", "--video", str(OUTPUT / "lunaviko_short.mp4"),
+    final_video = OUTPUT / ("lunaviko_3d_short.mp4" if args.blender_3d else "lunaviko_short.mp4")
+    run("studio/creative_tools.py", "--video", str(final_video),
         "--out", str(OUTPUT / "creative_review.json"), optional=True)
     if args.renderer == "hyperframes":
         run("studio/render_hyperframes.py", optional=True, stage_name="hyperframes_renderer")
     else:
         record_stage("hyperframes_renderer", "skipped", "FFmpeg renderer selected; use --renderer hyperframes to try the optional alternate.")
     run("studio/prepare_publish.py")
-    run("studio/package_output.py")
+    package_command = ["studio/package_output.py", "--video", str(final_video)]
+    if args.blender_3d:
+        package_command.append("--skip-resolution-check")
+    run(*package_command)
     media_report_path = OUTPUT / "media_validation.json"
     if media_report_path.is_file():
         try:
@@ -370,7 +408,7 @@ def main() -> None:
     else:
         record_stage("media_validation", "needs_manual_review", "Media validation report was not generated.")
 
-    video = OUTPUT / "lunaviko_short.mp4"
+    video = final_video
     package = OUTPUT / "lunaviko_review_package.zip"
     if not video.is_file() or not package.is_file():
         record_stage("pipeline", "failed", "Required MP4 or review ZIP is missing.")
@@ -378,7 +416,7 @@ def main() -> None:
     record_stage("pipeline", "completed", "Draft MP4 and review ZIP created; manual review still required.")
     # Refresh the ZIP so it contains the final completed stage report.
     try:
-        run("studio/package_output.py", track_status=False)
+        run(*package_command, track_status=False)
     except (OSError, subprocess.CalledProcessError):
         record_stage("pipeline", "failed", "Could not refresh final review package.")
         raise

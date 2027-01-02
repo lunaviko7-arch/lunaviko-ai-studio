@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -50,6 +51,7 @@ class AssetRightsPackageTests(unittest.TestCase):
                 "license": "Original project-generated procedural artwork",
                 "permitted_use": "Use in this project and its promotional outputs",
                 "commercial_use": True,
+                "attribution_required": False,
             }]}), encoding="utf-8")
             probe = SimpleNamespace(returncode=0, stderr=(
                 "Duration: 00:00:05.00, start: 0.0, bitrate: 1000 kb/s\n"
@@ -62,6 +64,39 @@ class AssetRightsPackageTests(unittest.TestCase):
                 report = package_output.build_media_report(video, root, story)
             self.assertTrue(report["asset_rights"]["publish_allowed"])
 
+
+
+    def test_main_packages_referenced_image_and_animation_without_name_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / "output"
+            assets = root / "assets" / "scenes"
+            output.mkdir()
+            assets.mkdir(parents=True)
+            (output / "lunaviko_short.mp4").write_bytes(b"mock-video")
+            (assets / "scene1.png").write_bytes(b"png-data")
+            (assets / "scene1.mp4").write_bytes(b"animation-data")
+            story = root / "story.json"
+            story.write_text(json.dumps({
+                "scenes": [{
+                    "image": "assets/scenes/scene1.png",
+                    "animation": "assets/scenes/scene1.mp4",
+                }]
+            }), encoding="utf-8")
+            report = {"review_status": "needs_manual_review", "asset_rights": {"publish_allowed": False}}
+            with (
+                patch.object(package_output, "ROOT", root),
+                patch.object(package_output, "build_media_report", return_value=report),
+                patch.object(sys, "argv", [
+                    "package_output.py", "--output-dir", str(output), "--story", str(story)
+                ]),
+            ):
+                package_output.main()
+            package = output / "lunaviko_review_package.zip"
+            self.assertTrue(package.is_file())
+            with zipfile.ZipFile(package) as archive:
+                self.assertIn("assets/scenes/scene1.png", archive.namelist())
+                self.assertIn("assets/scenes/scene1.mp4", archive.namelist())
 
 if __name__ == "__main__":
     unittest.main()
