@@ -41,6 +41,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
             "--output", str(output.resolve()),
             "--duration", "12",
             "--characters-json", str(profiles.resolve()),
+            "--quality", "premium",
         ])
 
     def test_build_command_passes_story_shot_plan_when_provided(self):
