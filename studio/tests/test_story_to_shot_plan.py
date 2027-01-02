@@ -42,6 +42,14 @@ class StoryToShotPlanTests(unittest.TestCase):
         self.assertEqual(plan["shots"][0]["camera"]["id"], "wide")
         self.assertEqual(plan["shots"][1]["camera"]["angle"], "low-angle")
 
+    def test_tracking_camera_direction_selects_tracking_preset(self):
+        plan = build_shot_plan({
+            "scene_duration_seconds": 2,
+            "scenes": [{"caption": "Follow the action.", "camera_direction": "tracking follow shot"}],
+        })
+        self.assertEqual(plan["shots"][0]["camera"]["id"], "tracking")
+        self.assertEqual(plan["shots"][0]["camera"]["movement"], "tracking follow")
+
     def test_rejects_missing_scenes_or_invalid_duration(self):
         with self.assertRaises(ValueError):
             build_shot_plan({"scenes": []})
