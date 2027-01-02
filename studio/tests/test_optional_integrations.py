@@ -56,7 +56,7 @@ class HyperFramesAudioTests(unittest.TestCase):
             with patch.object(render_hyperframes.subprocess, 'run', side_effect=fake_run):
                 render_hyperframes.mux_audio(video, output, 'ffmpeg', narration, music)
             self.assertEqual(output.read_bytes(), b'muxed')
-            self.assertIn('amix=inputs=2', calls[0])
+            self.assertTrue(any('amix=inputs=2' in argument for argument in calls[0]))
             self.assertIn('-shortest', calls[0])
             self.assertFalse((root / 'final.audio.tmp.mp4').exists())
 
