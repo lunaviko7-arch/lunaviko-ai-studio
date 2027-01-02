@@ -14,16 +14,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 
-def build_media_report(video: Path, output_dir: Path) -> dict:
-    """Record objective media checks for the human review package."""
+def build_media_report(video: Path, output_dir: Path, story_path: Path | None = None) -> dict:
+    """Record objective media checks, including expected format and timeline."""
     report = {
         "video": {"path": video.name, "exists": video.is_file(),
                   "size_bytes": video.stat().st_size if video.is_file() else 0},
         "probe": {"status": "not_run"},
         "decode": {"status": "not_run"},
         "assets": {},
+        "expectations": {"status": "not_checked"},
         "warnings": [],
     }
+    expected_resolution = None
+    expected_duration = None
+    if story_path is not None and story_path.is_file():
+        try:
+            story_data = json.loads(story_path.read_text(encoding="utf-8"))
+            resolution = story_data.get("resolution") if isinstance(story_data, dict) else None
+            if (isinstance(resolution, list) and len(resolution) == 2
+                    and all(isinstance(value, int) and not isinstance(value, bool) and value > 0
+                            for value in resolution)):
+                expected_resolution = resolution
+            timing_path = output_dir / "narration_timing.json"
+            if timing_path.is_file():
+                timing_data = json.loads(timing_path.read_text(encoding="utf-8"))
+                durations = timing_data.get("scene_durations") if isinstance(timing_data, dict) else None
+                if isinstance(durations, list) and durations and all(
+                    isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and value > 0 for value in durations
+                ):
+                    expected_duration = round(sum(durations), 3)
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            report["warnings"].append("Could not read story or narration timing expectations.")
+
     if not video.is_file() or video.stat().st_size == 0:
         report["probe"]["status"] = "failed"
         report["warnings"].append("Finished video is missing or empty.")
@@ -68,6 +91,34 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
             report["probe"] = {"status": "failed"}
             report["warnings"].append(f"Media probe unavailable: {type(exc).__name__}.")
 
+    if report["probe"].get("status") == "passed":
+        actual = report["probe"]
+        checks = {}
+        if expected_resolution is not None:
+            matches = [actual["width"], actual["height"]] == expected_resolution
+            checks["resolution"] = {
+                "status": "passed" if matches else "failed",
+                "expected": expected_resolution,
+                "actual": [actual["width"], actual["height"]],
+            }
+            if not matches:
+                report["warnings"].append("Rendered dimensions do not match the story's requested resolution.")
+        if expected_duration is not None:
+            delta = abs(actual["duration_seconds"] - expected_duration)
+            matches = delta <= 1.0
+            checks["duration"] = {
+                "status": "passed" if matches else "failed",
+                "expected_seconds": expected_duration,
+                "actual_seconds": actual["duration_seconds"],
+                "difference_seconds": round(delta, 3),
+            }
+            if not matches:
+                report["warnings"].append("Rendered duration differs from the narration timing by more than one second.")
+        report["expectations"] = {
+            "status": "passed" if all(item["status"] == "passed" for item in checks.values()) else "failed",
+            "checks": checks,
+        } if checks else {"status": "not_checked", "checks": {}}
+
     for name in ("subtitles.srt", "thumbnail_draft.jpg", "youtube_metadata_draft.json",
                  "narration.wav", "background_music.wav", "whisper_validation.json",
                  "creative_review.json", "lunaviko_hyperframes.mp4"):
@@ -97,6 +148,7 @@ def build_media_report(video: Path, output_dir: Path) -> dict:
         if report["probe"]["status"] == "passed"
         and report["decode"]["status"] == "passed"
         and report["probe"].get("has_audio")
+        and report["expectations"]["status"] in ("passed", "not_checked")
         else "needs_manual_review"
     )
     return report
