@@ -1,52 +1,87 @@
 # Optional creative-tool integrations
 
-This integration layer is intentionally additive. Blender remains the primary
-renderer for original Roblox-inspired 3D Shorts; FFmpeg remains the standard
-final mux/export path. External tools are opt-in and must not block a normal
-render when unavailable.
+LUNAVIKO stays Blender-first for original Roblox-inspired 3D Shorts. These tools
+are optional helpers around the existing story, Blender and FFmpeg pipeline.
+They are not auto-installed, auto-enabled or allowed to publish content.
 
-## Tool roles
+## What is integrated
 
-| Tool | Studio role | Current integration stage |
+| Tool | LUNAVIKO integration | What it does / does not do |
 |---|---|---|
-| [REA Video](https://github.com/JuneYaooo/rea-video) | Analyse a permitted reference video and produce a shot-planning aid | Adapter scaffold; not installed or invoked automatically |
-| [Video Shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Reusable camera/motion recipes for product-style shots, adapted to original story scenes | Adapter scaffold; evaluate before runtime adoption |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) | Optional captions, titles, transitions and editable 2D overlay project | Existing optional renderer in `render_hyperframes.py` |
-| [GSAP](https://github.com/greensock/GSAP) | Smooth title and motion-graphic animation inside the composition layer | Planned composition dependency; do not duplicate Blender animation |
-| [Earshot](https://github.com/Leonxlnx/earshot) | Procedural sound-effect and ambience generation | Adapter scaffold; not installed or invoked automatically |
+| [REA Video](https://github.com/JuneYaooo/rea-video) | Optional CLI adapter | Breaks down a permitted reference video into a report and shot evidence. The adapter uses deterministic mode; it does not enable a paid VLM or optional ASR. |
+| [Video Shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Read-only recipe bridge | Searches recipe Markdown in a local checkout and exports a scene handoff. Its React/Remotion demos are not executed or substituted for Blender. |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | Existing optional renderer, now enhanced | Builds the 2D overlay/caption composition and keeps an editable HTML project. |
+| [GSAP](https://github.com/greensock/GSAP) | Active in HyperFrames compositions | Adds finite, seekable fades, scale easing and caption motion. It does not replace Blender's character rig animation. |
+| [Earshot](https://github.com/Leonxlnx/earshot) | Optional CLI adapter | Makes procedural sound effects on CPU; it does not generate narration or a full music track. |
 
-The machine-readable registry is `creative_integrations.json`. Inspect it with:
+## Commands
+
+Show local availability without installing anything:
 
 ```bash
-python studio/creative_integrations.py
+python studio/creative_tool_adapters.py status
 ```
 
-## Integration rules
+Analyse a reference video using REA Video's deterministic path (the source video
+must be one you are allowed to use):
 
-- No third-party repository is cloned or executed automatically.
-- No package is added to the core requirements just to make an optional tool available.
-- Keep the Blender scene/render path independent of Node.js and browser dependencies.
-- HyperFrames/GSAP may create a separate overlay/editing project; they do not replace
-  the Blender 3D scene renderer.
-- REA Video may analyse reference footage only when the user has rights to use it.
-  Its output must guide original shots, not reproduce another creator's film.
-- Review each tool's current licence and all bundled fonts, footage, sounds and
-  plugins separately before commercial use. Remotion and media assets can carry
-  additional terms beyond Video Shotcraft's repository licence.
-- Generated sound effects must be reviewed and mixed appropriately.
-- No integration may upload, publish, or distribute a video automatically.
+```bash
+python studio/creative_tool_adapters.py rea-video --video reference.mp4 --out studio/output/reference_breakdown
+```
 
-## Rollout
+The REA adapter uses `decompose --lang en --no-asr --no-moments --no-packaging`.
+The optional REA CLI must already be installed. Its first analysis can download
+its own local model files; this is not a paid VLM call and is never triggered by
+a normal LUNAVIKO render.
 
-1. Keep this registry and its tests as the integration contract.
-2. Add REA Video as a separate, optional pre-production adapter after its CLI/API
-   interface is pinned and tested.
-3. Add Video Shotcraft recipes as data/templates, not as a replacement renderer.
-4. Extend the existing HyperFrames renderer with a GSAP composition template.
-5. Add Earshot behind an optional sound-generation adapter with a fallback to the
-   current audio pipeline.
-6. Run unit tests, then a small local smoke test for each adapter before enabling it.
+Generate one sound effect:
 
-The registry intentionally distinguishes an existing renderer from a scaffold:
-listing a tool here does not mean its package has been installed or its runtime
-has passed an end-to-end test.
+```bash
+python studio/creative_tool_adapters.py earshot --prompt "soft footsteps on grass" --out studio/output/sfx/footsteps.wav --duration 1.2
+```
+
+Earshot's optional base package is CPU-only and model-free, but adds a separate
+Python dependency set. Install it only in an environment intended for optional
+sound generation; it is not part of core requirements.
+
+Search Video Shotcraft recipe cards from a local checkout:
+
+```bash
+python studio/creative_tool_adapters.py shotcraft-search --repo /path/to/video-shotcraft --query "camera reveal"
+```
+
+The adapter reads `references/shots/**/*.md` only. It never executes third-party
+demo code. This is a reference/hand-off feature; its Remotion product-launch
+renderer is not wired into Roblox scenes.
+
+Render the optional HyperFrames composition:
+
+```bash
+python studio/render_hyperframes.py --story studio/story.json --out-dir studio/output
+```
+
+HyperFrames now loads the pinned GSAP browser script and registers a finite,
+paused timeline as `window.__timelines.main`, allowing the renderer to seek
+smooth scene fades and caption entrances/exits frame by frame. The HyperFrames
+runtime, Node.js, FFmpeg, FFprobe and browser remain separate prerequisites.
+
+## Safety and production boundaries
+
+- Blender remains the main 3D character and environment renderer.
+- All five tools remain disabled by default; a normal Blender render works
+  without them.
+- The adapters never install packages, clone repositories, or run arbitrary
+  shell strings.
+- REA Video is for analysis and shot planning. Use its findings to create
+  original staging; do not reproduce another creator's footage shot for shot.
+- Video Shotcraft's product-promo templates are reference material only.
+  Adapt ideas to original story scenes; do not run its publish/upload workflows.
+- Review licences for the tool, fonts, footage, sound assets and plugins
+  independently before distributing a project commercially.
+- Earshot SFX must be listened to and mixed appropriately in the final edit.
+- No adapter uploads or publishes a video.
+
+The registry in `creative_integrations.json` distinguishes implemented
+adapters from installed runtimes. A ready adapter does not mean its optional
+third-party dependency is present on every machine. Run the status command
+before selecting an optional feature.

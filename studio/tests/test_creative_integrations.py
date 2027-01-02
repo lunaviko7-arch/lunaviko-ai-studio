@@ -22,11 +22,16 @@ class CreativeIntegrationRegistryTests(unittest.TestCase):
             for item in payload["integrations"].values()
         ))
 
-    def test_registry_reports_stages_without_claiming_everything_is_installed(self):
+    def test_registry_reports_real_adapter_stages(self):
         status = creative_integrations.integration_status()
         self.assertEqual(status["default_pipeline"], "blender_3d")
-        self.assertEqual(status["integrations"]["hyperframes"]["status"], "existing_optional_renderer")
-        self.assertEqual(status["integrations"]["rea_video"]["status"], "adapter_scaffold")
+        self.assertEqual(
+            status["integrations"]["hyperframes"]["status"],
+            "existing_renderer_with_gsap_timeline",
+        )
+        self.assertEqual(status["integrations"]["rea_video"]["status"], "optional_cli_adapter")
+        self.assertEqual(status["integrations"]["earshot"]["status"], "optional_cli_adapter")
+        self.assertEqual(status["integrations"]["video_shotcraft"]["status"], "read_only_recipe_bridge")
 
     def test_invalid_manifest_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
