@@ -5,9 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from production_services import (
-    audit_asset_rights, continuity_brief, detect_hardware, hardware_quality,
+    apply_continuity_to_story, audit_asset_rights, continuity_brief, detect_hardware, hardware_quality,
     load_project_state, local_first_config, record_episode, remember_character,
-    resumable_stages, save_project_state, update_job_checkpoint,
+    resumable_stages, save_project_state, update_job_checkpoint, update_state_from_story,
 )
 
 
@@ -27,6 +27,28 @@ class ProductionServicesTests(unittest.TestCase):
             self.assertEqual(brief["characters"]["hero"]["outfit"], "Star badge")
             self.assertEqual(brief["recent_episodes"][0]["episode_id"], "ep01")
             self.assertEqual(brief["open_threads"], ["Who sent the map?"])
+
+    def test_continuity_is_applied_and_persisted_for_next_episode(self):
+        state = load_project_state("missing-continuity-state.json")
+        remember_character(state, "hero", name="Luna", appearance="Blue hair",
+                           outfit="Gold jacket", voice_profile="bright")
+        state["continuity"]["open_threads"].append("Find the map maker")
+        record_episode(state, episode_id="ep01", title="The map", summary="Luna finds a map.")
+        story = {"title": "The next clue", "idea": "Luna follows the map",
+                 "scenes": [{"visual_prompt": "A forest path"}]}
+        apply_continuity_to_story(story, state)
+        prompt = story["scenes"][0]["visual_prompt"]
+        self.assertIn("Blue hair", prompt)
+        self.assertIn("Find the map maker", prompt)
+        apply_continuity_to_story(story, state)
+        self.assertEqual(prompt, story["scenes"][0]["visual_prompt"])
+        update_state_from_story(state, {
+            "title": "The next clue", "idea": "Luna follows the map",
+            "character_bible": ["Blue hair and gold jacket"],
+            "character_voice_profiles": [{"speaker_id": "character_1", "name": "Luna"}],
+        }, episode_id="ep02")
+        self.assertEqual(state["episodes"][-1]["episode_id"], "ep02")
+        self.assertIn("character_1", state["characters"])
 
     def test_duplicate_episode_rejected(self):
         state = load_project_state("missing-state-file.json")
