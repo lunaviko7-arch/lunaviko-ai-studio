@@ -259,7 +259,6 @@ def main() -> None:
                 asset_name = scene.get(asset_key)
                 if not isinstance(asset_name, str) or not asset_name.strip():
                     continue
-                referenced_assets.append(asset_name.strip())
                 asset_path = (ROOT / asset_name).resolve()
                 # Resolve symlinks before checking containment to prevent ZIP
                 # entries from escaping the studio assets directory.
