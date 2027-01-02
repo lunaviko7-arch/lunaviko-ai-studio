@@ -240,6 +240,22 @@ def main() -> None:
         record_stage("hyperframes_renderer", "skipped", "FFmpeg renderer selected; use --renderer hyperframes to try the optional alternate.")
     run("studio/prepare_publish.py")
     run("studio/package_output.py")
+    media_report_path = OUTPUT / "media_validation.json"
+    if media_report_path.is_file():
+        try:
+            media_report = json.loads(media_report_path.read_text(encoding="utf-8"))
+            media_status = media_report.get("review_status")
+            media_warnings = media_report.get("warnings", [])
+            record_stage(
+                "media_validation",
+                "passed" if media_status == "checks_passed" else "needs_manual_review",
+                "; ".join(str(item) for item in media_warnings[:4])
+                or "Technical media checks completed; human review is still required.",
+            )
+        except (OSError, json.JSONDecodeError, AttributeError):
+            record_stage("media_validation", "needs_manual_review", "Media validation report could not be read.")
+    else:
+        record_stage("media_validation", "needs_manual_review", "Media validation report was not generated.")
 
     video = OUTPUT / "lunaviko_short.mp4"
     package = OUTPUT / "lunaviko_review_package.zip"
