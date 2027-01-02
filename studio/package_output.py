@@ -230,9 +230,13 @@ def main() -> None:
     rights_report_path = output_dir / "asset_rights_review.json"
     rights_report_path.write_text(json.dumps(media_report.get("asset_rights", {}), indent=2) + "\n", encoding="utf-8")
 
-    quality_report = inspect_media(
-        video, subtitles=(output_dir / "subtitles.srt") if (output_dir / "subtitles.srt").is_file() else None
-    )
+    try:
+        quality_report = inspect_media(
+            video, subtitles=(output_dir / "subtitles.srt") if (output_dir / "subtitles.srt").is_file() else None
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError) as exc:
+        quality_report = {"status": "needs_review", "automated_publish_approval": False,
+                          "warnings": [f"Objective media inspection could not complete: {type(exc).__name__}."]}
     quality_report_path = output_dir / "creative_quality_report.json"
     quality_report_path.write_text(json.dumps(quality_report, indent=2) + "\n", encoding="utf-8")
 
