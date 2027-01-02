@@ -25,7 +25,7 @@ def seed_character_registry(state: dict, registry_path: Path | None = None, *, a
     validate_character_registry(registry)
     canonical_roles = {}
     for character_id, record in state.setdefault("characters", {}).items():
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or record.get("registry_status") == "retired":
             continue
         saved = record.get("registry_profile")
         slot = record.get("registry_slot")
