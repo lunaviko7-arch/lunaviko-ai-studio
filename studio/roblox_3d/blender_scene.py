@@ -1,0 +1,144 @@
+"""Blender-only procedural scene builder for original block-style 3D Shorts."""
+from __future__ import annotations
+import argparse
+import math
+import sys
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+def arguments():
+    values = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--idea", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--duration", type=int, default=12)
+    return parser.parse_args(values)
+
+def material(name, color, roughness=0.78):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (*color, 1.0)
+    mat.node_tree.nodes.get("Principled BSDF").inputs["Roughness"].default_value = roughness
+    return mat
+
+def cube(name, location, scale, mat, bevel=0.08):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if mat:
+        obj.data.materials.append(mat)
+    if bevel:
+        mod = obj.modifiers.new("Soft rounded edges", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+        obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    return obj
+
+def sphere(name, location, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    obj.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return obj
+
+def make_character(prefix, x, body_mat, accent_mat, skin_mat, eye_mat):
+    cube(prefix + "_body", (x, 0, 1.65), (0.95, 0.52, 1.05), body_mat)
+    cube(prefix + "_head", (x, -0.015, 2.55), (1.05, 0.62, 0.92), skin_mat, 0.13)
+    cube(prefix + "_left_arm", (x - 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
+    arm = cube(prefix + "_right_arm", (x + 0.62, 0, 1.72), (0.28, 0.34, 0.95), accent_mat)
+    cube(prefix + "_left_leg", (x - 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
+    cube(prefix + "_right_leg", (x + 0.24, 0.02, 0.78), (0.32, 0.4, 0.8), accent_mat)
+    for side, offset in (("left", -0.23), ("right", 0.23)):
+        sphere(prefix + "_" + side + "_eye", (x + offset, -0.337, 2.62), (0.075, 0.035, 0.105), eye_mat)
+    # A separate shoulder pivot gives a simple readable wave gesture.
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x + 0.62, 0, 2.15))
+    pivot = bpy.context.object
+    pivot.name = prefix + "_wave_pivot"
+    arm.parent = pivot
+    arm.matrix_parent_inverse = pivot.matrix_world.inverted()
+    return pivot
+
+def animate_wave(pivot, end_frame, start_frame=1):
+    for frame, angle in ((start_frame, 0), (start_frame + 12, -62),
+                         (start_frame + 22, -45), (start_frame + 32, -62),
+                         (end_frame, 0)):
+        pivot.rotation_euler[1] = math.radians(angle)
+        pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+def add_tree(x, y, trunk_mat, leaf_mat, size=1.0):
+    cube("Tree trunk", (x, y, 1.1 * size), (0.34 * size, 0.34 * size, 2.2 * size), trunk_mat)
+    sphere("Tree crown", (x, y, 2.55 * size), (0.95 * size, 0.8 * size, 1.0 * size), leaf_mat)
+
+def aim(obj, point):
+    obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+def main():
+    args = arguments()
+    scene = bpy.context.scene
+    scene.frame_start = 1
+    scene.render.fps = 24
+    scene.frame_end = args.duration * scene.render.fps
+    scene.render.resolution_x = 720
+    scene.render.resolution_y = 1280
+    scene.render.resolution_percentage = 100
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+    scene.render.filepath = str(Path(args.output).resolve())
+    scene.world.color = (0.08, 0.08, 0.08)
+
+    ground = material("Forest floor", (0.12, 0.22, 0.13))
+    bark = material("Tree bark", (0.22, 0.11, 0.06))
+    green = material("Leaf green", (0.12, 0.34, 0.16))
+    teal = material("Hero teal", (0.08, 0.42, 0.52))
+    gold = material("Hero accent", (0.95, 0.62, 0.16))
+    skin = material("Warm face", (0.88, 0.62, 0.40))
+    dark = material("Eyes", (0.025, 0.025, 0.03))
+    cube("Ground", (0, 0, -0.15), (18, 18, 0.3), ground, 0.0)
+    for x, y, size in ((-4, 2, 1.1), (3.8, 2.8, 1.25), (-3.5, -1.5, 0.8), (4.1, -1.2, 0.9)):
+        add_tree(x, y, bark, green, size)
+
+    hero = make_character("LunaHero", -0.85, teal, gold, skin, dark)
+    friend = make_character("StoryFriend", 1.05, gold, teal, skin, dark)
+    animate_wave(hero, scene.frame_end, 1)
+    animate_wave(friend, scene.frame_end, 18)
+
+    bpy.ops.object.light_add(type="AREA", location=(0, -5, 8))
+    key = bpy.context.object
+    key.data.energy = 1250
+    key.data.shape = "DISK"
+    key.data.size = 7
+    aim(key, (0, 0, 1.5))
+    bpy.ops.object.light_add(type="AREA", location=(4, 3, 5))
+    rim = bpy.context.object
+    rim.data.energy = 900
+    rim.data.size = 5
+    aim(rim, (0, 0, 1.8))
+
+    bpy.ops.object.camera_add(location=(0, -10.8, 4.3))
+    camera = bpy.context.object
+    camera.data.lens = 48
+    aim(camera, (0, 0, 1.6))
+    scene.camera = camera
+    camera.location.x = -0.12
+    camera.keyframe_insert(data_path="location", frame=1)
+    camera.location.x = 0.12
+    camera.keyframe_insert(data_path="location", frame=scene.frame_end)
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.frame_set(1)
+    print("[LUNAVIKO 3D] Story premise:", args.idea)
+    print("[LUNAVIKO 3D] Rendering vertical 720x1280 draft:", scene.render.filepath)
+    bpy.ops.render.render(animation=True)
+
+if __name__ == "__main__":
+    main()
