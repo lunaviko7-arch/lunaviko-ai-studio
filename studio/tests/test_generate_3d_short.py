@@ -71,7 +71,7 @@ class ThreeDShortLauncherTests(unittest.TestCase):
                 if "-show_entries" in command:
                     metadata = {
                         "format": {"duration": "6.0"},
-                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}],
+                        "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920}],
                     }
                     return type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
                 seen_command.extend(command)
@@ -148,9 +148,13 @@ class ThreeDShortLauncherTests(unittest.TestCase):
         }
         result = type("Result", (), {"returncode": 0, "stdout": json.dumps(metadata), "stderr": ""})()
         with patch.object(generate_3d_short.subprocess, "run", return_value=result):
-            valid, message = generate_3d_short.validate_video("/usr/bin/ffprobe", Path("draft.mp4"), 12)
+            valid, message = generate_3d_short.validate_video("/usr/bin/ffprobe", Path("draft.mp4"), 12, (720, 1280))
         self.assertFalse(valid)
         self.assertIn("Expected 720x1280", message)
+
+    def test_quality_presets_have_vertical_dimensions(self):
+        self.assertEqual(generate_3d_short.QUALITY_PRESETS["preview"], (720, 1280))
+        self.assertEqual(generate_3d_short.QUALITY_PRESETS["premium"], (1080, 1920))
 
     def test_validate_video_rejects_wrong_duration(self):
         metadata = {
