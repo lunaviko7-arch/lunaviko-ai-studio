@@ -1,6 +1,7 @@
 """Blender-only procedural scene builder for original block-style 3D Shorts."""
 from __future__ import annotations
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ def arguments():
     parser.add_argument("--idea", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--duration", type=int, default=12)
+    parser.add_argument("--characters-json", required=True)
     return parser.parse_args(values)
 
 def material(name, color, roughness=0.78):
@@ -80,6 +82,10 @@ def aim(obj, point):
 
 def main():
     args = arguments()
+    profile_path = Path(args.characters_json)
+    profiles = json.loads(profile_path.read_text(encoding="utf-8"))
+    hero_profile = profiles["hero"]
+    friend_profile = profiles["friend"]
     scene = bpy.context.scene
     scene.frame_start = 1
     scene.render.fps = 24
@@ -99,16 +105,29 @@ def main():
     ground = material("Forest floor", (0.12, 0.22, 0.13))
     bark = material("Tree bark", (0.22, 0.11, 0.06))
     green = material("Leaf green", (0.12, 0.34, 0.16))
-    teal = material("Hero teal", (0.08, 0.42, 0.52))
-    gold = material("Hero accent", (0.95, 0.62, 0.16))
-    skin = material("Warm face", (0.88, 0.62, 0.40))
+    def profile_material(profile, key, fallback):
+        color = profile.get(key, fallback)
+        if not isinstance(color, list) or len(color) != 3:
+            raise ValueError(f"Character profile {key} must be an RGB list of three values.")
+        if any(not isinstance(channel, (int, float)) or not 0 <= channel <= 1 for channel in color):
+            raise ValueError(f"Character profile {key} channels must be between 0 and 1.")
+        return material(f"{profile.get('id', 'Character')} {key}", tuple(color))
+
+    hero_body = profile_material(hero_profile, "body_color", (0.08, 0.42, 0.52))
+    hero_accent = profile_material(hero_profile, "accent_color", (0.95, 0.62, 0.16))
+    hero_skin = profile_material(hero_profile, "skin_color", (0.88, 0.62, 0.40))
+    friend_body = profile_material(friend_profile, "body_color", (0.95, 0.62, 0.16))
+    friend_accent = profile_material(friend_profile, "accent_color", (0.08, 0.42, 0.52))
+    friend_skin = profile_material(friend_profile, "skin_color", (0.88, 0.62, 0.40))
     dark = material("Eyes", (0.025, 0.025, 0.03))
     cube("Ground", (0, 0, -0.15), (18, 18, 0.3), ground, 0.0)
     for x, y, size in ((-4, 2, 1.1), (3.8, 2.8, 1.25), (-3.5, -1.5, 0.8), (4.1, -1.2, 0.9)):
         add_tree(x, y, bark, green, size)
 
-    hero = make_character("LunaHero", -0.85, teal, gold, skin, dark)
-    friend = make_character("StoryFriend", 1.05, gold, teal, skin, dark)
+    hero_id = str(hero_profile.get("id", "LunaHero"))
+    friend_id = str(friend_profile.get("id", "StoryFriend"))
+    hero = make_character(hero_id, float(hero_profile.get("x", -0.85)), hero_body, hero_accent, hero_skin, dark)
+    friend = make_character(friend_id, float(friend_profile.get("x", 1.05)), friend_body, friend_accent, friend_skin, dark)
     animate_wave(hero, scene.frame_end, 1)
     animate_wave(friend, scene.frame_end, 18)
 
